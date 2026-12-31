@@ -7,6 +7,7 @@ import * as listed from '../../src/lib/contracts/listed.ts';
 import * as links from '../../src/lib/contracts/item-links.ts';
 import { NEED_GOALS } from '../../src/lib/contracts/item-needs.ts';
 import * as lore from '../../src/lib/contracts/lore.ts';
+import * as offered from '../../src/lib/contracts/offered.ts';
 import * as openings from '../../src/lib/contracts/openings.ts';
 import { SONG_PARTS } from '../../src/lib/contracts/songs.ts';
 import * as recorded from '../../src/lib/contracts/recorded.ts';
@@ -71,6 +72,9 @@ const WORDS = new Set<string>([
 	...openings.LISTED_AS,
 	...openings.GATED,
 	...STAND_KINDS,
+	...offered.OFFERED_IN,
+	...offered.OPENS,
+	...offered.LISTED_HOW,
 	...SONG_PARTS,
 	...lore.NATURES,
 	...lore.BOTH_SIDES,
@@ -98,6 +102,7 @@ const WORDS = new Set<string>([
 	...systems.RECIPIENT_KINDS,
 	...details.PERIODS,
 	...details.ACCEPT_BASES,
+	...recorded.FOUND_HOW,
 	...recorded.LIMIT_MEANINGS,
 	...recorded.LIMIT_REASONS,
 	...recorded.TRADE_MARKS,

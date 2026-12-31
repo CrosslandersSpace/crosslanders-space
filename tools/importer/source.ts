@@ -57,6 +57,7 @@ import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
 import { dialogues } from './dialogue-source.ts';
 import { memberGate, progressionFacts, questEvent, statedPeriods } from './recorded-source.ts';
+import { offeredFields, readingDatasets } from './offered-source.ts';
 import { inferredFromGame, seenInGame } from './seen-source.ts';
 import { Rejected } from './problems.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
@@ -197,8 +198,10 @@ const items = object({
 		'one_player_can_harvest',
 		'more_with_two_players',
 		'can_be_gifted',
-		'can_be_sold'
-	)
+		'can_be_sold',
+		'sold_here'
+	),
+	...offeredFields
 });
 
 const giftItems = list(object({ item: key, item_id: nullable(id) }));
@@ -495,7 +498,7 @@ const progressions = object({
 	holder_refs: namedRefs,
 	status_messages: statusMessages,
 	...progressionFacts,
-	seen_in_game: seenInGame('level_points', 'between_players', 'unlocked'),
+	seen_in_game: seenInGame('level_points', 'between_players', 'unlocked', 'given'),
 	kind: optional(progressionKind),
 	kind_state: optional(oneOf(['given', 'not_given', 'conflicting'])),
 	/** Names of config fields: read to check the statement, never shown. */
@@ -640,6 +643,7 @@ export const DATASETS = {
 	...systemDatasets,
 	...guidanceDatasets,
 	...listedDatasets,
+	...readingDatasets,
 	dialogues
 };
 export type DatasetName = keyof typeof DATASETS;
@@ -662,6 +666,7 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
 	settings: LISTED_SCHEMA,
 	signs: LISTED_SCHEMA,
 	chat_expressions: LISTED_SCHEMA,
+	game_readings: 79,
 	/** No schema of its own: it can be missing in a package of any. */
 	dialogues: Infinity
 };
@@ -673,8 +678,9 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
  * came how emotes play (62), the reason `blank_text` (64), and the fields of `details-source.ts`, `features` of
  * tutorials, and `regions`, `period` and `source` of announcements, which do not depend on a schema of their own.
  * Exports of the schemas 68 and 69 were imported with nothing held. 70 added the datasets of `listed-source.ts`.
+ * An export of 79 was imported with nothing held: 78 listed what each level gives, and 79 added `offered-source.ts`.
  */
-export const VERIFIED_SCHEMA = 70;
+export const VERIFIED_SCHEMA = 79;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;
@@ -687,7 +693,7 @@ export type ReferenceState = (typeof REFERENCE_STATES)[number];
 
 export function recordKey(name: DatasetName, record: Source[DatasetName][number]): string {
 	if (name === 'glossary') return (record as Source['glossary'][number]).key;
-	if (name === 'reward_tables' || name === 'shops' || name === 'progressions')
+	if (name === 'reward_tables' || name === 'shops' || name === 'progressions' || name === 'game_readings')
 		return (record as { name: string }).name;
 	if (name === 'festivals') return String((record as Source['festivals'][number]).progression_id);
 	return String((record as { id: number }).id);

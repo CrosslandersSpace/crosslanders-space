@@ -201,6 +201,14 @@ describe('the facts', () => {
 			nameCount: 3
 		});
 	});
+	it('say how a landmark is discovered, and what its box is for, once that is known', async () => {
+		const found = (over: Record<string, unknown>) => load((f) => Object.assign(f.datasets.landmarks![0]!.discovery, { state: 'confirmed_source', reasons: [], ...over }));
+		expect(get((await found({ condition: 'entering_area', box_use: 'discovers' })).projection, '81').found).toMatchObject({ state: 'confirmed_source', value: { how: 'entering_area', boxDiscovers: true, box: [24, 16, 12] } });
+		const start = get((await found({ condition: 'found_from_start' })).projection, '81').found;
+		expect(start).toMatchObject({ state: 'confirmed_source', value: { how: 'found_from_start' } });
+		expect(start.value).not.toHaveProperty('boxDiscovers');
+		expect((await found({ condition: 'found_from_start', box_use: 'discovers' })).report.status).toBe('rejected');
+	});
 	it('keep what the name of an objective says as a candidate', async () => {
 		expect(get((await load()).projection, '31').memberGate).toEqual({ state: 'candidate', value: 'cozy_club_named', reasons: ['name_of_objective_only'] });
 		const needed = () => load((d) => Object.assign(d.datasets.quests![0]!.member_gate, { state: 'confirmed_source', basis: 'client_program', reasons: [] }));

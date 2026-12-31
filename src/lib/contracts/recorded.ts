@@ -106,10 +106,15 @@ export type ActivityPart = Claim<{
 /** `scopeOpen`: whether it is an activity of its own is not settled in this export. */
 export type Activity = { [K in (typeof ACTIVITY_PARTS)[number]]?: ActivityPart } & { scopeOpen?: true };
 
+export const FOUND_HOW = ['entering_area', 'found_from_start'] as const;
 export type LandmarkFacts = {
 	/** The condition itself is in no export. */
 	found?: Claim<{
-		/** Cells of a box in its settings. What it is for, and which number is which direction, is not known. */
+		/** Absent: not known. `found_from_start`: nobody has to discover it. */
+		how?: (typeof FOUND_HOW)[number];
+		/** Entering the box discovers it. Absent: what the box is for is not known. */
+		boxDiscovers?: true;
+		/** Cells of a box in its settings. Which number is which direction is not known. */
 		box: number[] | null;
 		/** Texts about discovering places in general, by the record that has them. */
 		guidance: Target[];

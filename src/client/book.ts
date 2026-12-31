@@ -1,4 +1,4 @@
-import type { BookCost, BookPrice, BookRow, LibrarySlot, Word } from '../lib/book/make.ts';
+import type { BookCost, BookLevel, BookOpening, BookPrice, BookRow, BookSeller, LibrarySlot, Word } from '../lib/book/make.ts';
 import type { BookWords } from '../lib/book/words.ts';
 import { paysFor } from '../lib/book/pays.ts';
 import { byColour, COLOURS, familyOf } from '../lib/colours.ts';
@@ -55,6 +55,8 @@ if (!(VIEWS as readonly string[]).includes(chosen.view)) chosen.view = 'pictures
 const HIDDEN: readonly Filter[] = ['set', 'recipe', 'way', 'material', 'size', 'grade', 'does', 'limit', 'tag'];
 const narrow = matchMedia('(max-width: 45rem)');
 
+/** Nothing says how one gets it. */
+const isOpen = (r: BookRow) => !r.buy && !r.craft && !r.other && !r.shops && !r.benches && !r.levels;
 const byId = new Map(data.rows.map((r) => [r.id, r]));
 const costsIn = (r: BookRow) => paysFor(r, data.kind === 'recipes');
 const colourOf = (r: BookRow) => data.colours?.[r.id];
@@ -65,7 +67,7 @@ const TESTS: Record<Exclude<Filter, 'view'>, (r: BookRow, value: string) => bool
 	place: (r, v) => !!r.where?.includes(v as BookPlace),
 	set: (r, v) => (v === 'none' ? r.set === undefined : String(r.set) === v),
 	recipe: (r, v) => (v === 'none' ? !r.recipe : !!r.recipe && marks.has(recipeMark(r.recipe)) === (v === 'yes')),
-	way: (r, v) => (v === 'buy' || v === 'craft' ? !!r[v] || !!r.other?.includes(v === 'buy' ? 'shop' : 'make') : v === 'unknown' ? !r.buy && !r.craft && !r.other : !!r.other?.includes(v as 'quest')),
+	way: (r, v) => (v === 'buy' || v === 'craft' ? !!r[v] || !!(v === 'buy' ? r.shops : r.benches) || !!r.other?.includes(v === 'buy' ? 'shop' : 'make') : v === 'unknown' ? isOpen(r) : !!r.other?.includes(v as 'quest') || (v === 'level' && !!r.levels)),
 	material: (r, v) => costsIn(r).includes(v),
 	size: (r, v) => r.size === v,
 	grade: (r, v) => String(r.grade) === v,
@@ -287,7 +289,7 @@ function lineShown(card: Card): HTMLElement {
 		element('span', { className: 'cell' }, element('small', { textContent: w.buy }), costsShown(row.buy)),
 		element('span', { className: 'cell' }, element('small', { textContent: w.craft }), costsShown(row.craft)),
 		...recipe,
-		element('span', { className: 'cell else' }, wayWords(row) || (!row.buy && !row.craft ? w.unknownWay : ''))
+		element('span', { className: 'cell else' }, wayWords(row) || (isOpen(row) ? w.unknownWay : ''))
 	);
 	line.dataset.id = row.id;
 	if (noted(row)) paints.push(() => {
@@ -569,6 +571,24 @@ panel.addEventListener('click', (event) => event.target === panel && panel.close
 
 // ——— One thing, large ———
 
+const linesOf = (lines: Node[][]) => element('ul', { className: 'sellers' }, ...lines.map((line) => element('li', {}, ...line)));
+/** The words around a name keep their language, and the name its own. */
+const around = (words: string, n: number, who?: Word): Node[] =>
+	fill(words, { n }).split('{who}').flatMap((text, i) => [...(i > 0 ? [named(who!)] : []), ...(text ? [document.createTextNode(text)] : [])]);
+const person = (id: string): Word => data.names.people?.[id] ?? [`#${id}`];
+function openingShown(o: BookOpening, seller?: string): Node[] {
+	if (typeof o === 'string') return [document.createTextNode(w.opens[o])];
+	if ('home' in o) return around(w.opens.home, o.home);
+	return o.who === seller ? around(w.opens.friend, o.friend) : around(w.opens.with, o.friend, person(o.who));
+}
+function sellerShown({ who, thing, turns, opening }: BookSeller, nameless: string): Node[] {
+	const notes = [...(opening ? [openingShown(opening, who)] : []), ...(turns ? [[document.createTextNode(w.turns)]] : [])];
+	return [who || thing ? named(who ? person(who) : wordOf(thing!), 'b') : element('b', { textContent: nameless }), ...notes.map((note) => element('small', {}, ...note))];
+}
+function levelShown(l: BookLevel): Node[] {
+	const words = 'home' in l ? around(w.levelOf.home, l.level) : 'who' in l ? around(w.levelOf.who, l.level, person(l.who)) : around(w.levelOf.of, l.level, data.names.levels?.[l.of] ?? [`#${l.of}`]);
+	return [element('b', {}, ...words), element('small', { textContent: l.gives ? w.levelOf.gets : w.levelOf.opened })];
+}
 function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): HTMLElement[] {
 	const [name] = [wordOf(row.id)];
 	const about = [...(isGraded && !row.grades ? [labelOf(row.grade) ?? ([w.noGrade] as Word)] : []), labelOf(row.style && data.styles[row.style]), labelOf(row.set)].filter((x) => x !== null);
@@ -637,7 +657,10 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		...(row.buy ? [fact(w.buy, costsShown(row.buy))] : []),
 		...(row.craft ? [fact(w.craft, costsShown(row.craft))] : []),
 		...(row.learn ? [fact(w.recipe, costsShown(row.learn))] : []),
-		...(else_ || (!row.buy && !row.craft) ? [fact(w.way, else_ || w.unknownWay)] : []),
+		...(else_ || isOpen(row) ? [fact(w.way, else_ || w.unknownWay)] : []),
+		...(row.shops ? [fact(w.shops, linesOf(row.shops.map((s) => sellerShown(s, w.machine))))] : []),
+		...(row.benches ? [fact(w.benches, linesOf(row.benches.map((s) => sellerShown(s, w.bench))))] : []),
+		...(row.levels ? [fact(w.atLevel, linesOf(row.levels.map(levelShown)))] : []),
 		...(row.size && data.sizes[row.size] ? [fact(w.size, named(labelOf(data.sizes[row.size]) ?? ['–']))] : []),
 		...(row.where?.length ? [fact(w.where, row.where.map((p) => w.places[p]).join('・'))] : []),
 		...(uses.length > 0 ? [fact(w.uses, element('span', { className: 'uses' }, ...uses))] : []),

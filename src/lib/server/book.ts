@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { BookNames, BookRow } from '../book/make.ts';
-import { slotsOf, thingsIn } from '../book/make.ts';
+import { levelsIn, menusIn, peopleIn, slotsOf, thingsIn } from '../book/make.ts';
 import { paysFor } from '../book/pays.ts';
 import { BOOK_KINDS, isSorted, SECTIONS_OF, STYLES_OF, type BookKind } from '../contracts/book.ts';
 import type { Book } from '../test-site/files.ts';
@@ -45,6 +45,7 @@ function spendsOf(all: BookRow[], own: BookRow[]): NonNullable<BookData['spends'
 	}
 	return Object.fromEntries([...counts].flatMap(([id, one]) => (one.size > 0 ? [[id, Object.fromEntries(BOOK_KINDS.flatMap((k) => (one.has(k) ? [[k, one.get(k)!]] : [])))]] : [])));
 }
+const some = <T>(all: Record<string, T> | undefined, ids: Set<string>): Record<string, T> => Object.fromEntries([...ids].flatMap((id) => (all?.[id] ? [[id, all[id]]] : [])));
 export async function readBookList(book: Book, assets: AssetSource, kind: BookList): Promise<BookData> {
 	const library = kind === 'finds' ? book.library : undefined;
 	const inLibrary = new Set(slotsOf(library).map(([id]) => id));
@@ -72,8 +73,10 @@ export async function readBookList(book: Book, assets: AssetSource, kind: BookLi
 		...(kind === 'quests' && { portraits: Object.fromEntries([...(await portraitsOf(assets))].flatMap(([id, p]) => (rows.some((r) => r.who === id) ? [[id, p.path]] : []))) }),
 		spends: spendsOf(book.rows, rows),
 		names: {
-			...(kind === 'quests' && { people: book.names.people, quests: book.names.quests }),
-			items: Object.fromEntries(things.flatMap((id) => (book.names.items[id] ? [[id, book.names.items[id]]] : []))),
+			...(kind === 'quests' && { quests: book.names.quests }),
+			people: some(book.names.people, peopleIn(rows)),
+			levels: some(book.names.levels, levelsIn(rows)),
+			items: Object.fromEntries([...new Set([...things, ...menusIn(rows)])].flatMap((id) => (book.names.items[id] ? [[id, book.names.items[id]]] : []))),
 			labels: Object.fromEntries(Object.entries(book.names.labels).filter(([label]) => labels.has(label))),
 			...(library && book.names.places && { places: book.names.places })
 		},

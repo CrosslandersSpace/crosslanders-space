@@ -18,7 +18,9 @@ const THINGS: Partial<Record<SeenSource['what'], EntityType[]>> = {
 	offered: ['character', 'progression'],
 	shown_at_station: ['item'],
 	is_there: ['character', 'item'],
-	unlocked: ['item']
+	unlocked: ['item'],
+	given: ['item'],
+	sold_here: ['character']
 };
 /** What the record itself has where an entry points. undefined: no such place. */
 export type OwnValue = (entry: SeenSource) => number | null | undefined;
@@ -83,7 +85,7 @@ export function seenReader({ target, typeOf, problems }: Resolver, forReaders: (
 			}
 
 			// Its page has a place for each of its levels and for no other.
-			if (e.what === 'unlocked' && own?.(e) === undefined) throw wrong();
+			if ((e.what === 'unlocked' || e.what === 'given') && own?.(e) === undefined) throw wrong();
 
 			const valueOf = (raw: unknown): SeenValue => {
 				if (e.what === 'learned_recipe') return { recipe: target(raw === null ? 'unavailable' : 'resolved', raw as number | null, where, 'recipe') };

@@ -133,7 +133,7 @@
 						{#each l.quests as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
 					</ul>
 				{/if}
-				<SeenAnswers facts={seenOf(progression, ['level_points', 'unlocked']).filter((f) => f.level === l.level)} {page} />
+				<SeenAnswers facts={seenOf(progression, ['level_points', 'unlocked', 'given']).filter((f) => f.level === l.level)} {page} />
 			</li>
 		{/each}
 	</ul>

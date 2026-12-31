@@ -119,7 +119,7 @@ const SEEN_ABOUT: Partial<Record<SeenWhat, FactKey>> = {
 	can_be_sold: 'trade'
 };
 /** These have a place of their own here, or none on the page. */
-const NOT_LEFT = ['kind', 'gathering', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems', 'needs', 'said', 'plant', 'likedBy', 'stands'];
+const NOT_LEFT = ['kind', 'gathering', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems', 'needs', 'said', 'plant', 'likedBy', 'stands', 'offeredIn', 'atLevels'];
 
 const isThere = (value: unknown) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

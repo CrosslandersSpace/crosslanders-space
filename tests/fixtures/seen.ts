@@ -40,7 +40,7 @@ export const ANSWERS: Record<string, Record<number, Row[]>> = {
 			answer('I24.04', 'can_be_gifted', true),
 			answer('I24.04', 'can_be_sold', false)
 		],
-		14: [answer('I22.04', 'same_speed_as', true, about(11)), answer('I23.03', 'stated_source', 'Seen beside a pond')]
+		14: [answer('I22.04', 'same_speed_as', true, about(11)), answer('I23.03', 'stated_source', 'Seen beside a pond'), answer('I08.04', 'sold_here', true, about(21))]
 	},
 	quests: {
 		31: [
@@ -65,7 +65,8 @@ export const ANSWERS: Record<string, Record<number, Row[]>> = {
 		51: [
 			answer('I24.01', 'level_points', 0, { level: 2, in_files: 0 }),
 			answer('I24.01', 'between_players', true),
-			answer('I24.01', 'unlocked', true, { ...about(12), level: 2 })
+			answer('I24.01', 'unlocked', true, { ...about(12), level: 2 }),
+			answer('I14.04', 'given', true, { ...about(12), level: 2 })
 		]
 	},
 	tournaments: { 82: [answer('I25.04', 'awarded_quantity', 3, { index: [0, 0], in_files: 300, state: 'conflict' })] },

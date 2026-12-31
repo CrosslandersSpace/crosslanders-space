@@ -25,14 +25,15 @@ export const SEEN = {
 		'can_be_sold',
 		'back_next_day',
 		'can_be_given',
-		'points_added'
+		'points_added',
+		'sold_here'
 	],
 	/** `other_song_counts`: whether somebody who plays another song counts, where the quest asks to play with others. */
 	quest: ['other_song_counts', 'target_number', 'shown_number', 'learned_recipe', 'offered_right_after', 'offered', 'shown_in_game', 'usable_as_member'],
 	recipe: ['shown_at_station'],
 	collection: ['reward_quantity'],
 	landmark: ['discovered_by', 'is_there'],
-	progression: ['level_points', 'between_players', 'unlocked'],
+	progression: ['level_points', 'between_players', 'unlocked', 'given'],
 	tournament: ['awarded_quantity'],
 	guild_role: ['proposals_per_day', 'stashes_per_day', 'storage_deletes_per_day']
 } as const;

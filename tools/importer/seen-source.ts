@@ -9,7 +9,7 @@ const shownNumber: Decoder<number | typeof NO_NUMBER> = (v, at, ctx) => (typeof 
  * The questions that can be answered. `attribute`: the code of the export. `answer`: what an answer is. `entry`: how many
  * numbers name the entry of a list. `of`, `level`, `text`: what else it says it is about.
  */
-type Question = { attribute: string; answer: Decoder<unknown>; entry?: 1 | 2; of?: true; level?: true; text?: true };
+type Question = { attribute: string; /** The same question about the levels of a character, not of players. */ or?: string; answer: Decoder<unknown>; entry?: 1 | 2; of?: true; level?: true; text?: true };
 export const QUESTIONS: Record<SeenWhat, Question> = {
 	works_as_text_says: { attribute: 'I09.02', answer: flag, text: true },
 	on_floor: { attribute: 'I21.04', answer: flag },
@@ -39,9 +39,11 @@ export const QUESTIONS: Record<SeenWhat, Question> = {
 	reward_quantity: { attribute: 'I11.03', answer: count, entry: 1 },
 	discovered_by: { attribute: 'I20.03', answer: oneOf(DISCOVERED_BY) },
 	is_there: { attribute: 'I20.04', answer: flag, of: true },
+	sold_here: { attribute: 'I08.04', answer: flag, of: true },
+	given: { attribute: 'I14.04', answer: flag, of: true, level: true },
 	level_points: { attribute: 'I24.01', answer: count, level: true },
 	between_players: { attribute: 'I24.01', answer: flag },
-	unlocked: { attribute: 'I24.01', answer: flag, of: true, level: true },
+	unlocked: { attribute: 'I24.01', or: 'I14.05', answer: flag, of: true, level: true },
 	awarded_quantity: { attribute: 'I25.04', answer: count, entry: 2 },
 	other_song_counts: { attribute: 'I02.03', answer: flag },
 	proposals_per_day: { attribute: 'I16.01', answer: count },
@@ -51,7 +53,7 @@ export const QUESTIONS: Record<SeenWhat, Question> = {
 
 const fields = <W extends SeenWhat>(questions: readonly W[]) =>
 	exactly({
-		attribute: oneOf(questions.map((q) => QUESTIONS[q].attribute)),
+		attribute: oneOf(questions.flatMap((q) => [QUESTIONS[q].attribute, QUESTIONS[q].or ?? []].flat())),
 		what: oneOf(questions),
 		index: list(count),
 		/** The key of the text that it is about. */
@@ -78,7 +80,7 @@ export const seenInGame = <const W extends SeenWhat>(...questions: W[]) => {
 			const entry = inner(v, at, ctx);
 			const question = questions.includes(entry.what as W) ? QUESTIONS[entry.what as W] : null;
 			if (!question) return entry;
-			if (question.attribute !== entry.attribute) ctx.problems.hold('unknown_value', `${at}.attribute`);
+			if (question.attribute !== entry.attribute && question.or !== entry.attribute) ctx.problems.hold('unknown_value', `${at}.attribute`);
 			question.answer(entry.value, `${at}.value`, ctx);
 			nullable(question.answer)(entry.in_files, `${at}.in_files`, ctx);
 			return entry;

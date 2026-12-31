@@ -810,6 +810,23 @@
 		.use small {
 			color: var(--quiet);
 		}
+		.sellers {
+			display: grid;
+			gap: 0.35rem;
+			margin: 0;
+			padding: 0.4rem 0;
+			list-style: none;
+
+			li {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 0 0.5rem;
+			}
+			b {
+				font-weight: 600;
+			}
+		}
 		.asks {
 			display: grid;
 			gap: 0.2rem;

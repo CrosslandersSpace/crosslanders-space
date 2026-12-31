@@ -51,10 +51,11 @@
 	{#if record.found}
 		<ClaimState block claim={record.found} {page} />
 		{#if record.found.value}
+			{#if record.found.value.how}<p>{r.foundHow[record.found.value.how]}</p>{/if}
 			{#if record.found.value.guidance.length > 0}
 				<p>{r.foundGuidance}: {#each record.found.value.guidance as target, i (i)}{i > 0 ? between : ''}<TargetLink {target} {page} />{/each}</p>
 			{/if}
-			{#if record.found.value.box}<Aside words="{r.box(record.found.value.box.join(' × '))} {r.boxOpen}" />{/if}
+			{#if record.found.value.box}<Aside words="{r.box(record.found.value.box.join(' × '))}{record.found.value.boxDiscovers ? '' : ` ${r.boxOpen}`}" />{/if}
 		{/if}
 	{/if}
 	<SeenAnswers facts={discovered} {page} />

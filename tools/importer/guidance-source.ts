@@ -3,7 +3,7 @@ import { BETTER, CONDITIONS_READ, DIFFERENCES, PLACE_KINDS } from '../../src/lib
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
 import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
-import { claimed, thing } from './claim-source.ts';
+import { claimed, referenceState, thing } from './claim-source.ts';
 import { announcementActivity, landmarkFacts, scenario, statedPeriods, tournamentActivity, tutorialActivity } from './recorded-source.ts';
 import { inferredFromGame, seenInGame } from './seen-source.ts';
 import { standsIn } from './stands-source.ts';
@@ -94,8 +94,17 @@ export const guidanceDatasets = {
 			steps: nothingYet
 		}),
 		display_conditions: claimed({ conditions_state: nullable(oneOf(CONDITIONS_READ)) }),
-		/** The kinds of things that the tutorial names. Never which function of the game it explains. */
-		features: optional(claimed({ named_kinds: nullable(list(oneOf(['ui_element', 'input_action', 'in_condition']))) })),
+		/**
+		 * The kinds of things that the tutorial names, the things that its conditions ask for, and which of these it is
+		 * probably about. Never which function of the game it explains.
+		 */
+		features: optional(
+			claimed({
+				named_kinds: nullable(list(oneOf(['ui_element', 'input_action', 'in_condition']))),
+				named_by_conditions: optional(nullable(object({ by_tags: flag, tests: list(object({ test: key, item_ids: list(id), others: count })) }))),
+				subject: optional(nullable(object({ item_id: nullable(id), reference_state: referenceState })))
+			})
+		),
 		activity: tutorialActivity,
 		templates,
 		states: object({ input_kinds: oneOf(['inferred_from_key_names']), player_group: notGiven })

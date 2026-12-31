@@ -289,11 +289,15 @@ export function recordedReader(resolver: Resolver) {
 	): LandmarkFacts => ({
 		...later('found', known.discovery, raw.discovery, (own): NonNullable<LandmarkFacts['found']> => {
 			const where = 'landmarks[].discovery';
-			neverConfirmed(own, where);
-			const { box_cells: box, general_texts: general, settings_state: settings = null } = own;
-			return claim(own, [box, general, settings], where, () => {
+			const { condition, box_cells: box, box_use: use, general_texts: general, settings_state: settings = null } = own;
+			// Only how it is found can be confirmed.
+			if (condition === null) neverConfirmed(own, where);
+			if (use === 'discovers' && (condition !== 'entering_area' || !box)) throw new Rejected('value_contradicts_its_state', where);
+			return claim(own, [condition, box, general, settings], where, () => {
 				if (box && box.length !== 3) throw new Rejected('box_without_three_sides', where);
 				return {
+					...(condition && { how: condition }),
+					...(use === 'discovers' && { boxDiscovers: true as const }),
 					box: box && box.map((b) => b.cells),
 					// A text without a record of its own has no page to lead to.
 					guidance: distinct((general ?? []).flatMap((t) => tutorials(keyOf(t, where) ?? ''))),

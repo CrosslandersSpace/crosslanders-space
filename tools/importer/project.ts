@@ -62,6 +62,8 @@ import {
 import { claimReader, type Resolver } from './claims.ts';
 import { projectDetails } from './details.ts';
 import { fieldOf, later, periodsOf, recordedReader } from './recorded.ts';
+import type { SeenInGame } from '../../src/lib/contracts/seen.ts';
+import { offeredReader } from './offered.ts';
 import { seenReader } from './seen.ts';
 import { projectSystems } from './systems.ts';
 import { ROLE_GAPS } from '../../src/lib/contracts/systems.ts';
@@ -568,6 +570,7 @@ export function project(
 	const systems = projectSystems(source, resolver, details);
 	const { claim, given } = claimReader(resolver);
 	const seen = seenReader(resolver, (words) => textProblem(words) === null);
+	const offered = offeredReader(source, resolver);
 	const standing = standsReader(source, resolver, (key) => wordRef(`item|${key}`));
 	const guidance = projectGuidance(source, resolver, seen, standing.landmark, { word: phrase, signs: new Set(source.signs.flatMap((s) => s.texts.map((t) => t.text_key))) });
 	const listed = projectListed(source, resolver, phrase, literal);
@@ -602,8 +605,12 @@ export function project(
 	 * The price for any shop grows with the tier by one rule, also for tiers that no shop has: there it is a number that nobody asks.
 	 */
 	const kindIn = (i: Source['items'][number]) => JSON.stringify([i.category, ...i.classification.flatMap((c) => (c.kind === 'tier' ? [c.tag] : [])).sort()]);
-	const onSale = new Set(source.shops.flatMap((s) => s.stock.map((o) => o.item_id)));
+	const onSale = new Set<number | null>([...source.shops.flatMap((s) => s.stock.map((o) => o.item_id)), ...offered.sold]);
 	const soldKinds = new Set(source.items.flatMap((i) => (onSale.has(i.id) && i.category != null ? [kindIn(i)] : [])));
+	const withShops = (item: Source['items'][number], said: SeenInGame): SeenInGame => {
+		const all = [...(said.seenInGame ?? []), ...offered.seen(item, said.seenInGame)];
+		return all.length > 0 ? { seenInGame: all } : {};
+	};
 	for (const item of source.items) {
 		const unsoldKind = soldKinds.size > 0 && item.category != null && !soldKinds.has(kindIn(item));
 		const own = systems.item(item.id, item);
@@ -687,9 +694,10 @@ export function project(
 			...seen.inferred(item.inferred_from_game, 'items[]'),
 			...later('openedBy', knowsGates.item, item.opened_by, openings.gates),
 			...standing.stands(item, 'items[].stands_in'),
+			...offered.of(item),
 			...later('song', knowsSongs.song, item.song, songs.song),
 			...later('instrument', knowsSongs.instrument, item.instrument, songs.instrument),
-			...seen(
+			...withShops(item, seen(
 				[
 					item.seen_in_game,
 					{
@@ -712,7 +720,7 @@ export function project(
 						}
 					}
 				]
-			)
+			))
 		});
 	}
 

@@ -11,7 +11,7 @@
 	import { PLACED, WORN } from '../messages-screen.ts';
 	import { pageContext, type PageContext } from '../page-context.ts';
 	import { SONGS } from '../search-address.ts';
-	import { isOfSystem, seenAt } from '../seen.ts';
+	import { isOfSystem, seenAt, seenOf } from '../seen.ts';
 	import type { Goes as GoesOn } from '../server/read-model/goes.ts';
 	import type { ItemPage, RelationGroup } from '../server/read-model/read.ts';
 	import type { Snippet } from 'svelte';
@@ -159,6 +159,7 @@
 	const isWorn = $derived(!!item.kind && WORN.includes(item.kind));
 	const hasPlace = $derived(isWorn || !!goes?.set || !!item.needs || !!item.said || !!item.plant || !!item.likedBy || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
 	/** About a part that the game files say nothing of, so that the page does not have it. */
+	const soldAt = $derived(seenOf(item, ['sold_here']));
 	const seenElsewhere = $derived((item.seenInGame ?? []).filter((f) => isOfSystem(f.what) && !seenAt(f.what, item.systems)));
 
 	const makes = $derived(item.makes?.rows ?? []);
@@ -253,6 +254,7 @@
 
 {#snippet get()}
 	{#if item.openedBy?.length}<OpenedBy fold claims={item.openedBy} {page} />{/if}
+	{#if soldAt.length > 0}<Fold title={m.method.buy}><SeenAnswers facts={soldAt} {page} /></Fold>{/if}
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
 		<Fold id="part-ways" title={m.acquisition}>
 			{#each ways as { group, title, total, isRecipe, rows, bare, noShop } (title + group.key)}

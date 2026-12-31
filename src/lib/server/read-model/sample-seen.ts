@@ -18,7 +18,8 @@ export const sampleSeen: Record<string, SeenFact[]> = {
 		fact('more_with_two_players', checked(false)),
 		fact('can_be_gifted', [checked(true), checked(true, 6)]),
 		fact('can_be_sold', [other(true, null), other(false, null, 6)]),
-		fact('back_next_day', checked(true), { partly: true })
+		fact('back_next_day', checked(true), { partly: true }),
+		fact('sold_here', checked(true), { of: to('character', '3') })
 	],
 	'2': [
 		fact('on_floor', checked(false)),
@@ -49,7 +50,8 @@ export const sampleSeen: Record<string, SeenFact[]> = {
 	'8': [
 		fact('between_players', checked(true)),
 		fact('level_points', other(20, 0), { level: 2 }),
-		fact('unlocked', checked(true), { of: to('item', '1'), level: 2 })
+		fact('unlocked', checked(true), { of: to('item', '1'), level: 2 }),
+		fact('given', checked(true), { of: to('item', '1'), level: 2 })
 	],
 	'13': [fact('proposals_per_day', checked(6)), fact('stashes_per_day', other(4, 3)), fact('storage_deletes_per_day', checked(0))],
 	'15': [fact('discovered_by', checked('entering_area')), fact('is_there', checked(true), { of: to('character', '3') })],

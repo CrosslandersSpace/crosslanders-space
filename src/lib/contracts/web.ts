@@ -17,6 +17,7 @@ import type { Playable } from './songs.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity, StatedPeriod } from './recorded.ts';
+import type { Offered } from './offered.ts';
 import type { SeenInGame } from './seen.ts';
 import type { Stands } from './stands.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
@@ -229,7 +230,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-} & ItemFacts & ItemLinks & ItemNeeds & PlantLikes & Openings & Playable & Stands & SeenInGame;
+} & ItemFacts & ItemLinks & ItemNeeds & PlantLikes & Openings & Playable & Stands & Offered & SeenInGame;
 
 export type GiftRule = {
 	preference: Preference;

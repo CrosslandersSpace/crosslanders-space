@@ -77,6 +77,33 @@ describe('the rows of the book', () => {
 		expect(two).toMatchObject({ also: ['4'], learnAlso: ['7'] });
 		expect([paysFor(two!), paysFor(two!, true)]).toEqual([['1', '6', '4'], ['5', '6', '7']]);
 	});
+	it('say where somebody saw it on sale, what makes it, and what opens it there', () => {
+		const to = (type: 'character' | 'item' | 'progression', id: string) => ({ state: 'resolved' as const, ref: { type, id } });
+		const sold: WebItem = {
+			...item('2', []),
+			offeredIn: [
+				{ kind: 'shop', at: to('character', '3'), opening: { by: 'friend', level: 9, with: to('character', '3') } },
+				{ kind: 'shop', at: to('character', '3'), opening: { by: 'friend', level: 5, with: to('character', '3') } },
+				{ kind: 'shop', at: to('character', '7'), turns: true },
+				{ kind: 'shop', at: { state: 'unavailable' }, machine: true },
+				{ kind: 'bench', at: to('item', '4'), opening: { by: 'friend', level: 3, with: { state: 'unavailable' } } }
+			],
+			atLevels: [{ how: 'given', of: to('progression', '8'), level: 7, quantity: 1 }, { how: 'unlocked', of: to('progression', '9'), home: true, level: 2, quantity: null }],
+			seenInGame: ['3', '6'].map((id) => ({ what: 'sold_here' as const, of: to('character', id), answers: [{ value: true, inFiles: null, state: 'confirmed_observation' as const, reported: { year: 2026, month: 1, day: 5 } }] }))
+		};
+		const made = bookOf([sold], source([chair]));
+		expect(made.rows[0]).toMatchObject({
+			// The picture adds only the one that was not read there.
+			shops: [{ who: '3', opening: { friend: 5, who: '3' } }, { who: '7', turns: true }, { machine: true }, { who: '6' }],
+			// Whose friendship it is stays open, so the level says nothing.
+			benches: [{ thing: '4', opening: 'other' }],
+			levels: [{ level: 2, home: true }, { level: 7, gives: true, of: '8' }]
+		});
+		const text = (type: 'character' | 'item' | 'progression', id: string) => ({ ref: { type, id }, field: 'name' as const, part: null, locale: 'ja' as const, text: `${type}${id}` }) as unknown as Parameters<typeof namesOf>[2]['texts'][number];
+		const names = namesOf(made, 'ja', { texts: [text('character', '3'), text('character', '5'), text('item', '4'), text('progression', '8')], labels: [] });
+		expect(names).toMatchObject({ people: { 3: ['character3'] }, items: { 4: ['item4'] }, levels: { 8: ['progression8'] } });
+		expect(names.people).not.toHaveProperty('5');
+	});
 	it('have only what is in the release', () => {
 		const made = bookOf([item('2', [])], source([chair, { ...chair, id: '77' }], { faces: { seats: '77', tables: '2' } }));
 		expect([made.rows.map((r) => r.id), made.faces]).toEqual([['2'], { tables: '2' }]);

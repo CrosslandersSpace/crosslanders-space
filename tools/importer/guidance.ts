@@ -119,7 +119,7 @@ export function projectGuidance(
 		if (features) {
 			const at = 'tutorials[].features';
 			neverConfirmed(features, at);
-			claim(features, [features.named_kinds], at, () => null);
+			claim(features, [features.named_kinds, features.named_by_conditions ?? null, features.subject ?? null], at, () => null);
 		}
 		let position = 0;
 		return {
