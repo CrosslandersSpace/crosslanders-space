@@ -1,6 +1,6 @@
 import {
 	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
-	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
+	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
 
@@ -21,7 +21,15 @@ import type { Shining } from '../lib/models/outfit.ts';
  *   shade, alone asks for 1.31; the other, too bright in its picture, for 1.10. Another resident in plain daylight, or the
  *   second bear in shade, would test it.
  * - Lines go around things and along their edges, in a dark tone of their own colour.
- * Corners that see little of the sky are a little darker. This and the width of the lines are not measured.
+ * The width of the lines is not measured.
+ * How the light falls on a face is read from the shaders of the game's PC version, not measured:
+ * - The sun lights a face that is turned to it by more than 0.2 (cosine), and not at all beyond: one edge, no fading.
+ * - A gloss is a spot with an edge too: where the half way between sun and eye is close enough to the way the face looks.
+ *   How large and how strong it is follows from one number of the material, around it a metal is darker.
+ * - The rim, where the face turns away from the eye, has the light of the sky, the horizon and the ground.
+ * - Metal of furniture shows a picture of its own of the surroundings, in the colour of the ground.
+ * Corners are not darker: the game's shaders have nothing of that kind.
+ * The numbers of each material come with its model ("gloss"). A model without them is matt.
  * The light turns with the camera, as if the thing stood on a turntable.
  */
 type Tone = { bright: number; strong: number; resident: number; knee: number; shade: readonly [number, number, number]; own: number; linear: boolean };
@@ -37,6 +45,8 @@ export const SHADE = TONE.shade;
 export const STRONG = { thing: TONE.strong, resident: TONE.resident } as const;
 /** What a thing that a person wears has of its colour without any light. */
 export const OWN = TONE.own;
+/** What the rim shows, from the shared settings of the game's materials: the sky above, the horizon, the ground below. */
+const AROUND = { sky: [0.341797, 0.456104, 0.911458], horizon: [0.134289, 0.111898, 0.171875], ground: [0.25, 0.173998, 0.091146] } as const;
 /** The part of its colour with which a thing glows at night. */
 const ALWAYS = 0.6;
 /** How much each channel counts for the brightness of a colour. */
@@ -71,31 +81,48 @@ export function lit(colour: Three, light: Three = [1, 1, 1], strong: number = ST
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-/** Directions on the disc of the sun and all around. Always the same ones, so that a picture can be made again. */
-function directions(sun: number, sky: number): { from: Vector3; isSun: boolean }[] {
+/** Directions on the disc of the sun. Always the same ones, so that a picture can be made again. */
+function directions(sun: number): Vector3[] {
 	const side = new Vector3(0, 1, 0).cross(SUN).normalize();
 	const over = SUN.clone().cross(side);
-	const disc = Array.from({ length: sun }, (_, i) => {
+	return Array.from({ length: sun }, (_, i) => {
 		const away = WIDE * Math.sqrt((i + 0.5) / sun);
-		return { from: SUN.clone().addScaledVector(side, away * Math.cos(i * GOLDEN)).addScaledVector(over, away * Math.sin(i * GOLDEN)).normalize(), isSun: true };
+		return SUN.clone().addScaledVector(side, away * Math.cos(i * GOLDEN)).addScaledVector(over, away * Math.sin(i * GOLDEN)).normalize();
 	});
-	const around = Array.from({ length: sky }, (_, i) => {
-		const y = 1 - (2 * (i + 0.5)) / sky;
-		const flat = Math.sqrt(1 - y * y);
-		return { from: new Vector3(flat * Math.cos(i * GOLDEN), y, flat * Math.sin(i * GOLDEN)), isSun: false };
-	});
-	return [...disc, ...around];
 }
+/** So many points of the ground's shadow are taken together in each direction, on a disc of this part of the whole scene: that makes it soft. */
+const SOFT = { points: 16, wide: 0.014 } as const;
 
 const n = (value: number) => value.toFixed(6);
 const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
 /** So many lamps shine at the same time. */
 export const LAMPS = 6;
+/** The part of the table that counts everywhere, and the one that counts where the second picture of the material says so. */
+const ALL = -1, MARKED = -2, NOWHERE = -3;
+const PARTS_MOST = 3;
+/**
+ * What a model tells of a material (glTF `extras.gloss`), read from the game. `parts`: for a column of its strip of colours,
+ * for all of it (-1) or for what is marked (-2): how much of a metal it is, the shape of its gloss (0: none), the power and
+ * the strength of its rim, and how many times as strong the light of its surroundings is. The last one that fits counts. `gives`: how strong the light of its surroundings is, and what it
+ * has of its colour without any light. `edge`: a light with a clear edge where it turns away from the eye, and from where on.
+ * `mirrors`: the colour in which a metal shows its surroundings, if that is not its own.
+ */
+export type Gloss = { parts?: [slot: number, metal: number, shape: number, power: number, strength: number, times?: number][]; gives?: [number, number]; edge?: [number, number, number, number]; mirrors?: Three };
+function glossOf({ parts = [], gives = [1, 0], edge = [0, 0, 0, 2], mirrors }: Gloss = {}) {
+	const all = Array.from({ length: PARTS_MOST }, (_, i) => parts[i] ?? ([NOWHERE, 0, 0, 0, 0, 1] as const));
+	return {
+		gloss: { value: all.map(([, metal, shape, power, strength]) => new Vector4(metal, shape, power, strength)) },
+		glossSlot: { value: all.map(([slot]) => slot) },
+		glossTimes: { value: all.map(([, , , , , times]) => times ?? 1) },
+		givenOff: { value: new Vector2(...gives) },
+		edge: { value: new Vector4(...edge) },
+		mirrored: { value: new Vector4(...(mirrors ?? [0, 0, 0]), mirrors ? 1 : 0) }
+	};
+}
+
 const HEAD = `
 uniform int phase;
 uniform mat4 toBeam;
-uniform vec3 beamFrom;
-uniform bool beamIsSun;
 uniform float beamShare;
 uniform float beamLift;
 uniform float beamSlack;
@@ -116,6 +143,12 @@ uniform float shineTimes;
 uniform bool shineInPattern;
 uniform float own;
 uniform float strongHere;
+uniform vec4 gloss[${PARTS_MOST}];
+uniform float glossSlot[${PARTS_MOST}];
+uniform float glossTimes[${PARTS_MOST}];
+uniform vec2 givenOff;
+uniform vec4 edge;
+uniform vec4 mirrored;
 /** The light of the lamps that comes to this point. */
 vec3 lampsHere(vec3 facing) {
 	vec3 all = vec3(0.0);
@@ -127,12 +160,17 @@ vec3 lampsHere(vec3 facing) {
 	}
 	return all;
 }
-/** x: how much of the sun is seen, y: how much of the sky. */
-vec2 lightAt() {
+/** How much of the sun is seen. */
+float sunAt() {
 	vec4 here = texture2D(lightHere, gl_FragCoord.xy / lightSize);
 	// At the edge of a thing its light may not have been measured in this point, but beside it.
 	if (here.a < 0.5) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) here += texture2D(lightHere, (gl_FragCoord.xy + vec2(x, y)) / lightSize);
-	return here.a < 0.5 ? vec2(1.0) : vec2(here.r / here.a, here.b > 0.0 ? here.g / here.b : 1.0);
+	return here.a < 0.5 ? 1.0 : here.r / here.a;
+}
+/** How much of the sun comes to a point of the shadow map from its present direction. */
+float openAt(vec3 at) {
+	bool inside = all(greaterThan(at, vec3(0.0))) && all(lessThan(at, vec3(1.0)));
+	return inside ? step(at.z - beamSlack, texture2D(beamDepth, at.xy).r) : 1.0;
 }
 vec3 bent(vec3 c) {
 	vec3 soft = 1.0 - ${n(1 - TONE.knee)} * exp((${n(TONE.knee)} - max(c, ${n(TONE.knee)})) / ${n(1 - TONE.knee)});
@@ -145,50 +183,112 @@ float held(vec3 colour, float strong) {
 	float least = mix(strong * ${n(MEASURED.weak)}, 1.0, (weak - ${n(MEASURED.weak)}) / ${n(1 - MEASURED.weak)}) / weak;
 	return mix(strong, least, clamp((max(max(colour.r, colour.g), colour.b) - ${n(MEASURED.until)}) / ${n(MEASURED.none - MEASURED.until)}, 0.0, 1.0));
 }
+/** What is shown of all the light that comes from a point, in sRGB. */
+vec3 shownOf(vec3 falling, float spread) {
+	vec3 seen = falling * ${n(TONE.bright)};
+	return bent(sRGBTransferOETF(vec4(max(mix(vec3(dot(seen, ${vec(PARTS)})), seen, spread), 0.0), 1.0)).rgb);
+}
 /** What is shown of a (linear) colour in this light, in sRGB. */
 vec3 toned(vec3 colour, vec3 light, float strong) {
 	${
 		TONE.linear
-			? `vec3 seen = colour * light * ${n(TONE.bright)};
-	return bent(sRGBTransferOETF(vec4(max(mix(vec3(dot(seen, ${vec(PARTS)})), seen, held(colour, strong)), 0.0), 1.0)).rgb);`
+			? `return shownOf(colour * light, held(colour, strong));`
 			: `return bent(sRGBTransferOETF(vec4(colour, 1.0)).rgb * ${n(TONE.bright)}) * light;`
 	}
 }
 vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, strongHere); }
+#ifdef USE_EMISSIVEMAP
+/**
+ * The game's picture of the surroundings, which its metal reflects: the six sides of a cube beside each other, in the
+ * order and the axes of the game (z up). It turns with the sun around the level line that the sun's way crosses (the
+ * shared settings "sunAxis" and "sunRot"; without a turn the sun stands overhead), so it is turned here by this sun.
+ */
+float around(vec3 to) {
+	vec3 side = normalize(sunFrom - upwards * dot(sunFrom, upwards));
+	vec3 at = vec3(dot(to, cross(upwards, side)), dot(to, side), dot(to, upwards));
+	float high = dot(sunFrom, upwards);
+	float low = sqrt(max(1.0 - high * high, 0.0));
+	at.yz = vec2(at.y * high - at.z * low, at.y * low + at.z * high);
+	vec3 far = abs(at);
+	float face = far.x >= far.y && far.x >= far.z ? (at.x > 0.0 ? 0.0 : 1.0) : far.y >= far.z ? (at.y > 0.0 ? 2.0 : 3.0) : at.z > 0.0 ? 4.0 : 5.0;
+	vec2 on = face < 2.0 ? vec2(face == 0.0 ? -at.z : at.z, -at.y) / far.x : face < 4.0 ? vec2(at.x, face == 2.0 ? at.z : -at.z) / far.y : vec2(face == 4.0 ? at.x : -at.x, -at.y) / far.z;
+	on = clamp(on * 0.5 + 0.5, 0.01, 0.99);
+	return texture2D(emissiveMap, vec2((face + on.x) / 6.0, on.y)).r;
+}
+#endif
+/** 0 below the edge, 1 above it; between them only as much as one point of the picture is wide. */
+float past(float edge, float value) {
+	float wide = clamp(fwidth(value), 0.0001, 0.1);
+	return smoothstep(edge - wide * 0.7, edge + wide * 0.7, value);
+}
 `;
 const BODY = `
 if (phase == 0) { gl_FragColor = vec4(normal, vViewPosition.z); return; }
-if (phase == 4) { gl_FragColor = vec4(toned(diffuseColor.rgb, vec3(1.0 + own)), 1.0); return; }
+if (phase == 4) { gl_FragColor = vec4(toned(diffuseColor.rgb, vec3(1.0 + own + givenOff.y)), 1.0); return; }
 if (phase == 1) { gl_FragColor = vec4(0.0); return; }
 if (phase == 2) {
 	vec3 at = (toBeam * vec4(normal * beamLift - vViewPosition, 1.0)).xyz * 0.5 + 0.5;
-	bool inside = all(greaterThan(at, vec3(0.0))) && all(lessThan(at, vec3(1.0)));
-	float open = inside ? step(at.z - beamSlack, texture2D(beamDepth, at.xy).r) : 1.0;
-	float met = max(dot(normal, beamFrom), 0.0);
-	gl_FragColor = beamIsSun ? vec4(open, 0.0, 0.0, 1.0) * beamShare : vec4(0.0, met * open, met, 0.0);
+	#ifdef IS_GROUND
+		float open = 0.0;
+		for (int i = 0; i < ${SOFT.points}; i++) {
+			float away = ${n(SOFT.wide)} * sqrt((float(i) + 0.5) / ${n(SOFT.points)});
+			open += openAt(at + vec3(cos(float(i) * ${n(GOLDEN)}), sin(float(i) * ${n(GOLDEN)}), 0.0) * away) / ${n(SOFT.points)};
+		}
+	#else
+		float open = openAt(at);
+	#endif
+	gl_FragColor = vec4(open, 0.0, 0.0, 1.0) * beamShare;
 	return;
 }
-vec2 light = lightAt();
-float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal, sunFrom));
+float light = sunAt();
+float open = smoothstep(0.35, 0.65, light);
+float sunny = open * past(0.2, dot(normal, sunFrom));
 #ifdef IS_GROUND
 	if (night > 0.0) {
 		vec3 pool = lampsHere(normal);
 		float most = max(max(pool.r, pool.g), pool.b);
 		gl_FragColor = vec4(sRGBTransferEOTF(vec4(min(pool / max(most, 0.001), vec3(1.0)) * vec3(0.48, 0.42, 0.39), 1.0)).rgb, min(most, 1.0) * 0.8);
 	} else {
-	float dark = 0.34 * (1.0 - smoothstep(0.1, 0.9, light.x)) + 0.4 * smoothstep(0.18, 0.95, 1.0 - light.y);
-	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, dark);
+	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, 0.34 * (1.0 - light));
 	}
 #else
-	vec3 here = mix(${vec(SHADE)}, vec3(1.0), sunny) * mix(vec3(0.66, 0.68, 0.76), vec3(1.0), smoothstep(0.1, 0.85, light.y));
-	if (metalnessFactor > 0.0) {
-		// Broad bands, as metal is drawn: bright towards the sun and the sky above, dark below.
-		vec3 to = reflect(-normalize(vViewPosition), normal);
-		float high = dot(to, upwards);
-		float bright = 0.62 + 0.3 * smoothstep(-0.05, 0.05, high) + 0.45 * smoothstep(0.86, 0.9, dot(to, sunFrom));
-		here *= mix(1.0, bright, metalnessFactor);
+	vec3 colour = diffuseColor.rgb;
+	vec3 toEye = normalize(vViewPosition);
+	float facing = max(dot(normal, toEye), 0.0);
+	// Of the material in this point: how much of a metal, the shape of the gloss, the power and the strength of the rim.
+	vec4 of = vec4(0.0);
+	float times = 1.0;
+	float slotHere = -4.0;
+	#ifdef USE_MAP
+		slotHere = floor(vMapUv.x * float(textureSize(map, 0).x));
+	#endif
+	bool marked = false;
+	#ifdef USE_METALNESSMAP
+		marked = texture2D(metalnessMap, vMetalnessMapUv).b > 0.5;
+	#endif
+	for (int i = 0; i < ${PARTS_MOST}; i++) if (glossSlot[i] == ${n(ALL)} || glossSlot[i] == slotHere || (marked && glossSlot[i] == ${n(MARKED)})) { of = gloss[i]; times = glossTimes[i]; }
+	float metal = min(of.x * 0.5, 1.0);
+	float high = dot(normal, upwards);
+	float rest = 1.0 - of.x * 0.5;
+	float turned = clamp((pow(max(1.0 - facing, 0.0001), of.z) - of.x * 0.5) / (abs(rest) < 0.0001 ? 0.0001 : rest), 0.0, 1.0);
+	vec3 rim = (${vec(AROUND.horizon)} + max(high, 0.0) * ${vec(AROUND.sky)} + max(-high, 0.0) * ${vec(AROUND.ground)}) * of.w * smoothstep(0.0, 1.0, turned) * 0.25;
+	vec3 sunLight = 1.0 - ${vec(SHADE)};
+	float part = 1.0;
+	vec3 spot = vec3(0.0);
+	if (of.y > 0.0) {
+		float shape = clamp(of.y, 0.001, 1.0);
+		vec3 between = normalize(sunFrom + toEye);
+		spot = mix(vec3(0.08 * shape), colour, metal) * past(0.9, pow(max(dot(normal, between), 0.0), 2.0 / shape - 2.0)) * (1.0 - shape) * 4.0 / (shape * PI);
+		vec3 leaning = normalize(normal + 0.1 * (normal - toEye * facing));
+		if (metal > 0.0) part = 1.0 - metal * 0.5 * past(0.85, pow(abs(dot(leaning, between)), 2.0 / shape - 2.0));
 	}
-	vec3 shown = toned(diffuseColor.rgb, here + own);
+	vec3 given = ${vec(SHADE)} * colour + rim;
+	#ifdef USE_EMISSIVEMAP
+		given += 2.0 * mix(colour + 0.2, mirrored.rgb, mirrored.a) * around(reflect(-toEye, normal)) * ${vec(AROUND.ground)} * of.x;
+	#endif
+	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + (colour * (1.0 - metal) * part * sunny + spot * open) * sunLight;
+	falling += edge.rgb * past(edge.a, 1.0 - facing);
+	vec3 shown = shownOf(falling, held(colour, strongHere));
 	if (night > 0.0) {
 		vec3 near = min(lampsHere(normal), vec3(1.0));
 		shown = shown * vec3(0.2, 0.23, 0.36) * (1.0 - near) + toned(diffuseColor.rgb, vec3(1.0)) * near;
@@ -202,7 +302,7 @@ float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal
 	float alpha = diffuseColor.a;
 	#ifdef USE_MAP
 		if (shineSlots != 0 || shineInPattern) {
-			float times = 1.0;
+			times = 1.0;
 			if (shineInPattern) {
 				times += (shineTimes - 1.0) * clamp((1.0 - alpha) * 255.0 / 127.0, 0.0, 1.0);
 				alpha = 1.0;
@@ -258,12 +358,12 @@ void main() {
 }`
 };
 
-/** `sun`, `sky`: numbers of directions. `map`: points along a shadow map. `line`: width of the lines for each 1000 points of height. */
-export type Quality = { sun: number; sky: number; map: number; line: number };
-/** While it is turned: without the dark corners, which need many directions. */
-export const MOVING: Quality = { sun: 3, sky: 0, map: 1024, line: 1.6 };
-export const RESTING: Quality = { sun: 8, sky: 88, map: 1024, line: 1.6 };
-export const PICTURE: Quality = { sun: 16, sky: 240, map: 2048, line: 1.6 };
+/** `sun`: number of directions. `map`: points along a shadow map. `line`: width of the lines for each 1000 points of height. */
+export type Quality = { sun: number; map: number; line: number };
+/** While it is turned. */
+export const MOVING: Quality = { sun: 3, map: 1024, line: 1.6 };
+export const RESTING: Quality = { sun: 12, map: 2048, line: 1.6 };
+export const PICTURE: Quality = { sun: 16, map: 2048, line: 1.6 };
 
 /** What is there instead of the sun. `on`: how much of the lamps, 0 to 1. `at`: in the scene. Those after the first `LAMPS` are left out. */
 export type Night = { on: number; lamps: { at: Vector3; colour: Color; radius: number; exponent: number }[] };
@@ -276,8 +376,6 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		strongHere: { value: STRONG[who] },
 		phase: { value: 0 },
 		toBeam: { value: new Matrix4() },
-		beamFrom: { value: new Vector3() },
-		beamIsSun: { value: true },
 		beamShare: { value: 1 },
 		beamLift: { value: 0 },
 		beamSlack: { value: 0 },
@@ -303,9 +401,11 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		if (!shines.has(material)) shines.set(material, { shineSlots: { value: 0 }, shineTimes: { value: 1 }, shineInPattern: { value: false }, own: { value: 0 } });
 		return shines.get(material)!;
 	};
+	const glosses = new WeakMap<Material, ReturnType<typeof glossOf>>();
 	let night: Night | null = null;
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material));
+		if (!glosses.has(material)) glosses.set(material, glossOf(material.userData.gloss));
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material));
 		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
@@ -371,7 +471,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	 * The last step draws the picture. After each of the others, one for every few directions, the page can do something
 	 * else; one that is not finished may be left, and nothing else may be drawn before its end.
 	 */
-	function* steps(camera: PerspectiveCamera | OrthographicCamera, bounds: Box3, floorAt: number | null, { sun, sky, map, line }: Quality): Generator<void, void> {
+	function* steps(camera: PerspectiveCamera | OrthographicCamera, bounds: Box3, floorAt: number | null, { sun, map, line }: Quality): Generator<void, void> {
 		const target = renderer.getRenderTarget();
 		const size = target ? new Vector2(target.width, target.height) : renderer.getDrawingBufferSize(new Vector2());
 		const own = { autoClear: renderer.autoClear, colour: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha() };
@@ -451,7 +551,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		ground.visible = floorAt !== null;
 		Object.assign(floor, { blending: NoBlending, depthWrite: true });
 		into(light, 1, camera, true);
-		for (const [i, { from, isSun }] of directions(sun, sky).entries()) {
+		for (const [i, from] of directions(sun).entries()) {
 			if (i % 4 === 3) {
 				rest();
 				yield;
@@ -469,8 +569,6 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 			into(shadows, 1, eye, true);
 
 			uniforms.toBeam.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(camera.matrixWorld);
-			uniforms.beamFrom.value.copy(inView(to));
-			uniforms.beamIsSun.value = isSun;
 			ground.visible = floorAt !== null;
 			for (const material of [...solid, floor]) Object.assign(material, { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, depthFunc: EqualDepth, depthWrite: false });
 			into(light, 2, camera, false);

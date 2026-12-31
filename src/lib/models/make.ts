@@ -70,8 +70,8 @@ export const pose = (joints: { up: number; turn?: number }[]): Uint8Array<ArrayB
 
 /** `colour`: the column of the strip of its material. */
 export type Block = { least: Point; most: Point; material: number; colour: number; /** It moves with this joint. */ joint?: number; /** Of its six sides only this one, as the parts of a wall are. */ only?: 'front' | 'back' };
-/** A GLB of blocks. Each material has a strip of colours of its own. */
-export function model(blocks: Block[], strips: Uint8Array[], width = 16): { bytes: Uint8Array<ArrayBuffer>; triangles: number; box: [Point, Point] } {
+/** A GLB of blocks. Each material has a strip of colours of its own. `extras`: what the file tells of all its materials besides. */
+export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?: object): { bytes: Uint8Array<ArrayBuffer>; triangles: number; box: [Point, Point] } {
 	const views: Uint8Array[] = [];
 	const add = (bytes: Uint8Array) => views.push(join([bytes, new Uint8Array(-bytes.length & 3)])) - 1;
 	const accessors: object[] = [];
@@ -126,7 +126,7 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16): { byte
 		images,
 		samplers: [{ magFilter: 9728, minFilter: 9728 }],
 		textures: images.map((_, source) => ({ source, sampler: 0 })),
-		materials: images.map((_, index) => ({ pbrMetallicRoughness: { baseColorTexture: { index }, metallicFactor: 0, roughnessFactor: 0.9 } })),
+		materials: images.map((_, index) => ({ pbrMetallicRoughness: { baseColorTexture: { index }, metallicFactor: 0, roughnessFactor: 0.9 }, ...(extras && { extras }) })),
 		bufferViews: views.map((bytes) => ({ buffer: 0, byteOffset: (at += bytes.length) - bytes.length, byteLength: bytes.length })),
 		buffers: [{ byteLength: at }]
 	};

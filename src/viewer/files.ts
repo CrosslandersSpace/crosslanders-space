@@ -57,6 +57,8 @@ export function openFiles() {
 		group.traverse((part) => part instanceof Mesh && part.geometry.dispose());
 		for (const { material, own } of materials.values()) {
 			own?.dispose();
+			material.emissiveMap?.dispose();
+			material.metalnessMap?.dispose();
 			material.dispose();
 		}
 	};

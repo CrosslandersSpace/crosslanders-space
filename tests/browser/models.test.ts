@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
 import { type ModelFile, type Shown, START } from '../../src/lib/models/scene.ts';
 import { modelsEn as m } from '../../src/lib/messages-models.ts';
-import { lit, SHADE } from '../../src/viewer/light.ts';
+import { type Gloss, lit, SHADE } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { card, look, openModel, rgb } from '../fixtures/drawn.ts';
@@ -295,6 +295,44 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const roofed = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5]), block([-0.8, 1.4, -0.8], [0.8, 1.45, 0.8])]);
 		expect(roofed.sunny).toBeGreaterThan(0);
 		expect(roofed.sunny).toBeLessThan(cube.sunny * 0.8);
+	});
+
+	it('takes the light of a material as its model tells it, only for the colours that it names', { timeout: PATIENCE }, async () => {
+		const [first, second] = [[150, 110, 90], [77, 97, 145]] as const;
+		/** The tones of the first and of the second colour of two walls side by side, by the light that they would need. */
+		const drawn = async (gloss: Gloss) => {
+			const walls = [0, 1].map((colour): Block => ({ least: [colour - 1, 0, -0.1], most: [colour, 1, 0.1], material: 0, colour }));
+			const { bytes, box } = model(walls, [strip([[...first], [...second]])], 2, { gloss });
+			const shown: Shown = { id: '2', name: 'Walls', models: [{ path: '/invented/walls', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
+			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/walls': Buffer.from(bytes).toString('base64') };
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			await show(tab);
+			const picture = await look(tab);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			const all = Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width)));
+			return (which: 0 | 1, light?: typeof SHADE) => {
+				const wanted = lit([first, second][which]!.map((c) => c / 255) as [number, number, number], light).map((c) => c * 255);
+				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 2)).length / all.length;
+			};
+		};
+		const most = 0.05, none = 0.002;
+		// A metal without a picture of its surroundings has nothing of the sun but its gloss, and here it has none.
+		const metal = await drawn({ parts: [[0, 2, 0, 1, 0]] });
+		expect(metal(0, SHADE)).toBeGreaterThan(most);
+		expect(metal(0)).toBeLessThan(none);
+		expect(metal(1)).toBeGreaterThan(most);
+		// More of the light around it, and the sun as before.
+		const more = await drawn({ parts: [[1, 0, 0, 1, 0, 3]] });
+		expect(more(1, SHADE.map((c) => 1 + 2 * c) as unknown as typeof SHADE)).toBeGreaterThan(most);
+		expect(more(1)).toBeLessThan(none);
+		expect(more(0)).toBeGreaterThan(most);
+		// What a material gives of its colour without any light is for all of its colours.
+		const gives = await drawn({ gives: [1, 0.6] });
+		for (const which of [0, 1] as const) {
+			expect(gives(which, [1.6, 1.6, 1.6])).toBeGreaterThan(most);
+			expect(gives(which)).toBeLessThan(none);
+		}
 	});
 
 	it('has the light on the side that is seen, also of a wall that is shown from behind', { timeout: PATIENCE }, async () => {

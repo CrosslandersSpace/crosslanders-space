@@ -23,7 +23,7 @@ const FLICKER = 80;
 /** And of what goes round. */
 const TURNS = 33;
 /** The mirror is small and drawn in one go, so fewer directions of light do. */
-const MIRROR: Quality = { ...RESTING, sun: 4, sky: 20 };
+const MIRROR: Quality = { ...RESTING, sun: 4 };
 
 /** Ends when the graphics have done all that they were told. The page goes on meanwhile. */
 async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
