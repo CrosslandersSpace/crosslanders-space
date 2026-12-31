@@ -20,7 +20,7 @@
 	const title = $derived(kind === 'all' ? words.found : words.kinds[kind]);
 	/** Always there above the list. On a phone they stand behind the button. */
 	const ABOVE = $derived([...(kind === 'all' || kind === 'recipes' || isNoted(kind) ? [['own', kind === 'recipes' ? words.learned : words.owned]] : []), ...(kind === 'dyes' ? [['hue', words.hue]] : []), ...(sorted ? [['style', words.style]] : []), ...(isDecor ? [['place', words.where]] : [])] as [string, string][]);
-	const MORE = $derived(inLibrary ? [['grade', words.grade]] as [string, string][] : kind === 'all' || kind === 'currencies' || kind === 'quests' ? [] : [...(sorted ? [['recipe', words.recipe]] : []), ['way', words.way], ...(isDecor ? [['does', words.does], ['size', words.size]] : []), ['grade', words.grade], ...(sorted || kind === 'recipes' ? [['set', words.set]] : []), ['material', words.material]] as [string, string][]);
+	const MORE = $derived(inLibrary ? [['grade', words.grade]] as [string, string][] : kind === 'all' || kind === 'currencies' || kind === 'quests' ? [] : [...(sorted ? [['recipe', words.recipe]] : []), ['way', words.way], ...(sorted ? [['does', words.does]] : []), ...(isDecor ? [['size', words.size]] : []), ['grade', words.grade], ...(sorted || kind === 'recipes' ? [['set', words.set]] : []), ['material', words.material]] as [string, string][]);
 	const views = $derived(viewsOf(kind).length > 1);
 	/** The songs are heard at the foot of their list. */
 	const songs = $derived(kind === 'music' ? pageContext(data.locale, messagesFor(data.locale).messages, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }) : null);

@@ -264,11 +264,12 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 	it('counts a worker whose script did not come several times in a row as dropped', { timeout: 2 * PATIENCE }, async () => {
 		// Counted from the first page on: workers of the tests before may still ask for a newer script of their own.
 		let opened = false;
-		// The browser itself asks again without a word for every connection that it had open already, which are six at the most.
+		// The browser itself asks again without a word for every connection that it had open already, which are six at the most,
+		// and it asks for the script of a worker twice: so up to fourteen cuts can stay unseen.
 		let cuts = 0;
 		cut = (path) => {
 			opened ||= path?.startsWith('/ja/') ?? false;
-			return opened && path === '/sw.js' && cuts < 8 && ++cuts > 0;
+			return opened && path === '/sw.js' && cuts < 16 && ++cuts > 0;
 		};
 		const { wrong, dropped } = await checkSite(site.origin, undefined, folder);
 		expect(wrong).toEqual([]);

@@ -28,6 +28,7 @@ export type GroupedKind = keyof typeof GROUPS_OF;
 export type BookGroup = (typeof GROUPS_OF)[GroupedKind][number];
 export const sectionsOf = (kind: string): readonly string[] => ({ ...SECTIONS_OF, ...GROUPS_OF } as Record<string, readonly string[]>)[kind] ?? [];
 export const PARTS = {
+	floor: ['statues', 'green', 'signs', 'screens', 'bath', 'heat', 'camp', 'games', 'others'],
 	small: ['food', 'kitchen', 'books', 'electric', 'figures', 'green', 'tools', 'boxes'],
 	walls: ['pictures', 'ornaments', 'mirrors', 'signs', 'fittings', 'tiles'],
 	building: ['floors', 'walls', 'posts', 'doors', 'windows', 'stairs', 'roofs', 'fences'],
@@ -56,7 +57,8 @@ export const viewsOf = (kind: string): readonly (typeof VIEWS)[number][] => (isS
 /** Gifts are no collection, but the library takes them, and there and here it is the same mark. */
 export const isNoted = (kind: string) => kind === 'gifts' || (COLLECTED as readonly string[]).includes(kind);
 export const SIZES = ['small', 'medium', 'large', 'xlarge', 'jumbo'] as const;
-export const DOES = ['light', 'sound', 'water', 'fire'] as const;
+/** What the game itself notes about a thing, as far as somebody would look for it. */
+export const DOES = ['light', 'candle', 'fire', 'sound', 'music', 'water', 'mirror', 'sit', 'stack', 'electric', 'machine', 'green', 'toy', 'bear', 'noDye', 'noTrade'] as const;
 
 /**
  * `in`: the sections, each with its part. `of`: the first of the things that are the same but for colour or form. `line`: the
