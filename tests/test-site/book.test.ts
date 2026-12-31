@@ -176,7 +176,8 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		expect(await tab.run(`[...document.querySelectorAll('.tags button')].map((b) => b.textContent)`)).toEqual([w.limits.winter, 'Common']);
 		await press(tab, '.tags [data-tag^="tag:"]');
 		await tab.until(`location.search.startsWith('?tag=')`);
-		expect(await shown(tab)).toEqual(['12']);
+		// The pebble has the word because somebody likes it for that; the vases do not have it.
+		expect(await shown(tab)).toEqual(['11', '12']);
 		await press(tab, '[data-part=filter]');
 		await press(tab, 'dialog [data-filter=tag] [data-value=""]');
 		await press(tab, 'dialog [data-filter=limit] [data-value=none]');
@@ -190,7 +191,9 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await press(finds, 'dialog [data-filter=tag] button:last-child');
 		await finds.until(`location.search.startsWith('?tag=')`);
 		await press(finds, 'dialog .go');
-		await finds.until(`document.querySelectorAll('[data-part=list] section').length === 1 && !document.querySelector('[data-part=index] [aria-current]')`);
+		await finds.until(`document.querySelectorAll('[data-part=list] section').length > 1 && !document.querySelector('[data-part=index] [aria-current]')`);
+		// One thing of the library has it.
+		expect(await finds.run(`[...new Set([...document.querySelectorAll('[data-part=list] .places [data-id]')].map((place) => place.dataset.id))]`)).toEqual(['9026']);
 		await finds.close();
 	});
 
