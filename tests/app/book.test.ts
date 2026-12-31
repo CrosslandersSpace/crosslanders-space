@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { bookOf, namesOf, thingsIn, type BookRow } from '../../src/lib/book/make.ts';
+import { paysFor } from '../../src/lib/book/pays.ts';
 import { bookWords } from '../../src/lib/book/words.ts';
-import { BOOK_KINDS, bookProblems, DOES, PARTS, SECTIONS_OF, type BookClass, type BookSource } from '../../src/lib/contracts/book.ts';
+import { BOOK_KINDS, bookProblems, DOES, GROUPS_OF, PARTS, SECTIONS_OF, type BookClass, type BookSource } from '../../src/lib/contracts/book.ts';
 import { markIn, markOf, slotMark } from '../../src/client/book-marks.ts';
 import type { Acquisition, Slot, WebCollection, WebEntity, WebItem } from '../../src/lib/contracts/web.ts';
+import { NAME_GAP } from '../../src/lib/contracts/name-gap.ts';
 import { dataElement } from '../../src/lib/json.ts';
 import { publishedOf } from '../../src/lib/contracts/articles.ts';
 import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
@@ -28,6 +30,9 @@ describe('the file of the classes', () => {
 		['recipes, which are not sorted by hand', { id: '3', kind: 'recipes' }],
 		['a decoration without a section', { id: '3', kind: 'decor' }],
 		['a section for what is no decoration', { id: '3', kind: 'music', in: [['seats']] }],
+		['a material without a section', { id: '3', kind: 'materials' }],
+		['money in a section', { id: '3', kind: 'currencies', in: [['raw']] }],
+		['a line that is no ID', { id: '3', kind: 'tools', line: 'axe' }],
 		['a section without its part', { id: '3', kind: 'decor', in: [['walls']] }],
 		['a part of another section', { id: '3', kind: 'decor', in: [['walls', 'food']] }],
 		['clothes without a section', { id: '3', kind: 'fashion' }],
@@ -38,6 +43,11 @@ describe('the file of the classes', () => {
 		['something that is no ID', { id: '../3', kind: 'fashion' }]
 	])('is refused with %s', (_, wrong) => {
 		expect(bookProblems(source([chair, wrong as unknown as BookClass]))).toEqual([`item ${wrong.id}`]);
+	});
+	it('takes the sections of the smaller kinds, and shows the dyes on things that are there', () => {
+		const items: BookClass[] = [chair, { id: '3', kind: 'materials', in: [['raw']], line: '3' }, { id: '4', kind: 'quests', in: [['residents']], who: '8' }, { id: '5', kind: 'dyes', in: [['rooms', 'wallpaper']] }, { id: '6', kind: 'currencies' }];
+		expect(bookProblems(source(items, { samples: { things: ['2'], 'rooms.wallpaper': ['2'] } }))).toEqual([]);
+		expect(bookProblems(source(items, { samples: { things: ['9'], 'rooms.roofs': ['2'], seats: ['2'] } }))).toEqual(['samples things', 'samples rooms.roofs', 'samples seats']);
 	});
 	it('is refused with a face or a picture that is not there', () => {
 		expect(bookProblems(source([chair], { faces: { seats: '9', tops: '2' }, tiles: { decor: [{ file: '../a.webp', high: 1, left: 1, low: 1 }] } }))).toEqual(['face seats', 'face tops', 'tile decor']);
@@ -59,6 +69,13 @@ describe('the rows of the book', () => {
 		const open = [...costs('1', 5), { ...costs('3', 1)[0]!, quantity: { state: 'not_given' } } as unknown as Slot];
 		expect(bookOf([item('2', [offer({ costs: open })])], source([chair])).rows[0]).not.toHaveProperty('buy');
 	});
+	it('say that one can buy or make a thing whose price is not known, and what else it is paid with', () => {
+		const [open, two] = bookOf([item('2', [offer({ costs: null }), offer({ method: 'craft', costs: null })]), item('3', [offer({}), offer({ costs: costs('4', 1) }), offer({ gives: 'recipe', costs: costs('5', 1) }), offer({ gives: 'recipe', costs: costs('7', 1) }), offer({ method: 'craft', costs: costs('6', 1) })])], source([chair, { ...chair, id: '3' }])).rows;
+		expect(open!.other).toEqual(['shop', 'make']);
+		// A coupon that buys only the recipe is asked for by the recipe.
+		expect(two).toMatchObject({ also: ['4'], learnAlso: ['7'] });
+		expect([paysFor(two!), paysFor(two!, true)]).toEqual([['1', '6', '4'], ['5', '6', '7']]);
+	});
 	it('have only what is in the release', () => {
 		const made = bookOf([item('2', [])], source([chair, { ...chair, id: '77' }], { faces: { seats: '77', tables: '2' } }));
 		expect([made.rows.map((r) => r.id), made.faces]).toEqual([['2'], { tables: '2' }]);
@@ -79,6 +96,8 @@ describe('the rows of the book', () => {
 	it('take names in the language of the reader, and say the language of the others', () => {
 		const made = bookOf([item('2', [])], source([chair]));
 		const text = (locale: 'ja' | 'en') => ({ ref: { type: 'item' as const, id: '2' }, part: null, field: 'name' as const, locale, text: 'Chair' });
+		// Of a bundle of so many coins only the game knows how many.
+		expect(namesOf(made, 'ja', { texts: [{ ...text('ja'), text: `Coins: ${NAME_GAP.ja}` }], labels: [] }).items).toEqual({ 2: ['Coins'] });
 		expect(namesOf(made, 'ja', { texts: [text('en')], labels: [] }).items).toEqual({ 2: ['Chair', 'en'] });
 		expect(namesOf(made, 'ja', { texts: [text('ja')], labels: [] }).items).toEqual({ 2: ['Chair'] });
 	});
@@ -90,6 +109,7 @@ describe('the words of the book', () => {
 		expect(lang).toBe(locale === 'ja' ? 'ja' : 'en');
 		for (const kind of BOOK_KINDS) expect(words.kinds[kind]).toBeTruthy();
 		for (const section of Object.values(SECTIONS_OF).flat()) expect(words.sections[section]).toBeTruthy();
+		for (const [kind, groups] of Object.entries(GROUPS_OF)) for (const g of groups) expect(words.groups[`${kind}.${g}`], `${kind}.${g}`).toBeTruthy();
 		for (const [section, parts] of Object.entries(PARTS)) for (const p of parts) expect(words.parts[`${section}.${p}`], `${section}.${p}`).toBeTruthy();
 		for (const does of DOES) expect(words.doing[does]).toBeTruthy();
 	});
@@ -108,7 +128,7 @@ describe('the library in the book', () => {
 		collection('91', 'group', { members: [to('collection', '92'), { state: 'unresolved' }] }),
 		collection('92', 'set', { items: [to('item', '2'), to('item', '2'), to('item', '3'), { state: 'unresolved' }], rewards: [{ target: to('item', '4'), quantity: { state: 'given', value: 2 } }, { target: { state: 'unresolved' }, quantity: { state: 'not_given' } }] as WebCollection['rewards'] })
 	];
-	const classes: BookClass[] = [{ id: '2', kind: 'finds', rarity: 2 }, { id: '3', kind: 'gifts' }];
+	const classes: BookClass[] = [{ id: '2', kind: 'finds', rarity: 2 }, { id: '3', kind: 'gifts', in: [['friends']] }];
 	const library = { shelves: ['90'], grades: { 92: [0, 6, null, null] } };
 	const made = bookOf(entities, source(classes, { library }));
 	it('has its sets with a place for each grade, and says what a set gives', () => {
@@ -144,9 +164,9 @@ describe('the book on the test site', () => {
 		expect([site.book, names.filter((n) => n.startsWith('book'))]).toEqual([null, []]);
 	});
 	it('gives a list only its own things, with their names', async () => {
-		const { site } = await open(source([chair, { id: '1', kind: 'materials' }]));
+		const { site } = await open(source([chair, { id: '1', kind: 'currencies' }]));
 		const book = await site.book!('en');
-		expect((await readBookList(book, sampleAssets, 'materials')).rows.map((r) => r.id)).toEqual(['1']);
+		expect((await readBookList(book, sampleAssets, 'currencies')).rows.map((r) => r.id)).toEqual(['1']);
 		const all = await readBookList(book, sampleAssets, 'all');
 		expect(all.rows.map((r) => r.id)).toEqual(['2', '1']);
 		expect(all.names.items['2']![0]).toBe(sample.texts.find((t) => t.ref.type === 'item' && t.ref.id === '2' && t.field === 'name' && t.part === null && t.locale === 'en')!.text);
@@ -156,6 +176,7 @@ describe('the book on the test site', () => {
 		expect(files('/ja/book')).toContain('book');
 		expect(files('/ja/book/decor')).toEqual(expect.arrayContaining(['book', 'book-ja', 'assets-pictures']));
 		expect(files('/ja/items')).not.toContain('book');
+		expect([files('/ja/book/dyes'), files('/ja/book/music')]).toEqual([expect.arrayContaining(['assets-dyes']), expect.arrayContaining(['assets-songs'])]);
 		for (const route of ['/[locale]/book', '/[locale]/book/[kind]', '/[locale]/book/look/[id]']) expect(viewName({ route, params: { locale: 'ja' }, url: new URL('http://localhost/ja/book') })).toBe('book');
 	});
 	it('puts data into a page that nothing in it can end', () => {

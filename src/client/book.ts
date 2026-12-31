@@ -1,6 +1,8 @@
 import type { BookCost, BookPrice, BookRow, LibrarySlot, Word } from '../lib/book/make.ts';
 import type { BookWords } from '../lib/book/words.ts';
-import { BOOK_KINDS, DOES, isSorted, LUNKER_GRADE, PARTS, PLACES, SECTIONS_OF, SIZES, STYLES_OF, type BookKind, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
+import { paysFor } from '../lib/book/pays.ts';
+import { byColour, COLOURS, familyOf } from '../lib/colours.ts';
+import { BOOK_KINDS, DOES, isNoted, isSorted, LUNKER_GRADE, PARTS, PLACES, sectionsOf, SIZES, STYLES_OF, viewsOf, type BookKind, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
 import type { BookData } from '../lib/server/book.ts';
 import type { Locale } from '../lib/contracts/locales.ts';
 import { softBreaks } from '../lib/languages/breaks.ts';
@@ -13,6 +15,7 @@ import { pageFrom } from './bring.ts';
 import { markOf, noMarks, openMarks, recipeMark, slotMark, type Mark, type Marks } from './book-marks.ts';
 import { openLibrary, pictureKey } from './book-finds.ts';
 import { openLook } from './book-look.ts';
+import { openSamples } from './book-samples.ts';
 import { element } from './page.ts';
 
 /*
@@ -36,13 +39,13 @@ const labelOf = (label: number | undefined): Word | null => (label === undefined
 const named = (word: Word, tag: 'b' | 'span' = 'span') => element(tag, { textContent: tag === 'b' ? softBreaks(word[0], word[1] ?? (language as Locale), 8) : word[0], ...(word[1] && { lang: word[1] }) });
 const pictureOf = (id: string, size = 100) => {
 	const path = data.pictures[id];
-	return path ? element('img', { src: path, alt: '', width: size, height: size, loading: 'lazy', decoding: 'async' }) : element('span', { className: 'blank' });
+	return path ? element('img', { src: path, alt: '', width: size, height: size, loading: 'lazy', decoding: 'async' }) : element('span', { className: 'blank', textContent: size < 66 ? '' : w.noPicture });
 };
 
 // ——— What is chosen ———
 
-const VIEWS = sorted ? (['pictures', 'ways', 'sets'] as const) : (['pictures'] as const);
-const FILTERS = ['view', 'own', 'style', 'place', 'set', 'recipe', 'way', 'material', 'size', 'grade', 'does'] as const;
+const VIEWS = viewsOf(data.kind);
+const FILTERS = ['view', 'own', 'hue', 'style', 'place', 'set', 'recipe', 'way', 'material', 'size', 'grade', 'does'] as const;
 type Filter = (typeof FILTERS)[number];
 type Chosen = Record<Filter | 'q' | 'shelf' | 'season', string>;
 const address = new URLSearchParams(location.search);
@@ -53,14 +56,16 @@ const HIDDEN: readonly Filter[] = ['set', 'recipe', 'way', 'material', 'size', '
 const narrow = matchMedia('(max-width: 45rem)');
 
 const byId = new Map(data.rows.map((r) => [r.id, r]));
-const costsIn = (r: BookRow) => (r.craft?.costs ?? []).map((c) => c.id);
+const costsIn = (r: BookRow) => paysFor(r, data.kind === 'recipes');
+const colourOf = (r: BookRow) => data.colours?.[r.id];
 const TESTS: Record<Exclude<Filter, 'view'>, (r: BookRow, value: string) => boolean> = {
 	own: (r, v) => has(r) === (v === 'yes'),
+	hue: (r, v) => { const colour = colourOf(r); return !!colour && familyOf(colour) === v; },
 	style: (r, v) => r.style === v,
 	place: (r, v) => !!r.where?.includes(v as BookPlace),
 	set: (r, v) => (v === 'none' ? r.set === undefined : String(r.set) === v),
 	recipe: (r, v) => (v === 'none' ? !r.recipe : !!r.recipe && marks.has(recipeMark(r.recipe)) === (v === 'yes')),
-	way: (r, v) => (v === 'buy' || v === 'craft' ? !!r[v] : v === 'unknown' ? !r.buy && !r.craft && !r.other : !!r.other?.includes(v as 'quest')),
+	way: (r, v) => (v === 'buy' || v === 'craft' ? !!r[v] || !!r.other?.includes(v === 'buy' ? 'shop' : 'make') : v === 'unknown' ? !r.buy && !r.craft && !r.other : !!r.other?.includes(v as 'quest')),
 	material: (r, v) => costsIn(r).includes(v),
 	size: (r, v) => r.size === v,
 	grade: (r, v) => String(r.grade) === v,
@@ -84,6 +89,8 @@ const tell = (words: string) => {
 let marks: Marks = noMarks(() => tell(w.failed));
 const markFor = (r: BookRow): Mark => (data.kind === 'recipes' && r.recipe ? recipeMark(r.recipe) : markOf(r));
 /** What the library takes in several grades is there with any of them. */
+/** Whether one notes that one has it. What is used up or handed over nobody ticks off. */
+const noted = (r: BookRow) => data.kind === 'recipes' || isNoted(r.kind);
 const has = (r: BookRow) => (r.grades ? r.grades.some((g) => marks.has(slotMark([r.id, g], r))) : marks.has(markFor(r)));
 const hasIt = (id: string) => {
 	const row = byId.get(id);
@@ -144,9 +151,10 @@ const starsOf = (r: BookRow) => {
 function cardShown(card: Card): HTMLElement {
 	const { row, same } = card;
 	const name = cardName(card);
-	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id), named(name, 'b'));
+	const isTitle = row.in?.[0]?.[0] === 'titles';
+	const open = element('button', { type: 'button', className: 'open' }, ...(isTitle ? [] : [pictureOf(row.id)]), named(name, 'b'));
 	open.addEventListener('click', () => look(row, same));
-	const shown = element('li', { className: 'piece' }, open);
+	const shown = element('li', { className: isTitle ? 'piece title' : 'piece' }, open);
 	shown.dataset.id = row.id;
 	if (same.length > 1 || row.grades) {
 		const count = element('i', { className: 'count' });
@@ -156,14 +164,54 @@ function cardShown(card: Card): HTMLElement {
 			count.textContent = `${have} / ${row.grades?.length ?? same.length}`;
 			shown.classList.toggle('have', have > 0);
 		});
-	} else {
+	} else if (noted(row)) {
 		shown.append(circle(markFor(row), name[0]));
 		paints.push(() => shown.classList.toggle('have', marks.has(markFor(row))));
 	}
 	if (row.stars) shown.append(starsOf(row));
+	if (hearable.has(row.id)) shown.append(hearShown(row.id, name));
 	if (row.where?.length === 1) shown.append(element('i', { className: 'only', textContent: w.places[row.where[0]!] }));
 	pinsOn(shown, same.map((r) => r.id), name[0], () => (same.length > 1 ? look(row, same) : boards?.put(row.id)));
 	return shown;
+}
+/** The song is played by the one player of the page. */
+const hearable = new Set(data.hearable);
+function hearShown(id: string, [name, lang]: Word) {
+	const button = element('button', { type: 'button', className: 'hear' });
+	Object.assign(button.dataset, { hear: `/${locale}/songs/${id}`, page: `/${locale}/items/${id}`, name, ...(lang && { lang }) });
+	return button;
+}
+/** What stands side by side, as the grades of a material or the steps of an enhancement. */
+function familyShown(rows: BookRow[]): HTMLElement {
+	const places = element('ul', { className: 'places' }, ...rows.map((row) => {
+		const name = wordOf(row.id);
+		const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 90), named(name, 'b'));
+		open.addEventListener('click', () => look(row, rows));
+		const shown = element('li', { className: 'place' }, open, ...(row.stars ? [starsOf(row)] : []));
+		shown.dataset.id = row.id;
+		if (noted(row)) {
+			shown.append(circle(markFor(row), name[0]));
+			paints.push(() => shown.classList.toggle('have', has(row)));
+		}
+		return shown;
+	}));
+	places.style.setProperty('--n', String(sizeOf.get(rows[0]!.line!)));
+	return element('div', { className: 'set family' }, places);
+}
+/** How many belong together, also while some of them are not shown. */
+const sizeOf = new Map<string, number>();
+for (const { line } of data.rows) if (line) sizeOf.set(line, (sizeOf.get(line) ?? 0) + 1);
+/** For what one pays with it, as a way to the lists of these things. */
+const usesOf = (id: string) => Object.entries(data.spends[id] ?? {}).map(([kind, n]) => element('a', { className: 'use', href: `/${locale}/book/${kind}?material=${id}` }, w.kinds[kind as BookKind], ' ', element('small', { textContent: number.format(n) })));
+/** Money says on its line what one gets it by and what it is good for. */
+function purseShown(row: BookRow): HTMLElement {
+	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 80), named(wordOf(row.id), 'b'));
+	open.addEventListener('click', () => look(row, [row]));
+	const ways = [...(row.buy ? [w.buy] : []), ...(row.craft ? [w.craft] : []), ...(row.other ?? []).map((o) => w.other[o])];
+	const uses = [...usesOf(row.id), ...(row.quests ? [element('span', { className: 'use', textContent: fill(w.inQuests, { n: row.quests.length }) })] : [])];
+	const line = element('li', { className: 'purse' }, open, element('span', { className: 'cell' }, element('small', { textContent: w.way }), ways.join('・') || w.unknownWay), element('span', { className: 'cell uses' }, element('small', { textContent: w.uses }), ...(uses.length > 0 ? uses : [w.unknownUse])));
+	line.dataset.id = row.id;
+	return line;
 }
 /** The plus, while a board is made, and how many are on it. On the board itself they are taken off again, each colour by itself. */
 function pinsOn(shown: HTMLElement, ids: string[], name: string, put: () => void) {
@@ -197,13 +245,16 @@ function pinsOn(shown: HTMLElement, ids: string[], name: string, put: () => void
 	});
 }
 const wayWords = (r: BookRow) => (r.other ?? []).map((o) => w.other[o]).join('・');
+/** Without a recipe in the whole list it has no column. */
+const isMade = data.rows.some((r) => r.recipe || r.learn);
+root.classList.toggle('unmade', !isMade);
 function lineShown(card: Card): HTMLElement {
 	const { row, same } = card;
 	const name = cardName(card);
 	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 66), named(name, 'b'), ...(row.stars ? [starsOf(row)] : []));
 	open.addEventListener('click', () => look(row, same));
-	const recipe = element('span', { className: 'cell recipe' }, element('small', { textContent: w.recipe }), ...(row.recipe && same.length === 1 ? [circle(recipeMark(row.recipe), name[0], true)] : []), costsShown(row.learn));
-	const first = same.length > 1 ? element('i', { className: 'count' }) : circle(markFor(row), name[0]);
+	const recipe = isMade ? [element('span', { className: 'cell recipe' }, element('small', { textContent: w.recipe }), ...(row.recipe && same.length === 1 ? [circle(recipeMark(row.recipe), name[0], true)] : []), costsShown(row.learn))] : [];
+	const first = !noted(row) ? element('i') : same.length > 1 ? element('i', { className: 'count' }) : circle(markFor(row), name[0]);
 	const line = element(
 		'li',
 		{ className: 'way' },
@@ -211,11 +262,11 @@ function lineShown(card: Card): HTMLElement {
 		open,
 		element('span', { className: 'cell' }, element('small', { textContent: w.buy }), costsShown(row.buy)),
 		element('span', { className: 'cell' }, element('small', { textContent: w.craft }), costsShown(row.craft)),
-		recipe,
+		...recipe,
 		element('span', { className: 'cell else' }, wayWords(row) || (!row.buy && !row.craft ? w.unknownWay : ''))
 	);
 	line.dataset.id = row.id;
-	paints.push(() => {
+	if (noted(row)) paints.push(() => {
 		const have = same.filter((r) => marks.has(markFor(r))).length;
 		if (same.length > 1) first.textContent = `${have} / ${same.length}`;
 		line.classList.toggle('have', have > 0);
@@ -259,35 +310,52 @@ const order = new Intl.Collator(language, { numeric: true });
 /** Those without a name in this language come after the others. */
 const byWord = (a: Word, b: Word) => Number(a[1] !== undefined) - Number(b[1] !== undefined) || order.compare(a[0], b[0]);
 
-type Block = { key: string; name: Word; face: string | undefined; parts: { name: string | null; rows: BookRow[] }[] };
+type Block = { key: string; name: Word; /** Of a person, instead of a thing. */ portrait?: string | undefined; face: string | undefined; parts: { name: string | null; rows: BookRow[] }[] };
 function blocksOf(rows: BookRow[]): Block[] {
-	const inSections = (all: BookRow[]) => (sorted ? SECTIONS_OF[sorted] : []).flatMap((section: BookSection) => {
+	const inSections = (all: BookRow[], kind: string = data.kind) => sectionsOf(kind).flatMap((section) => {
 		const own = all.flatMap((row) => (row.in ?? []).filter(([s]) => s === section).map(([, p]) => ({ row, p })));
 		if (own.length === 0) return [];
-		const list = (PARTS as Partial<Record<BookSection, readonly string[]>>)[section];
+		const list = (PARTS as Partial<Record<string, readonly string[]>>)[section];
 		const parts = list ? list.flatMap((p) => { const some = own.filter((o) => o.p === p).map((o) => o.row); return some.length > 0 ? [{ name: w.parts[`${section}.${p}`]!, rows: some }] : []; }) : [{ name: null, rows: own.map((o) => o.row) }];
 		return [{ section, parts }];
 	});
 	if (!sorted) {
-		if (data.kind !== 'all' && data.kind !== 'recipes') return [{ key: data.kind, name: [w.kinds[data.kind]], face: undefined, parts: [{ name: null, rows }] }];
-		return BOOK_KINDS.flatMap((kind: BookKind) => {
-			const own = rows.filter((r) => r.kind === kind);
-			return own.length > 0 ? [{ key: kind, name: [w.kinds[kind]] as Word, face: own.find((r) => data.pictures[r.id])?.id, parts: [{ name: null, rows: own }] }] : [];
-		});
+		const faceOf = (own: BookRow[]) => own.find((r) => data.pictures[r.id])?.id;
+		if (data.kind !== 'all' && data.kind !== 'recipes') {
+			if (sectionsOf(data.kind).length === 0) return [{ key: data.kind, name: [w.kinds[data.kind]], face: undefined, parts: [{ name: null, rows }] }];
+			return inSections(data.colours ? byTheirColour(rows) : rows).flatMap(({ section, parts }): Block[] => {
+				const own = parts.flatMap((p) => p.rows);
+				if (section !== 'residents') return [{ key: section, name: [w.groups[`${data.kind}.${section}`]!], face: faceOf(own), parts }];
+				return [...Map.groupBy(own, (r) => r.who!)].map(([who, theirs]) => ({ key: `who-${who}`, name: data.names.people?.[who] ?? [`#${who}`], portrait: data.portraits?.[who], face: faceOf(theirs), parts: [{ name: null, rows: theirs }] }));
+			});
+		}
+		// A recipe stands where the thing stands that it makes.
+		const made = data.kind === 'recipes' ? inSections(rows.filter((r) => r.kind === 'decor'), 'decor').map(({ section, parts }): Block => ({ key: section, name: [w.sections[section as BookSection]], face: faceOf(parts.flatMap((p) => p.rows)), parts })) : [];
+		return made.concat(BOOK_KINDS.flatMap((kind: BookKind): Block[] => {
+			const own = rows.filter((r) => r.kind === kind && !(data.kind === 'recipes' && kind === 'decor'));
+			return own.length > 0 ? [{ key: kind, name: [w.kinds[kind]] as Word, face: faceOf(own), parts: [{ name: null, rows: own }] }] : [];
+		}));
 	}
-	if (chosen.view !== 'sets') return inSections(rows).map(({ section, parts }) => ({ key: section, name: [w.sections[section]], face: data.faces[section], parts }));
+	if (chosen.view !== 'sets') return inSections(rows).map(({ section, parts }) => ({ key: section, name: [w.sections[section as BookSection]], face: data.faces[section as BookSection], parts }));
 	const sets = [...Map.groupBy(rows, (r) => r.set)].flatMap(([set, own]) => { const name = labelOf(set); return set !== undefined && name ? [{ key: `set-${set}`, name, face: own[Math.floor(own.length / 2)]!.id, parts: [{ name: null, rows: own }] }] : []; });
 	sets.sort((a, b) => byWord(a.name, b.name));
 	const rest = rows.filter((r) => labelOf(r.set) === null);
 	// Each thing once: here nobody looks for it under two names.
 	const once = inSections(rest.map((r) => ({ ...r, in: r.in!.slice(0, 1) })));
-	return [...sets, ...(rest.length > 0 ? [{ key: 'set-none', name: [w.noSet] as Word, face: rest[0]!.id, parts: once.map(({ section, parts }) => ({ name: w.sections[section], rows: parts.flatMap((p) => p.rows) })) }] : [])];
+	return [...sets, ...(rest.length > 0 ? [{ key: 'set-none', name: [w.noSet] as Word, face: rest[0]!.id, parts: once.map(({ section, parts }) => ({ name: w.sections[section as BookSection], rows: parts.flatMap((p) => p.rows) })) }] : [])];
 }
+/** Those of several colours, and those of none, come after the others. */
+const byTheirColour = (rows: BookRow[]) =>
+	[...rows].sort((a, b) => {
+		const [one, two] = [colourOf(a), colourOf(b)];
+		return one && two ? byColour(one, two) : Number(!one) - Number(!two);
+	});
 const list = part('list');
 const index = part('index');
 const distinct = (rows: BookRow[]) => new Set(rows.map((r) => r.id)).size;
 function countOn(place: HTMLElement, rows: BookRow[]) {
 	const own = [...new Map(rows.map((r) => [r.id, r])).values()];
+	if (!own.some(noted)) return void (place.textContent = number.format(own.length));
 	paints.push(() => (place.textContent = `${number.format(own.filter(has).length)} / ${number.format(own.length)}`));
 }
 function showList(): void {
@@ -300,12 +368,21 @@ function showList(): void {
 	const blocks = blocksOf(rows);
 	root.dataset.view = chosen.view;
 	const shown = chosen.view === 'ways' ? lineShown : cardShown;
-	const listOf = (some: BookRow[]) => element('ul', { className: chosen.view === 'ways' ? 'ways' : 'cards' }, ...cardsOf(some).map(shown));
+	const listOf = (some: BookRow[]): HTMLElement[] => {
+		if (data.kind === 'currencies') return [element('ul', { className: 'purses' }, ...some.map(purseShown))];
+		const flat = chosen.view === 'ways' || data.kind === 'all' || data.kind === 'recipes';
+		const families = flat ? [] : [...Map.groupBy(some.filter((r) => r.line), (r) => r.line!).values()];
+		const single = flat ? some : some.filter((r) => !r.line);
+		return [
+			...(families.length > 0 ? [element('div', { className: 'families' }, ...families.map(familyShown))] : []),
+			...(single.length > 0 ? [element('ul', { className: chosen.view === 'ways' ? 'ways' : 'cards' }, ...cardsOf(single).map(shown))] : [])
+		];
+	};
 	list.replaceChildren(
 		...blocks.map(({ key, name, parts }) => {
 			const count = element('small');
 			countOn(count, parts.flatMap((p) => p.rows));
-			const section = element('section', {}, element('h2', {}, named(name), count), ...parts.flatMap((p) => [...(p.name ? [element('h3', { textContent: p.name })] : []), listOf(p.rows)]));
+			const section = element('section', {}, element('h2', {}, named(name), count), ...parts.flatMap((p) => [...(p.name ? [element('h3', { textContent: p.name })] : []), ...listOf(p.rows)]));
 			section.dataset.key = key;
 			// So long it is before it is drawn: without it the bar at the side would jump.
 			const lines = parts.reduce((sum, p) => sum + Math.ceil(cardsOf(p.rows).length / (chosen.view === 'ways' ? 1 : narrow.matches ? 3 : 9)), 0);
@@ -315,8 +392,8 @@ function showList(): void {
 		...(rows.length === 0 ? [emptyShown()] : [])
 	);
 	index.replaceChildren(
-		...blocks.map(({ key, name, face }) => {
-			const button = element('button', { type: 'button' }, ...(face ? [pictureOf(face, 50)] : []), named(name, 'b'));
+		...blocks.map(({ key, name, face, portrait }) => {
+			const button = element('button', { type: 'button' }, ...(portrait ? [element('img', { src: portrait, alt: '', width: 50, height: 50 })] : face ? [pictureOf(face, 50)] : []), named(name, 'b'));
 			button.dataset.key = key;
 			button.addEventListener('click', () => {
 				list.querySelector(`[data-key="${key}"]`)!.scrollIntoView({ block: 'start' });
@@ -331,6 +408,8 @@ function showList(): void {
 	follow(blocks[0]?.key);
 	part('see').textContent = fill(w.see, { n: distinct(rows) });
 	paint();
+	// The marks on the songs follow the player.
+	if (hearable.size > 0) document.dispatchEvent(new CustomEvent('screen-in', { detail: [list] }));
 }
 function emptyShown() {
 	const clear = element('button', { type: 'button', textContent: w.clear });
@@ -372,11 +451,15 @@ function choicesOf(f: Filter): Choice[] {
 	if (f === 'view') return VIEWS.map((v) => ({ value: v, words: word(w.views[v]) }));
 	if (f === 'own') return [every, { value: 'no', words: word(w.notYet) }, { value: 'yes', words: word(data.library ? w.given : data.kind === 'recipes' ? w.isLearned : w.have) }];
 	if (f === 'grade' && data.library) return [every, { value: '0', words: word(w.noStar) }, ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), words: word('★'.repeat(n)) })), { value: String(LUNKER_GRADE), words: word(w.lunker) }];
+	if (f === 'hue') {
+		const present = new Set(data.rows.flatMap((r) => { const colour = colourOf(r); return colour ? [familyOf(colour)] : []; }));
+		return [every, ...COLOURS.filter((c) => present.has(c)).map((c) => ({ value: c, words: word(w.colours[c]) }))];
+	}
 	if (f === 'style') return [every, ...(sorted ? STYLES_OF[sorted] : []).flatMap((s) => { const words = labelOf(data.styles[s]); return words ? [{ value: s, words, face: data.faces[s] }] : []; })];
 	if (f === 'place') return [every, ...PLACES.map((p) => ({ value: p, words: word(w.places[p]) }))];
 	if (f === 'set') return [every, ...fromLabels(data.rows.map((r) => r.set)).sort((a, b) => byWord(a.words, b.words)), { value: 'none', words: word(w.noSet) }];
 	if (f === 'recipe') return [every, { value: 'yes', words: word(w.isLearned) }, { value: 'no', words: word(w.notYet) }, { value: 'none', words: word(w.noRecipe) }];
-	if (f === 'way') return [every, { value: 'buy', words: word(w.buy) }, { value: 'craft', words: word(w.craft) }, ...(['quest', 'reward', 'level'] as const).filter((o) => data.rows.some((r) => r.other?.includes(o))).map((o) => ({ value: o, words: word(w.other[o]) })), { value: 'unknown', words: word(w.unknownWay) }];
+	if (f === 'way') return [every, { value: 'buy', words: word(w.buy) }, { value: 'craft', words: word(w.craft) }, ...(['quest', 'reward', 'level'] as const).map((o) => ({ value: o, words: word(w.other[o]) })), { value: 'unknown', words: word(w.unknownWay) }].filter(({ value }) => value === '' || data.rows.some((r) => TESTS.way(r, value)));
 	if (f === 'material') {
 		const times = new Map<string, number>();
 		for (const r of data.rows) for (const id of costsIn(r)) times.set(id, (times.get(id) ?? 0) + 1);
@@ -389,10 +472,20 @@ function choicesOf(f: Filter): Choice[] {
 /** The same choice can stand above the list and behind the button. */
 for (const place of root.querySelectorAll<HTMLElement>('[data-filter]')) {
 	const f = place.dataset.filter as Filter;
+	const choices = choicesOf(f);
+	// With one answer there is nothing to choose, unless it is true of some things only.
+	const [, only] = choices;
+	const tells = f === 'view' ? choices.length > 1 : choices.length > 2 || (!!only && !data.rows.every((r) => TESTS[f](r, only.value)));
+	if (!tells) (place.closest<HTMLElement>('.choices > div') ?? place).hidden = true;
 	place.replaceChildren(
-		...choicesOf(f).map(({ value, words, face }) => {
+		...choices.map(({ value, words, face }) => {
 			const button = element('button', { type: 'button' }, ...(face ? [pictureOf(face, 36)] : []), named(words));
 			button.dataset.value = value;
+			if (f === 'hue' && value !== '') {
+				Object.assign(button, { className: 'hue', title: words[0], ariaLabel: words[0] });
+				button.dataset.hue = value;
+				button.replaceChildren();
+			}
 			button.addEventListener('click', () => {
 				chosen[f] = value;
 				changed();
@@ -404,7 +497,8 @@ for (const place of root.querySelectorAll<HTMLElement>('[data-filter]')) {
 function showChoices() {
 	for (const place of root.querySelectorAll<HTMLElement>('[data-filter]')) for (const button of place.children as HTMLCollectionOf<HTMLElement>) button.setAttribute('aria-pressed', String(button.dataset.value === chosen[place.dataset.filter as Filter]));
 	const n = FILTERS.filter((f) => f !== 'view' && chosen[f] !== '' && (narrow.matches || HIDDEN.includes(f))).length;
-	const badge = part('badge');
+	const badge = root.querySelector<HTMLElement>('[data-part="badge"]');
+	if (!badge) return;
 	badge.textContent = n > 0 ? String(n) : '';
 	badge.hidden = n === 0;
 }
@@ -432,7 +526,8 @@ search.addEventListener('input', () => {
 	}, 150);
 });
 const panel = part<HTMLDialogElement>('panel');
-part('filter').addEventListener('click', () => panel.showModal());
+// Where nothing can be narrowed there is no button.
+root.querySelector('[data-part="filter"]')?.addEventListener('click', () => panel.showModal());
 for (const button of panel.querySelectorAll('[data-close]')) button.addEventListener('click', () => panel.close());
 panel.addEventListener('click', (event) => event.target === panel && panel.close());
 
@@ -441,7 +536,7 @@ panel.addEventListener('click', (event) => event.target === panel && panel.close
 function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): HTMLElement[] {
 	const [name] = [wordOf(row.id)];
 	const about = [...(isGraded && !row.grades ? [labelOf(row.grade) ?? ([w.noGrade] as Word)] : []), labelOf(row.style && data.styles[row.style]), labelOf(row.set)].filter((x) => x !== null);
-	const own = element('button', { type: 'button', className: 'wide' });
+	const own = element('button', { type: 'button', className: 'wide', hidden: !noted(row) });
 	own.addEventListener('click', () => toggle(markFor(row)));
 	const follows: (() => void)[] = [];
 	const grades = row.grades && library.gradesOf(row.id, row.grades, (show) => follows.push(show));
@@ -466,6 +561,17 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		}
 		for (const button of swatches) button.classList.toggle('have', hasIt(button.dataset.id!));
 	};
+	/** On what a dye is shown. */
+	const shownOn = samples && samples.of(row).length > 1 ? samples.of(row).map((id) => {
+		const button = element('button', { type: 'button', title: wordOf(id)[0], ariaLabel: `${w.shownOn}: ${wordOf(id)[0]}` }, pictureOf(id, 48));
+		button.setAttribute('aria-current', String(id === samples.now(row)));
+		button.addEventListener('click', () => {
+			samples.pick(row, id);
+			look(row, same);
+		});
+		return button;
+	}) : [];
+	const uses = usesOf(row.id);
 	const swatches = same.length > 1 ? same.map((r) => {
 		const button = element('button', { type: 'button', title: wordOf(r.id)[0], ariaLabel: wordOf(r.id)[0] }, pictureOf(r.id, 48));
 		button.dataset.id = r.id;
@@ -481,12 +587,15 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		...(row.learn ? [fact(w.recipe, costsShown(row.learn))] : []),
 		...(else_ || (!row.buy && !row.craft) ? [fact(w.way, else_ || w.unknownWay)] : []),
 		...(row.size && data.sizes[row.size] ? [fact(w.size, named(labelOf(data.sizes[row.size]) ?? ['–']))] : []),
-		...(row.where?.length ? [fact(w.where, row.where.map((p) => w.places[p]).join('・'))] : [])
+		...(row.where?.length ? [fact(w.where, row.where.map((p) => w.places[p]).join('・'))] : []),
+		...(uses.length > 0 ? [fact(w.uses, element('span', { className: 'uses' }, ...uses))] : []),
+		...(row.quests && data.names.quests ? [fact(w.forQuest, element('span', { className: 'asks' }, ...row.quests.flatMap((q) => (data.names.quests![q] ? [named(data.names.quests![q])] : []))))] : [])
 	];
 	return [
 		element('h2', {}, named(name)),
 		element('p', {}, ...(row.stars ? [starsOf(row), ' '] : []), ...about.flatMap((a, i) => [...(i > 0 ? ['・'] : []), named(a)])),
 		...(swatches.length > 0 ? [element('div', { className: 'swatches', ariaLabel: w.forms }, ...swatches)] : []),
+		...(shownOn.length > 0 ? [element('div', { className: 'swatches', ariaLabel: w.shownOn }, ...shownOn)] : []),
 		element('div', { className: 'buttons' }, grades ?? own, ...(recipe ? [recipe] : []), ...(pin ? [pin] : [])),
 		element('dl', {}, ...facts),
 		element('a', { href: `/${locale}/items/${row.id}`, className: 'more', textContent: w.more })
@@ -523,8 +632,12 @@ const dyes = sorted
 			chosen: () => lookPaint?.()
 		})
 	: null;
+const samples = data.samples ? openSamples(part('stage'), data.samples, () => again?.()) : null;
+/** Opens the same dye once more, when the thing beside it does not take it. */
+let again: (() => void) | null = null;
 const looking = openLook(part('look'), () => {
 	dyes?.end();
+	samples?.end();
 	lookPaint = null;
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	root.classList.remove('looking');
@@ -534,9 +647,13 @@ function look(row: BookRow, same: BookRow[], change?: Parameters<NonNullable<typ
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	list.querySelector(`[data-id="${same[0]!.id}"]${grade === undefined ? '' : `[data-grade="${grade}"]`}`)?.classList.add('chosen');
 	root.classList.add('looking');
-	looking.show(row.id, `/${locale}/book/look/${row.id}`, data.pictures[pictureKey(grade === undefined ? [row.id] : [row.id, grade])], factsOf(row, (r) => look(r, same), same), grade);
+	const thing = samples?.now(row) ?? row.id;
+	looking.show(thing, `/${locale}/book/look/${thing}`, data.pictures[pictureKey(grade === undefined ? [thing] : [thing, grade])], factsOf(row, (r) => look(r, same), same), grade);
 	fitting?.turn();
 	dyes?.begin(row.id, wordOf(row.id)[0], change);
+	again = () => look(row, same);
+	if (thing === row.id) samples?.end();
+	else samples!.dye(row);
 	lookPaint?.();
 }
 // Escape closes first what was opened last, and a choice above the list wants the list.

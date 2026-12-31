@@ -39,7 +39,7 @@ function dataFor(address: URL, languages: readonly string[]): FileName[] {
 	// Without a language `/` leads to the one of the browser.
 	const locale = isLocale(first) ? first : languageOf(languages);
 	const search: FileName[] = ['release', 'assets-place', 'search', `seen-${locale}`];
-	if (path[0] === 'book') return ['release', 'assets-pictures', 'book', `book-${locale}`, ...(path[1] === 'look' ? [...search, 'assets-models' as const] : [])];
+	if (path[0] === 'book') return ['release', 'assets-pictures', 'book', `book-${locale}`, ...(path[1] === 'look' ? [...search, 'assets-models' as const] : path[1] === 'dyes' ? ['assets-dyes' as const] : path[1] === 'music' ? ['assets-songs' as const] : [])];
 	// Which things have a picture decides the order of the list, so the page waits for that file too.
 	const list: FileName[] = path[0] === 'items' ? ['tiles', 'assets-pictures'] : [];
 	const ownOf = (type: 'item' | 'quest', id: string) => ownFile(locale, textGroup({ type, id })!);

@@ -1,13 +1,15 @@
 import type { BookClass, BookSource, TilePicture } from '../contracts/book.ts';
 import type { Locale } from '../contracts/locales.ts';
 import type { Acquisition, LabelRef, LabelRow, Slot, Target, TextRow, WebCollection, WebEntity, WebItem } from '../contracts/web.ts';
+import { withoutGap } from '../contracts/name-gap.ts';
 import { isStandIn } from '../item-facts.ts';
 
 /** `any`: something of a sort, of which the thing is one. */
 export type BookCost = { id: string; amount: number; any?: true };
 /** `others`: other offers ask for something else. */
 export type BookPrice = { costs: BookCost[]; others?: true };
-export const OTHER_WAYS = ['quest', 'reward', 'level'] as const;
+/** `shop`, `make`: one can, and the data does not say for what. */
+export const OTHER_WAYS = ['quest', 'reward', 'level', 'shop', 'make'] as const;
 export type BookRow = Omit<BookClass, 'rank' | 'rarity'> & {
 	/** The numbers of labels of this release. */
 	set?: number;
@@ -20,6 +22,11 @@ export type BookRow = Omit<BookClass, 'rank' | 'rarity'> & {
 	learn?: BookPrice;
 	/** The recipe that makes it. */
 	recipe?: string;
+	/** What it is paid with in its other offers, and what its recipe is. */
+	also?: string[];
+	learnAlso?: string[];
+	/** The quests that ask for it. */
+	quests?: string[];
 	other?: (typeof OTHER_WAYS)[number][];
 	emote?: true;
 	/** The library takes it once for each of these. */
@@ -33,6 +40,7 @@ export type BookFile = {
 	rows: BookRow[];
 	faces: BookSource['faces'];
 	tiles: BookSource['tiles'];
+	samples?: BookSource['samples'];
 	/** The label of each style and size: the game has its own words for them. */
 	styles: Record<string, number>;
 	sizes: Record<string, number>;
@@ -43,7 +51,7 @@ export type BookFile = {
 };
 export type Word = [text: string, lang?: Locale];
 /** All that the book says in the words of the game. */
-export type BookNames = { items: Record<string, Word>; labels: Record<string, Word>; /** Of the library. */ places?: Record<string, Word> };
+export type BookNames = { items: Record<string, Word>; labels: Record<string, Word>; /** Of the library. */ places?: Record<string, Word>; /** Of the characters and the quests. */ people?: Record<string, Word>; quests?: Record<string, Word> };
 
 const costOf = (slot: Slot): BookCost | null => {
 	if (slot.quantity.state !== 'given') return null;
@@ -62,6 +70,11 @@ function priceOf(offers: Acquisition[]): BookPrice | undefined {
 	const [first] = said;
 	return first && { costs: first, ...(new Set(said.map((s) => JSON.stringify(s))).size > 1 && { others: true as const }) };
 }
+/** What these offers ask for beside the prices that are said. How much of it does not matter here. */
+const alsoIn = (offers: Acquisition[], said: (BookPrice | undefined)[]): string[] => {
+	const ids = offers.flatMap(({ costs }) => (costs ?? []).flatMap((s) => (s.kind === 'target' ? [s.target] : s.kind === 'condition' ? (s.matches ?? []).slice(0, 1) : [])).flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])));
+	return [...new Set(ids)].filter((id) => !said.some((p) => p?.costs.some((c) => c.id === id)));
+};
 const numberOf = (label: LabelRef | undefined) => (label && 'label' in label ? label.label : undefined);
 const OTHER = { quest_reward: 'quest', reward_table: 'reward', recipe_bundle: 'reward', level_reward: 'level', level_unlock: 'level' } as const;
 
@@ -124,7 +137,13 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			const buy = priceOf(offers.filter((a) => a.gives !== 'recipe' && !isStandIn(a, item.kind)));
 			const learn = priceOf(offers.filter((a) => a.gives === 'recipe'));
 			const craft = priceOf(item.acquisition.filter((a) => a.method === 'craft'));
-			const other = [...new Set(item.acquisition.flatMap((a) => (a.method in OTHER ? [OTHER[a.method as keyof typeof OTHER]] : [])))];
+			const things = item.acquisition.filter((a) => a.gives !== 'recipe' && !isStandIn(a, item.kind));
+			const other: NonNullable<BookRow['other']> = [...new Set(item.acquisition.flatMap((a) => (a.method in OTHER ? [OTHER[a.method as keyof typeof OTHER]] : [])))];
+			if (!buy && things.some((a) => a.method === 'buy')) other.push('shop');
+			if (!craft && things.some((a) => a.method === 'craft')) other.push('make');
+			const also = alsoIn(things, [buy, craft]);
+			const learnAlso = alsoIn(item.acquisition.filter((a) => a.gives === 'recipe'), [learn]);
+			const quests = c.kind === 'quests' || c.kind === 'currencies' ? [...new Set(item.uses.flatMap(({ use, target }) => (use === 'quest' && target.state === 'resolved' && target.ref.type === 'quest' ? [target.ref.id] : [])))] : [];
 			if (of !== undefined && !first.has(of)) first.set(of, c.id);
 			return {
 				...c,
@@ -136,16 +155,19 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 				...(craft && { craft }),
 				...(learn && { learn }),
 				...(makes.has(c.id) && { recipe: makes.get(c.id)! }),
+				...(also.length > 0 && { also }),
+				...(learnAlso.length > 0 && { learnAlso }),
+				...(quests.length > 0 && { quests }),
 				...(other.length > 0 && { other }),
 				...(item.systems?.emote !== undefined && { emote: true as const })
 			};
 		});
 	const faces = Object.fromEntries(Object.entries(source.faces).filter(([, id]) => items.has(id)));
-	return { rows, faces, tiles: source.tiles, styles: styles!, sizes: sizes!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label), ...(library && library.length > 0 && { library }) };
+	return { rows, faces, tiles: source.tiles, ...(source.samples && { samples: source.samples }), styles: styles!, sizes: sizes!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label), ...(library && library.length > 0 && { library }) };
 }
 /** Every thing that the book shows: those of the lists, and what they are paid with. */
 export const thingsIn = ({ rows, library }: Pick<BookFile, 'rows' | 'library'>): Set<string> =>
-	new Set([...rows.flatMap((r) => [r.id, ...[r.buy, r.craft, r.learn].flatMap((p) => (p?.costs ?? []).map((c) => c.id))]), ...(library ?? []).flatMap((s) => s.groups.flatMap((g) => g.sets.flatMap((set) => (set.gets ?? []).map((r) => r.id))))]);
+	new Set([...rows.flatMap((r) => [r.id, ...[r.buy, r.craft, r.learn].flatMap((p) => (p?.costs ?? []).map((c) => c.id)), ...(r.also ?? []), ...(r.learnAlso ?? [])]), ...(library ?? []).flatMap((s) => s.groups.flatMap((g) => g.sets.flatMap((set) => (set.gets ?? []).map((r) => r.id))))]);
 
 /** `first`: of each thing the row in the first language that has one, for a reader of this language. */
 export function namesOf(book: BookFile, locale: Locale, first: { texts: TextRow[]; labels: LabelRow[] }): BookNames {
@@ -153,8 +175,13 @@ export function namesOf(book: BookFile, locale: Locale, first: { texts: TextRow[
 	const labels = new Set<number>([...Object.values(book.styles), ...Object.values(book.sizes), ...book.rows.flatMap((r) => [r.set, r.grade].filter((l) => l !== undefined))]);
 	const places = new Set((book.library ?? []).flatMap((s) => [s.id, ...s.groups.flatMap((g) => [g.id, ...g.sets.map((set) => set.id)])]));
 	const word = (text: string, lang: Locale): Word => (lang === locale ? [text] : [text, lang]);
+	const named = (type: 'character' | 'quest', ids: Set<string>) => Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === type && t.field === 'name' && t.part === null && ids.has(t.ref.id) ? [[t.ref.id, word(t.text, t.locale)]] : [])));
+	const people = new Set(book.rows.flatMap((r) => r.who ?? []));
+	const quests = new Set(book.rows.flatMap((r) => r.quests ?? []));
 	return {
-		items: Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === 'item' && t.field === 'name' && t.part === null && wanted.has(t.ref.id) ? [[t.ref.id, word(t.text, t.locale)]] : []))),
+		...(people.size > 0 && { people: named('character', people) }),
+		...(quests.size > 0 && { quests: named('quest', quests) }),
+		items: Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === 'item' && t.field === 'name' && t.part === null && wanted.has(t.ref.id) ? [[t.ref.id, word(withoutGap(t.text), t.locale)]] : []))),
 		labels: Object.fromEntries(first.labels.flatMap((l) => (labels.has(l.label) ? [[l.label, word(l.text, l.locale)]] : []))),
 		...(places.size > 0 && { places: Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === 'collection' && t.field === 'name' && t.part === null && places.has(t.ref.id) ? [[t.ref.id, word(t.text, t.locale)]] : []))) })
 	};

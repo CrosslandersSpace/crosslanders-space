@@ -32,8 +32,8 @@ const BOOK: BookSource = {
 		{ id: OVERALL, kind: 'fashion', in: [['dresses', 'dresses']] },
 		{ id: SHOES, kind: 'fashion', in: [['shoes', 'sneakers']] },
 		{ id: SCARF, kind: 'fashion', in: [['gliders']] },
-		{ id: RED, kind: 'dyes' },
-		{ id: BLUE, kind: 'dyes' }
+		{ id: RED, kind: 'dyes', in: [['clothes']] },
+		{ id: BLUE, kind: 'dyes', in: [['clothes']] }
 	],
 	faces: { tops: SHIRT },
 	tiles: {}

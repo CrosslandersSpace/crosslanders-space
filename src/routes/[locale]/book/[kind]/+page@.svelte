@@ -4,8 +4,11 @@
 	import { bookWords } from '../../../../lib/book/words.ts';
 	import Fitting from '../../../../lib/components/book/Fitting.svelte';
 	import BookHead from '../../../../lib/components/book/BookHead.svelte';
-	import { COLLECTED, isSorted, type BookKind } from '../../../../lib/contracts/book.ts';
+	import SongPart from '../../../../lib/components/SongPart.svelte';
+	import { COLLECTED, isNoted, isSorted, viewsOf, type BookKind } from '../../../../lib/contracts/book.ts';
 	import { dataElement } from '../../../../lib/json.ts';
+	import { messagesFor } from '../../../../lib/messages.ts';
+	import { pageContext } from '../../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -16,8 +19,11 @@
 	const inLibrary = $derived(data.list.library !== undefined);
 	const title = $derived(kind === 'all' ? words.found : words.kinds[kind]);
 	/** Always there above the list. On a phone they stand behind the button. */
-	const ABOVE = $derived([['own', kind === 'recipes' ? words.learned : words.owned], ...(sorted ? [['style', words.style]] : []), ...(isDecor ? [['place', words.where]] : [])] as [string, string][]);
-	const MORE = $derived(inLibrary ? [['grade', words.grade]] as [string, string][] : [['recipe', words.recipe], ['way', words.way], ...(isDecor ? [['does', words.does], ['size', words.size]] : []), ['grade', words.grade], ['set', words.set], ['material', words.material]] as [string, string][]);
+	const ABOVE = $derived([...(kind === 'all' || kind === 'recipes' || isNoted(kind) ? [['own', kind === 'recipes' ? words.learned : words.owned]] : []), ...(kind === 'dyes' ? [['hue', words.hue]] : []), ...(sorted ? [['style', words.style]] : []), ...(isDecor ? [['place', words.where]] : [])] as [string, string][]);
+	const MORE = $derived(inLibrary ? [['grade', words.grade]] as [string, string][] : kind === 'all' || kind === 'currencies' || kind === 'quests' ? [] : [...(sorted ? [['recipe', words.recipe]] : []), ['way', words.way], ...(isDecor ? [['does', words.does], ['size', words.size]] : []), ['grade', words.grade], ...(sorted || kind === 'recipes' ? [['set', words.set]] : []), ['material', words.material]] as [string, string][]);
+	const views = $derived(viewsOf(kind).length > 1);
+	/** The songs are heard at the foot of their list. */
+	const songs = $derived(kind === 'music' ? pageContext(data.locale, messagesFor(data.locale).messages, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }) : null);
 </script>
 
 <svelte:head>
@@ -33,22 +39,24 @@
 					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.500" /><path d="m15 15 6 6" /></svg>
 					<input type="search" name="q" data-part="search" placeholder={words.search} aria-label={words.search} autocomplete="off" enterkeyhint="search" />
 				</form>
-				<button type="button" class={['dark', { phone: !sorted && !inLibrary }]} data-part="filter" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{words.filter}<b data-part="badge" hidden></b></button>
+				{#if MORE.length + ABOVE.length > 0}<button type="button" class={['dark', { phone: MORE.length === 0 }]} data-part="filter" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{words.filter}<b data-part="badge" hidden></b></button>{/if}
+				{#if views}<div class="views" role="group" aria-label={words.view} data-filter="view"></div>{/if}
 				{#if sorted}
-					<div class="views" role="group" aria-label={words.view} data-filter="view"></div>
 					<button type="button" class="make" data-part="make" data-make aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h4v5H8zM15 8h1M15 12h1M8 16h8" /></svg>{isDecor ? words.making : words.fitting}</button>
 				{/if}
 			{/snippet}
 		</BookHead>
-		<div class="bar" data-part="bar">
-			<div class="group" role="group" aria-label={kind === 'recipes' ? words.learned : words.owned} data-filter="own"></div>
+		<div class="bar" data-part="bar" hidden={ABOVE.length === 0}>
+			{#if ABOVE.some(([f]) => f === 'own')}<div class="group" role="group" aria-label={kind === 'recipes' ? words.learned : words.owned} data-filter="own"></div>{/if}
+			{#if kind === 'dyes'}<div class="group" role="group" aria-label={words.hue} data-filter="hue"></div>{/if}
 			{#if sorted}<div class="group wide" role="group" aria-label={words.style} data-filter="style"></div>{/if}
 			<div class="group wide" role="group" aria-label={words.season} data-part="seasons" hidden></div>
 			{#if isDecor}<div class="group" role="group" aria-label={words.where} data-filter="place"></div>{/if}
 		</div>
 	</div>
 	<nav data-part="index" aria-label={title} hidden></nav>
-	<main data-part="list" tabindex="-1"><noscript><p>{words.noScript}</p></noscript></main>
+	<main data-part="list" tabindex="-1" data-play={songs?.m.songs.playSong} data-pause={songs?.m.songs.pauseSong}><noscript><p>{words.noScript}</p></noscript></main>
+	{#if songs}<div class="player" data-pane lang={data.locale}><SongPart slot="" page={songs} /></div>{/if}
 	<aside class="look-side" data-part="look" hidden>
 		<button type="button" class="shut" data-part="close" aria-label={words.close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
 		<div class="stage" data-part="stage"></div>
@@ -60,16 +68,14 @@
 		<div class="sheet">
 			<button type="button" class="shut" data-close aria-label={words.close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
 			<div class="choices">
+				{#if views}<div class="phone"><h3>{words.view}</h3><div class="options" role="group" aria-label={words.view} data-filter="view"></div></div>{/if}
 				{#if sorted}
-					<div class="phone"><h3>{words.view}</h3><div class="options" role="group" aria-label={words.view} data-filter="view"></div></div>
 					<div class="phone"><button type="button" class="make" data-make aria-pressed="false">{isDecor ? words.making : words.fitting}</button></div>
 				{/if}
 				{#each ABOVE as [filter, name] (filter)}
 					<div class="phone"><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>
 				{/each}
-				{#if sorted || inLibrary}
-					{#each MORE as [filter, name] (filter)}<div><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>{/each}
-				{/if}
+				{#each MORE as [filter, name] (filter)}<div><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>{/each}
 			</div>
 			<button type="button" class="go" data-close data-part="see">{words.close}</button>
 		</div>
@@ -346,6 +352,16 @@
 		color: var(--go);
 		background: var(--paper);
 		box-shadow: inset 0 0 0 3px var(--go);
+	}
+	.music {
+		grid-template-rows: auto minmax(0, 1fr) auto;
+	}
+	.player {
+		grid-row: 3;
+		grid-column: 1 / -1;
+		padding: 0 1rem;
+		background: var(--paper);
+		box-shadow: 0 -0.2rem 0 var(--tint);
 	}
 	.make:global([aria-pressed='true']) {
 		color: var(--on-dark);
@@ -658,6 +674,161 @@
 			width: 1.7rem;
 			height: 1.7rem;
 		}
+		.families {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+			gap: 0.7rem;
+			margin-bottom: 1.2rem;
+		}
+		/* The four sorts of enhancement of a tool in one row. */
+		&.supplies .families {
+			grid-template-columns: repeat(auto-fill, minmax(min(17.5rem, 100%), 1fr));
+		}
+		.blank {
+			display: grid;
+			place-items: center;
+			font-size: 0.75rem;
+			font-weight: 400;
+			color: var(--quiet);
+		}
+		.family {
+			padding: 0.4rem;
+		}
+		.family .places {
+			grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+			height: 100%;
+		}
+		.family .place img {
+			opacity: 1;
+		}
+		&.tools .families {
+			grid-template-columns: repeat(auto-fill, minmax(min(34rem, 100%), 1fr));
+		}
+		.hear {
+			position: absolute;
+			top: 2.6rem;
+			right: 0.4rem;
+			display: grid;
+			place-items: center;
+			width: 2.9rem;
+			height: 2.9rem;
+			border: 0;
+			border-radius: 50%;
+			color: var(--on-dark);
+			background: var(--go);
+			cursor: pointer;
+		}
+		.hear::before {
+			content: '';
+			width: 1rem;
+			height: 1.1rem;
+			background: currentColor;
+			clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+		}
+		.hear[data-playing='true']::before {
+			clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%);
+		}
+		.piece.title .open {
+			min-height: 3.6rem;
+			justify-content: center;
+			padding: 0.4rem 0.6rem 0.4rem 2.8rem;
+		}
+		.title .mark {
+			top: calc(50% - 1.375rem);
+		}
+		.cards:has(> .title) {
+			grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+		}
+		.title .stars {
+			display: none;
+		}
+		.purses {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(min(40rem, 100%), 1fr));
+			gap: 0.6rem;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+		.purse {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) minmax(0, 2fr);
+			align-items: center;
+			gap: 0.3rem 0.8rem;
+			min-height: 4.6rem;
+			padding: 0.2rem 0.8rem 0.2rem 0.4rem;
+			border-radius: 1rem;
+			background: var(--card);
+		}
+		.purse .open {
+			align-items: center;
+			gap: 0.6rem;
+			min-width: 0;
+			padding: 0;
+			text-align: left;
+		}
+		.purse .open b {
+			font-size: 0.95rem;
+			text-align: left;
+		}
+		.purse img {
+			flex: none;
+			width: 4rem;
+			height: 4rem;
+		}
+		.purse .cell {
+			flex-wrap: wrap;
+			font-size: 0.85rem;
+		}
+		.purse .cell > small {
+			flex-basis: 100%;
+		}
+		.uses {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.3rem;
+		}
+		.use {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.3rem;
+			min-height: 2.2rem;
+			padding: 0 0.7rem;
+			border-radius: 0.7rem;
+			font-size: 0.85rem;
+			text-decoration: none;
+			color: inherit;
+			background: var(--paper);
+		}
+		.facts .use {
+			background: var(--card);
+		}
+		a.use:hover {
+			background: var(--mine);
+		}
+		.use small {
+			color: var(--quiet);
+		}
+		.asks {
+			display: grid;
+			gap: 0.2rem;
+		}
+		.group .hue {
+			position: relative;
+			width: 2.6rem;
+			padding: 0;
+			border-radius: 50%;
+		}
+		.options .hue {
+			position: relative;
+			width: 2.75rem;
+			padding: 0;
+			border-radius: 50%;
+			background: none;
+		}
+		:is(.group, .options) .hue[aria-pressed='true'] {
+			background: none;
+		}
 		.whole {
 			flex: none;
 			height: 2.75rem;
@@ -874,6 +1045,9 @@
 			gap: 0 0.7rem;
 			min-height: 4.4rem;
 			padding: 0.2rem 0.8rem 0.2rem 0.4rem;
+		}
+		&.unmade .way {
+			grid-template-columns: 3rem minmax(11rem, 1.5fr) minmax(8rem, 1fr) minmax(10rem, 1.3fr) minmax(5rem, 1fr);
 		}
 		&.making .way {
 			padding-right: 3.4rem;
@@ -1217,6 +1391,23 @@
 			inset: 0;
 			width: 100%;
 			height: calc(100% - 3.25rem);
+		}
+		/* The pose and the skin in one line: the thing needs the height. */
+		.stage fieldset[data-part='person'] {
+			margin: 0;
+			padding: 0;
+			border: 0;
+		}
+		&.dyes .stage fieldset[data-part='person'],
+		.stage fieldset[data-part='person'] legend {
+			display: none;
+		}
+		.stage fieldset[data-part='person'] [data-part='figure'] {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: center;
+			gap: 0.2rem 0.6rem;
+			font-size: 0.85rem;
 		}
 		.stage .look {
 			position: absolute;
@@ -1716,6 +1907,10 @@
 			grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
 			gap: 0;
 		}
+		.player {
+			grid-row: 4;
+			padding: 0 0.65rem;
+		}
 		.top {
 			padding: 0.5rem 0.65rem;
 		}
@@ -1737,6 +1932,9 @@
 		.dark {
 			height: 2.75rem;
 			padding: 0 0.9rem;
+		}
+		form {
+			flex: 1 1 10rem;
 		}
 		nav {
 			grid-row: 2;
@@ -1873,8 +2071,30 @@
 				gap: 0.4rem;
 				align-items: baseline;
 			}
-			.sets {
+			.sets,
+			.families,
+			&.supplies .families,
+			&.tools .families {
 				grid-template-columns: minmax(0, 1fr);
+			}
+			.hear {
+				top: 2.4rem;
+				right: 0.1rem;
+			}
+			.cards:has(> .title) {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+			.purse {
+				grid-template-columns: minmax(0, 1fr);
+				gap: 0.2rem;
+				padding: 0.4rem 0.6rem;
+			}
+			.purse img {
+				width: 3rem;
+				height: 3rem;
+			}
+			.purse .cell {
+				grid-column: 1;
 			}
 			.places {
 				gap: 0.25rem;
@@ -1923,7 +2143,8 @@
 				top: 4rem;
 				right: 0.5rem;
 			}
-			.way {
+			.way,
+			&.unmade .way {
 				grid-template-columns: 2.75rem minmax(0, 1fr);
 				gap: 0;
 				padding: 0.2rem 0.6rem 0.4rem 0.1rem;

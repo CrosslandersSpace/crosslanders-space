@@ -13,7 +13,15 @@ const ja = {
 		'building.floors': '床と土台', 'building.walls': '壁', 'building.posts': '柱', 'building.doors': 'ドア', 'building.windows': '窓', 'building.stairs': '階段', 'building.roofs': '屋根', 'building.fences': '柵と門',
 		'hair.hair': '髪', 'hair.beard': 'ヒゲ', 'hats.caps': '帽子', 'hats.ears': '耳・ツノ・髪飾り', 'hats.covers': '頭をおおうもの', 'face.glasses': 'メガネとゴーグル', 'face.masks': 'マスク', 'face.others': '補聴器・そのほか',
 		'tops.shirts': 'シャツ', 'tops.sweaters': 'セーター', 'tops.jackets': '上着', 'tops.vests': 'ベストと鎧', 'tops.aprons': 'エプロン', 'tops.swim': '水着とタオル', 'dresses.dresses': 'ワンピース', 'dresses.suits': 'つなぎと着ぐるみ',
-		'bottoms.pants': 'パンツ', 'bottoms.shorts': 'ショートパンツ', 'bottoms.skirts': 'スカート', 'bottoms.swim': '水着', 'shoes.sneakers': 'スニーカー', 'shoes.boots': 'ブーツ', 'shoes.leather': '革靴・そのほか', 'shoes.sandals': 'サンダルとスリッパ', 'shoes.feet': '足もと'
+		'bottoms.pants': 'パンツ', 'bottoms.shorts': 'ショートパンツ', 'bottoms.skirts': 'スカート', 'bottoms.swim': '水着', 'shoes.sneakers': 'スニーカー', 'shoes.boots': 'ブーツ', 'shoes.leather': '革靴・そのほか', 'shoes.sandals': 'サンダルとスリッパ', 'shoes.feet': '足もと',
+		'boosts.axe': '斧', 'boosts.pickaxe': 'つるはし', 'boosts.shovel': 'シャベル', 'boosts.machete': 'なた', 'boosts.shears': 'ハサミ', 'boosts.fishingRod': '釣り竿', 'rooms.wallpaper': '壁紙', 'rooms.flooring': '床', 'covers.roofs': '屋根', 'covers.ceilings': '天井'
+	} as Record<string, string>,
+	groups: {
+		'materials.raw': '基本の素材', 'materials.fruits': '果物', 'materials.greens': '葉もの', 'materials.vegetables': '野菜', 'materials.nuts': '木の実', 'materials.pigments': '顔料', 'materials.moon': '月と胞子の素材', 'materials.gems': '宝石と卵',
+		'supplies.boosts': '道具の強化', 'supplies.garden': '肥料と薬', 'supplies.seeds': '種', 'supplies.throw': '遊び道具とおやつ', 'supplies.charms': 'チャームと券', 'supplies.open': '開けるもの',
+		'dyes.clothes': '服', 'dyes.patterns': '模様', 'dyes.hairs': '髪', 'dyes.sails': 'グライダー', 'dyes.things': '装飾', 'dyes.rooms': '壁紙と床', 'dyes.covers': '天井と屋根', 'dyes.outside': '外壁',
+		'emotes.alone': 'ひとりで', 'emotes.dance': 'ダンス', 'emotes.together': 'だれかと一緒に', 'emotes.titles': '称号', 'music.instruments': '楽器', 'music.songs': '曲',
+		'gifts.friends': '友達や住人への贈り物', 'gifts.offerings': 'お供え', 'gifts.spirits': '精霊の飲食物と薬', 'gifts.special': '特別な贈り物', 'quests.residents': '住人', 'quests.spirits': '精霊', 'quests.events': 'お祭り', 'quests.others': 'そのほか'
 	} as Record<string, string>,
 	view: '表示', views: { pictures: '絵', ways: '入手方法', sets: 'セット' }, making: 'ムードボードを作る', fitting: '試着する', outfits: 'コーデ', outfitName: 'コーデ{n}', newOutfit: '新しいコーデ', nameOfOutfit: 'コーデの名前', foldOutfits: '試着をたたむ', unfoldOutfits: '試着を開く', removeOutfit: 'このコーデを消す',
 	wear: '着る', wearSo: 'この色で着る', takeOffIt: '外す', tookOff: '外したもの：', nothingWorn: '＋で着せてみましょう', noModel: '人物には表示できません', has: 'もつ', undo: 'ひとつ戻す', pose: 'ポーズ', skin: '肌', dark: '暗い所', usual: 'もとの色', tone: '肌の色{n}', everywhere: '全身に使う', placeItem: '全体の色', placeAccent: '差し色', placePart: '部分{n}',
@@ -21,8 +29,8 @@ const ja = {
 	all: 'すべて', owned: '持っているか', notYet: 'まだ', have: '持っている', style: '雰囲気', where: '置ける場所',
 	places: { home: '自宅', waystation: 'ウェイステーション', wilderness: '荒野' } satisfies Record<BookPlace, string>, undecided: '未定',
 	buy: '買う', craft: '作る', recipe: 'レシピ', learned: 'レシピ解放済み', noRecipe: 'レシピなし', isLearned: '解放済み',
-	other: { quest: 'クエスト', reward: 'ごほうび', level: 'レベルアップ' }, unknownWay: 'まだわかっていません', way: '入手方法', others: 'ほかの値段もあります', any: 'など',
-	set: 'セット', noSet: 'セットなし', material: '使う素材', size: '大きさ', grade: 'レア度', does: 'しかけ', doing: { light: '光る', sound: '音が出る', water: '水が出る', fire: '火がつく' },
+	other: { quest: 'クエスト', reward: 'ごほうび', level: 'レベルアップ', shop: '買う', make: '作る' }, unknownWay: 'まだわかっていません', way: '入手方法', others: 'ほかの値段もあります', any: 'など',
+	set: 'セット', noSet: 'セットなし', material: '使う素材と通貨', uses: '使い道', inQuests: 'クエストで使う {n}', unknownUse: 'まだわかっていません', hue: '色', shownOn: '見本', forQuest: 'クエスト', leftOver: 'あと{n}', size: '大きさ', grade: 'レア度', does: 'しかけ', doing: { light: '光る', sound: '音が出る', water: '水が出る', fire: '火がつく' },
 	cells: 'マス', more: 'もっとくわしく', see: '{n}件を見る', none: '見つかりませんでした', clear: '条件をはずす',
 	board: 'ムードボード', newBoard: '新しいボード', whereTo: 'どこを飾りますか？', boardName: 'ボード{n}', nameOf: 'ボードの名前', here: 'ここに貼る', choose: '選ぶ', counted: '{n}点中 {m}点もっている', put: '貼る', takeOff: 'はがす', remove: 'このボードを消す', sure: '消しますか？', yes: '消す', no: 'やめる', fold: 'ボードをたたむ', unfold: 'ボードを開く', empty: '＋で貼ってみましょう',
 	missing: '足りないもの', toBuy: '買うと（{n}点）', toCraft: '作ると（{n}点）', without: 'ほかの方法で手に入れるもの {n}点',
@@ -42,7 +50,15 @@ const en: BookWords = {
 		'building.floors': 'Floors and bases', 'building.walls': 'Walls', 'building.posts': 'Posts', 'building.doors': 'Doors', 'building.windows': 'Windows', 'building.stairs': 'Stairs', 'building.roofs': 'Roofs', 'building.fences': 'Fences and gates',
 		'hair.hair': 'Hair', 'hair.beard': 'Beards', 'hats.caps': 'Hats', 'hats.ears': 'Ears, horns and hair ornaments', 'hats.covers': 'Hoods and helmets', 'face.glasses': 'Glasses and goggles', 'face.masks': 'Masks', 'face.others': 'Hearing aids and others',
 		'tops.shirts': 'Shirts', 'tops.sweaters': 'Sweaters', 'tops.jackets': 'Jackets', 'tops.vests': 'Vests and armour', 'tops.aprons': 'Aprons', 'tops.swim': 'Swimwear and towels', 'dresses.dresses': 'Dresses', 'dresses.suits': 'Overalls and costumes',
-		'bottoms.pants': 'Trousers', 'bottoms.shorts': 'Shorts', 'bottoms.skirts': 'Skirts', 'bottoms.swim': 'Swimwear', 'shoes.sneakers': 'Sneakers', 'shoes.boots': 'Boots', 'shoes.leather': 'Leather shoes and others', 'shoes.sandals': 'Sandals and slippers', 'shoes.feet': 'Feet'
+		'bottoms.pants': 'Trousers', 'bottoms.shorts': 'Shorts', 'bottoms.skirts': 'Skirts', 'bottoms.swim': 'Swimwear', 'shoes.sneakers': 'Sneakers', 'shoes.boots': 'Boots', 'shoes.leather': 'Leather shoes and others', 'shoes.sandals': 'Sandals and slippers', 'shoes.feet': 'Feet',
+		'boosts.axe': 'Axe', 'boosts.pickaxe': 'Pickaxe', 'boosts.shovel': 'Shovel', 'boosts.machete': 'Machete', 'boosts.shears': 'Shears', 'boosts.fishingRod': 'Fishing rod', 'rooms.wallpaper': 'Wallpaper', 'rooms.flooring': 'Floors', 'covers.roofs': 'Roofs', 'covers.ceilings': 'Ceilings'
+	},
+	groups: {
+		'materials.raw': 'Basic materials', 'materials.fruits': 'Fruit', 'materials.greens': 'Greens', 'materials.vegetables': 'Vegetables', 'materials.nuts': 'Nuts', 'materials.pigments': 'Pigments', 'materials.moon': 'Moon and spores', 'materials.gems': 'Gems and eggs',
+		'supplies.boosts': 'Tool enhancements', 'supplies.garden': 'Fertiliser and remedies', 'supplies.seeds': 'Seeds', 'supplies.throw': 'Toys and treats', 'supplies.charms': 'Charms and tickets', 'supplies.open': 'Things to open',
+		'dyes.clothes': 'Clothes', 'dyes.patterns': 'Patterns', 'dyes.hairs': 'Hair', 'dyes.sails': 'Gliders', 'dyes.things': 'Decorations', 'dyes.rooms': 'Wallpaper and floors', 'dyes.covers': 'Ceilings and roofs', 'dyes.outside': 'Outer walls',
+		'emotes.alone': 'Alone', 'emotes.dance': 'Dances', 'emotes.together': 'With somebody', 'emotes.titles': 'Titles', 'music.instruments': 'Instruments', 'music.songs': 'Songs',
+		'gifts.friends': 'For friends and residents', 'gifts.offerings': 'Offerings', 'gifts.spirits': 'Food, drink and medicine for spirits', 'gifts.special': 'Special gifts', 'quests.residents': 'Residents', 'quests.spirits': 'Spirits', 'quests.events': 'Festivals', 'quests.others': 'Others'
 	},
 	view: 'View', views: { pictures: 'Pictures', ways: 'How to get', sets: 'Sets' }, making: 'Make a mood board', fitting: 'Try on', outfits: 'Outfits', outfitName: 'Outfit {n}', newOutfit: 'New outfit', nameOfOutfit: 'Name of the outfit', foldOutfits: 'Fold the fitting room', unfoldOutfits: 'Open the fitting room', removeOutfit: 'Delete this outfit',
 	wear: 'Put on', wearSo: 'Wear in this colour', takeOffIt: 'Take off', tookOff: 'Taken off: ', nothingWorn: 'Put something on with +', noModel: 'Cannot be shown on the figure', has: 'Have', undo: 'One step back', pose: 'Pose', skin: 'Skin', dark: 'Dark room', usual: 'Usual colour', tone: 'Skin tone {n}', everywhere: 'Use on everything', placeItem: 'Main colour', placeAccent: 'Accent', placePart: 'Part {n}',
@@ -50,8 +66,8 @@ const en: BookWords = {
 	all: 'All', owned: 'Owned', notYet: 'Not yet', have: 'Owned', style: 'Style', where: 'Can be placed',
 	places: { home: 'Home', waystation: 'Waystation', wilderness: 'Wilderness' }, undecided: 'Not sure yet',
 	buy: 'Buy', craft: 'Craft', recipe: 'Recipe', learned: 'Recipe unlocked', noRecipe: 'No recipe', isLearned: 'Unlocked',
-	other: { quest: 'Quest', reward: 'Reward', level: 'Level up' }, unknownWay: 'Not known yet', way: 'How to get', others: 'There are other prices too', any: 'or similar',
-	set: 'Set', noSet: 'No set', material: 'Material', size: 'Size', grade: 'Rarity', does: 'Effects', doing: { light: 'Lights up', sound: 'Makes sound', water: 'Gives water', fire: 'Burns' },
+	other: { quest: 'Quest', reward: 'Reward', level: 'Level up', shop: 'Buy', make: 'Craft' }, unknownWay: 'Not known yet', way: 'How to get', others: 'There are other prices too', any: 'or similar',
+	set: 'Set', noSet: 'No set', material: 'Materials and currencies', uses: 'Used for', inQuests: 'Needed in {n} quests', unknownUse: 'Not known yet', hue: 'Colour', shownOn: 'Shown on', forQuest: 'Quest', leftOver: '{n} to go', size: 'Size', grade: 'Rarity', does: 'Effects', doing: { light: 'Lights up', sound: 'Makes sound', water: 'Gives water', fire: 'Burns' },
 	cells: 'cells', more: 'More details', see: 'Show {n}', none: 'Nothing was found', clear: 'Clear filters',
 	board: 'Mood boards', newBoard: 'New board', whereTo: 'Where will you decorate?', boardName: 'Board {n}', nameOf: 'Name of the board', here: 'Pinning here', choose: 'Choose', counted: '{m} of {n} owned', put: 'Pin', takeOff: 'Unpin', remove: 'Delete this board', sure: 'Delete it?', yes: 'Delete', no: 'Keep', fold: 'Fold the boards', unfold: 'Open the boards', empty: 'Pin something with +',
 	missing: 'Still missing', toBuy: 'To buy ({n})', toCraft: 'To craft ({n})', without: '{n} to get another way',

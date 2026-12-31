@@ -36,7 +36,7 @@ export function openLibrary(library: LibraryShelf[], page: Page) {
 	const howMany = (slots: LibrarySlot[]) => slots.filter((s) => page.has(s)).length;
 	const countShown = (slots: LibrarySlot[]) => {
 		const place = element('small');
-		page.paints(() => (place.textContent = `${number.format(howMany(slots))} / ${number.format(slots.length)}`));
+		page.paints(() => (place.textContent = chosen.own === 'no' && howMany(slots) < slots.length ? w.leftOver.replace('{n}', number.format(slots.length - howMany(slots))) : `${number.format(howMany(slots))} / ${number.format(slots.length)}`));
 		return place;
 	};
 	const gradeWords = (slot: LibrarySlot) => (slot[1] === LUNKER_GRADE ? w.lunker : '★'.repeat(page.starsOf(slot)));

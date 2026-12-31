@@ -14,6 +14,19 @@ export const SECTIONS_OF = {
 } as const satisfies Partial<Record<BookKind, readonly string[]>>;
 export type SortedKind = keyof typeof SECTIONS_OF;
 export type BookSection = (typeof SECTIONS_OF)[SortedKind][number];
+/** Of the smaller kinds: a thing stands in one of these. The others stand all together. */
+export const GROUPS_OF = {
+	materials: ['raw', 'fruits', 'greens', 'vegetables', 'nuts', 'pigments', 'moon', 'gems'],
+	supplies: ['boosts', 'garden', 'seeds', 'throw', 'charms', 'open'],
+	dyes: ['clothes', 'patterns', 'hairs', 'sails', 'things', 'rooms', 'covers', 'outside'],
+	emotes: ['alone', 'dance', 'together', 'titles'],
+	music: ['instruments', 'songs'],
+	gifts: ['friends', 'offerings', 'spirits', 'special'],
+	quests: ['residents', 'spirits', 'events', 'others']
+} as const satisfies Partial<Record<BookKind, readonly string[]>>;
+export type GroupedKind = keyof typeof GROUPS_OF;
+export type BookGroup = (typeof GROUPS_OF)[GroupedKind][number];
+export const sectionsOf = (kind: string): readonly string[] => ({ ...SECTIONS_OF, ...GROUPS_OF } as Record<string, readonly string[]>)[kind] ?? [];
 export const PARTS = {
 	small: ['food', 'kitchen', 'books', 'electric', 'figures', 'green', 'tools', 'boxes'],
 	walls: ['pictures', 'ornaments', 'mirrors', 'signs', 'fittings', 'tiles'],
@@ -24,8 +37,11 @@ export const PARTS = {
 	tops: ['shirts', 'sweaters', 'jackets', 'vests', 'aprons', 'swim'],
 	dresses: ['dresses', 'suits'],
 	bottoms: ['pants', 'shorts', 'skirts', 'swim'],
-	shoes: ['sneakers', 'boots', 'leather', 'sandals', 'feet']
-} as const satisfies Partial<Record<BookSection, readonly string[]>>;
+	shoes: ['sneakers', 'boots', 'leather', 'sandals', 'feet'],
+	boosts: ['axe', 'pickaxe', 'shovel', 'machete', 'shears', 'fishingRod'],
+	rooms: ['wallpaper', 'flooring'],
+	covers: ['roofs', 'ceilings']
+} as const satisfies Partial<Record<BookSection | BookGroup, readonly string[]>>;
 export const PLACES = ['home', 'waystation', 'wilderness'] as const;
 export type BookPlace = (typeof PLACES)[number];
 export const STYLES_OF = {
@@ -34,14 +50,22 @@ export const STYLES_OF = {
 } as const satisfies Record<SortedKind, readonly string[]>;
 export type BookStyle = (typeof STYLES_OF)[SortedKind][number];
 export const isSorted = (kind: string): kind is SortedKind => Object.hasOwn(SECTIONS_OF, kind);
+export const VIEWS = ['pictures', 'ways', 'sets'] as const;
+/** The ways of showing a list. What a quest hands out has nothing to compare, and of money the list says it all at once. */
+export const viewsOf = (kind: string): readonly (typeof VIEWS)[number][] => (isSorted(kind) ? VIEWS : ['finds', 'currencies', 'quests', 'all'].includes(kind) ? ['pictures'] : ['pictures', 'ways']);
+/** Gifts are no collection, but the library takes them, and there and here it is the same mark. */
+export const isNoted = (kind: string) => kind === 'gifts' || (COLLECTED as readonly string[]).includes(kind);
 export const SIZES = ['small', 'medium', 'large', 'xlarge', 'jumbo'] as const;
 export const DOES = ['light', 'sound', 'water', 'fire'] as const;
 
-/** `in`: the sections, each with its part. `of`: the first of the things that are the same but for colour or form. */
+/**
+ * `in`: the sections, each with its part. `of`: the first of the things that are the same but for colour or form. `line`: the
+ * first of those that stand side by side, as the grades of a material. `who`: the character whose quest it is for.
+ */
 export type BookClass = {
 	id: string;
 	kind: Exclude<BookKind, 'recipes'>;
-	in?: [section: BookSection, part?: string][];
+	in?: [section: BookSection | BookGroup, part?: string][];
 	where?: BookPlace[];
 	style?: BookStyle;
 	size?: (typeof SIZES)[number];
@@ -51,6 +75,8 @@ export type BookClass = {
 	/** Smaller first, before the order of the release. */
 	rank?: number;
 	of?: string;
+	line?: string;
+	who?: string;
 };
 /** In percent of the tile. */
 export type TilePicture = { file: string; high: number; left: number; low: number };
@@ -63,13 +89,15 @@ export type BookSource = {
 	/** A thing that stands for a section or a style. */
 	faces: Partial<Record<BookSection | BookStyle, string>>;
 	tiles: Partial<Record<BookKind, TilePicture[]>>;
+	/** On what the dyes of a section, or of a part of it, are shown: `things`, `rooms.wallpaper`. */
+	samples?: Record<string, string[]>;
 };
 
 const isOne = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,17}$/.test(value);
 const all = <T extends string>(list: readonly T[], value: unknown) => value === undefined || (Array.isArray(value) && value.every((v) => isOne(list, v)));
 /** What is wrong in a file, in words for who makes it. */
-export function bookProblems({ items, library, faces, tiles }: BookSource): string[] {
+export function bookProblems({ items, library, faces, tiles, samples }: BookSource): string[] {
 	const wrong: string[] = [];
 	const kinds = new Map<string, BookKind>();
 	for (const c of items) {
@@ -79,15 +107,15 @@ export function bookProblems({ items, library, faces, tiles }: BookSource): stri
 			!kinds.has(c.id) &&
 			(c.kind as BookKind) !== 'recipes' &&
 			isOne(BOOK_KINDS, c.kind) &&
-			(sorted !== null) === (c.in !== undefined) &&
-			(c.in ?? []).every(([section, part]) => sorted !== null && isOne<string>(SECTIONS_OF[sorted], section) && (section in PARTS) === (part !== undefined) && (part === undefined || (PARTS[section as keyof typeof PARTS] as readonly string[]).includes(part))) &&
+			sectionsOf(c.kind).length > 0 === (c.in !== undefined) &&
+			(c.in ?? []).every(([section, part]) => sectionsOf(c.kind).includes(section) && (section in PARTS) === (part !== undefined) && (part === undefined || (PARTS[section as keyof typeof PARTS] as readonly string[]).includes(part))) &&
 			all(PLACES, c.where) &&
 			all(DOES, c.does) &&
 			(c.style === undefined || (sorted !== null && isOne<string>(STYLES_OF[sorted], c.style))) &&
 			(c.size === undefined || isOne(SIZES, c.size)) &&
 			(c.rarity === undefined || (Number.isInteger(c.rarity) && c.rarity > 0)) &&
 			(c.rank === undefined || Number.isInteger(c.rank)) &&
-			(c.of === undefined || isId(c.of));
+			[c.of, c.line, c.who].every((id) => id === undefined || isId(id));
 		if (!fine) wrong.push(`item ${String(c.id)}`);
 		kinds.set(c.id, c.kind);
 	}
@@ -97,5 +125,9 @@ export function bookProblems({ items, library, faces, tiles }: BookSource): stri
 	}
 	for (const [name, id] of Object.entries(faces)) if (!(Object.keys(SECTIONS_OF) as SortedKind[]).some((kind) => kinds.get(id) === kind && [...SECTIONS_OF[kind], ...STYLES_OF[kind]].some((one) => one === name))) wrong.push(`face ${name}`);
 	for (const [kind, pictures] of Object.entries(tiles)) if (!isOne(BOOK_KINDS, kind) || !pictures.every((p) => /^[\w-]+\.webp$/.test(p.file) && [p.high, p.left, p.low].every(Number.isFinite))) wrong.push(`tile ${kind}`);
+	for (const [place, things] of Object.entries(samples ?? {})) {
+		const [section = '', part] = place.split('.');
+		if (!sectionsOf('dyes').includes(section) || (part !== undefined && !(PARTS as Record<string, readonly string[]>)[section]?.includes(part)) || !things.every((id) => kinds.has(id))) wrong.push(`samples ${place}`);
+	}
 	return wrong;
 }

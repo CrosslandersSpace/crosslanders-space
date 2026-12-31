@@ -31,11 +31,21 @@ const BOOK: BookSource = {
 		{ id: '9021', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
 		{ id: '9022', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
 		{ id: '9023', kind: 'fashion', in: [['hats', 'caps']] },
-		{ id: '9024', kind: 'dyes' },
-		{ id: '9025', kind: 'dyes' },
+		{ id: '9024', kind: 'dyes', in: [['things']] },
+		{ id: '9025', kind: 'dyes', in: [['things']] },
 		{ id: '9026', kind: 'finds' },
-		{ id: '9027', kind: 'gifts' }
+		{ id: '9027', kind: 'gifts', in: [['friends']] },
+		{ id: '9028', kind: 'materials', in: [['raw']], line: '9028' },
+		{ id: '9029', kind: 'materials', in: [['raw']], line: '9028' },
+		{ id: '9030', kind: 'materials', in: [['raw']] },
+		{ id: '9031', kind: 'currencies' },
+		{ id: '9032', kind: 'emotes', in: [['titles']] },
+		{ id: '9033', kind: 'music', in: [['songs']] },
+		{ id: '9034', kind: 'quests', in: [['others']] },
+		{ id: '9035', kind: 'tools' },
+		{ id: '9036', kind: 'supplies', in: [['boosts', 'axe']] }
 	],
+	samples: { things: ['11', '9021'] },
 	/** A fish in seven grades in two sets, and a gift that the library takes as it is. */
 	library: { shelves: ['63', '66'], grades: { 61: [0, 1, 2], 64: [3, 4, 5, 6], 67: [null] } },
 	faces: { seats: '11' },
@@ -67,7 +77,7 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		const f = fixture();
 		withDetails(f);
 		const [pebble] = f.datasets.items as Record<string, unknown>[];
-		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat'], [9024, 'Red dye'], [9025, 'Blue dye'], [9026, 'Carp'], [9027, 'Basket']] as const) {
+		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat'], [9024, 'Red dye'], [9025, 'Blue dye'], [9026, 'Carp'], [9027, 'Basket'], [9028, 'Ore'], [9029, 'Fine ore'], [9030, 'Clay'], [9031, 'Coupon'], [9032, 'Bard'], [9033, 'Tune'], [9034, 'Lost key'], [9035, 'Camera'], [9036, 'Made-up tonic']] as const) {
 			(f.datasets.items as unknown[]).push({ ...pebble, id, config_names: [`int_${id}`] });
 			for (const locale of ['en', 'ja']) (f.datasets[`localization/${locale}`] as unknown[]).push({ dataset: 'items', id, field: 'name', key: `IntKey_9${id}`, text: name });
 		}
@@ -167,6 +177,46 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await count(tab, '1 / 4');
 		await tab.key('Escape');
 		await tab.until(`document.querySelector('[data-part=look]').hidden`);
+		await tab.close();
+	});
+
+	it('has a list for every kind, with its things and without a mark on what is used up', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book');
+		for (const [kind, ids, marks] of [['tools', ['9035'], 0], ['materials', ['9028', '9029', '9030'], 0], ['currencies', ['9031'], 0], ['supplies', ['9036'], 0], ['dyes', ['9024', '9025'], 2], ['emotes', ['9032'], 1], ['music', ['9033'], 1], ['gifts', ['9027'], 1], ['quests', ['9034'], 0]] as const) {
+			await tab.open(`${site.origin}/en/book/${kind}`);
+			await tab.until(`document.querySelector('[data-part=list] [data-id]')`);
+			expect(await shown(tab), kind).toEqual([...ids]);
+			expect(await tab.run(`document.querySelectorAll('[data-part=list] .mark').length`), kind).toBe(marks);
+		}
+		// Grades stand side by side, and what has none by itself.
+		await tab.open(`${site.origin}/en/book/materials`);
+		await tab.until(`document.querySelector('.family')`);
+		expect(await tab.run(`[...document.querySelectorAll('.family')].map((f) => [...f.querySelectorAll('[data-id]')].map((e) => e.dataset.id))`)).toEqual([['9028', '9029']]);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('shows a dye on a thing, and gives the same thing the next colour', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/dyes');
+		await press(tab, '.bar [data-value=blue]');
+		await tab.until(`document.querySelectorAll('[data-part=list] [data-id]').length === 1`);
+		expect(await shown(tab)).toEqual(['9025']);
+		await press(tab, '.bar [data-filter=hue] [data-value=""]');
+		await press(tab, `${card('9024')} .open`);
+		const dye = `document.querySelector('[data-part=stage] [data-look-of="11"] [data-part=places] select')?.value`;
+		await tab.until(`${dye} === '9024'`);
+		await press(tab, `${card('9025')} .open`);
+		await tab.until(`${dye} === '9025'`);
+		expect(await tab.run(`document.querySelector('[data-part=facts] h2').textContent`)).toBe('Blue dye');
+		await press(tab, '.swatches [aria-label="Shown on: Vase (Red)"]');
+		await tab.until(`document.querySelector('[data-part=stage] [data-look-of="9021"]')`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('says of a set in the library how many are still to go', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/finds?own=no');
+		await tab.until(`document.querySelector('.set header small')?.textContent === '3 to go'`);
 		await tab.close();
 	});
 
