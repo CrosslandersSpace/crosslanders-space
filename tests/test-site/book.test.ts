@@ -27,7 +27,7 @@ const PHONE = { width: 390, height: 760 };
 const BOOK: BookSource = {
 	items: [
 		{ id: '11', kind: 'decor', in: [['seats']], where: ['home', 'waystation'] },
-		{ id: '12', kind: 'decor', in: [['lights'], ['small', 'kitchen']], where: ['home'], does: ['light'] },
+		{ id: '12', kind: 'decor', in: [['lights'], ['small', 'kitchen']], where: ['home'], does: ['light'], limit: 'winter' },
 		{ id: '9021', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
 		{ id: '9022', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
 		{ id: '9023', kind: 'fashion', in: [['hats', 'caps']] },
@@ -81,6 +81,8 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 			(f.datasets.items as unknown[]).push({ ...pebble, id, config_names: [`int_${id}`] });
 			for (const locale of ['en', 'ja']) (f.datasets[`localization/${locale}`] as unknown[]).push({ dataset: 'items', id, field: 'name', key: `IntKey_9${id}`, text: name });
 		}
+		// A word of the game on the lamp and on the carp.
+		for (const one of f.datasets.items as Record<string, unknown>[]) if (one.id === 12 || one.id === 9026) one.shown_terms = ['int_tag'];
 		const [set, group, category] = f.datasets.collections as [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
 		const collection = (id: number) => ({ collection_id: id, reference_state: 'resolved' });
 		const items = (id: number, count: number) => Array.from({ length: count }, () => ({ item: `int_${id}`, item_id: id, reference_state: 'resolved' }));
@@ -164,6 +166,32 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await press(tab, '.none button');
 		await tab.until(`document.querySelectorAll('[data-part=list] [data-id]').length > 2`);
 		await tab.close();
+	});
+
+	it('shows the words of the game with a thing, and each leads to all that have it', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/decor');
+		await tab.until(`document.querySelector(${JSON.stringify(`${card('12')} .limit`)})?.title === ${JSON.stringify(w.limits.winter)}`);
+		await press(tab, `${card('12')} .open`);
+		await tab.until(`document.querySelectorAll('.tags button').length === 2`);
+		expect(await tab.run(`[...document.querySelectorAll('.tags button')].map((b) => b.textContent)`)).toEqual([w.limits.winter, 'Common']);
+		await press(tab, '.tags [data-tag^="tag:"]');
+		await tab.until(`location.search.startsWith('?tag=')`);
+		expect(await shown(tab)).toEqual(['12']);
+		await press(tab, '[data-part=filter]');
+		await press(tab, 'dialog [data-filter=tag] [data-value=""]');
+		await press(tab, 'dialog [data-filter=limit] [data-value=none]');
+		await tab.until(`location.search === '?limit=none'`);
+		await press(tab, 'dialog .go');
+		expect(await shown(tab)).toEqual(['11', '9021']);
+		await tab.close();
+		// In the library the word is looked for in all shelves.
+		const finds = await visit('/en/book/finds', PHONE);
+		await press(finds, '[data-part=filter]');
+		await press(finds, 'dialog [data-filter=tag] button:last-child');
+		await finds.until(`location.search.startsWith('?tag=')`);
+		await press(finds, 'dialog .go');
+		await finds.until(`document.querySelectorAll('[data-part=list] section').length === 1 && !document.querySelector('[data-part=index] [aria-current]')`);
+		await finds.close();
 	});
 
 	it('shows one thing beside the list, with its other colours, and closes it', { timeout: PATIENCE }, async () => {

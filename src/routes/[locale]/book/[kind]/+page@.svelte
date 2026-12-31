@@ -20,7 +20,8 @@
 	const title = $derived(kind === 'all' ? words.found : words.kinds[kind]);
 	/** Always there above the list. On a phone they stand behind the button. */
 	const ABOVE = $derived([...(kind === 'all' || kind === 'recipes' || isNoted(kind) ? [['own', kind === 'recipes' ? words.learned : words.owned]] : []), ...(kind === 'dyes' ? [['hue', words.hue]] : []), ...(sorted ? [['style', words.style]] : []), ...(isDecor ? [['place', words.where]] : [])] as [string, string][]);
-	const MORE = $derived(inLibrary ? [['grade', words.grade]] as [string, string][] : kind === 'all' || kind === 'currencies' || kind === 'quests' ? [] : [...(sorted ? [['recipe', words.recipe]] : []), ['way', words.way], ...(sorted ? [['does', words.does]] : []), ...(isDecor ? [['size', words.size]] : []), ['grade', words.grade], ...(sorted || kind === 'recipes' ? [['set', words.set]] : []), ['material', words.material]] as [string, string][]);
+	const marked = $derived([['limit', words.limit], ['tag', words.tag]]);
+	const MORE = $derived([...(inLibrary ? [['grade', words.grade], ...marked] : kind === 'all' || kind === 'currencies' || kind === 'quests' ? marked : [...(sorted ? [['recipe', words.recipe]] : []), ['way', words.way], ...(sorted ? [['does', words.does]] : []), ...marked, ...(isDecor ? [['size', words.size]] : []), ['grade', words.grade], ...(sorted || kind === 'recipes' ? [['set', words.set]] : []), ['material', words.material]])] as [string, string][]);
 	const views = $derived(viewsOf(kind).length > 1);
 	/** The songs are heard at the foot of their list. */
 	const songs = $derived(kind === 'music' ? pageContext(data.locale, messagesFor(data.locale).messages, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }) : null);
@@ -974,6 +975,79 @@
 		}
 		.fact .stars {
 			margin-inline-end: 0.5rem;
+		}
+		.limit {
+			position: absolute;
+			top: 0.35rem;
+			right: 0.35rem;
+			display: grid;
+			place-items: center;
+			width: 1.7rem;
+			height: 1.7rem;
+			border-radius: 50%;
+			color: var(--on-dark);
+			background: var(--link);
+		}
+		.limit svg {
+			width: 1.2rem;
+			height: 1.2rem;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+		.limit[data-limit='spring'] {
+			background: var(--spring);
+		}
+		.limit[data-limit='summer'] {
+			background: var(--summer);
+		}
+		.limit[data-limit='autumn'] {
+			background: var(--go);
+		}
+		.limit.festival {
+			background: var(--festival);
+		}
+		.way .limit {
+			position: static;
+			flex: none;
+		}
+		.place .limit {
+			top: auto;
+			bottom: 0.3rem;
+		}
+		/* The plus has this corner. */
+		&.making .piece .limit {
+			top: 2.9rem;
+		}
+		.tags {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.35rem;
+			margin: 0.6rem 0 0;
+			padding: 0;
+			list-style: none;
+		}
+		.tags button {
+			display: flex;
+			align-items: center;
+			gap: 0.35rem;
+			min-height: 2rem;
+			padding: 0.15rem 0.75rem;
+			border: 0;
+			border-radius: 1rem;
+			font: inherit;
+			font-size: 0.85rem;
+			color: inherit;
+			background: var(--card);
+			cursor: pointer;
+		}
+		.tags .limit {
+			position: static;
+			width: 1.4rem;
+			height: 1.4rem;
+			margin-inline-start: -0.45rem;
 		}
 		.only {
 			inset: auto auto 2.3rem 0.4rem;

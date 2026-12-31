@@ -18,7 +18,7 @@ export type BookList = BookKind | 'all';
 export const rowsFor = (rows: BookRow[], kind: BookList) => (kind === 'all' ? rows : kind === 'recipes' ? rows.filter((r) => r.recipe) : rows.filter((r) => r.kind === kind));
 
 /** What the script of a list gets: the rows, and the names and pictures of everything in them. */
-export type BookData = Pick<Book, 'rows' | 'faces' | 'styles' | 'sizes' | 'grades' | 'library'> & {
+export type BookData = Pick<Book, 'rows' | 'faces' | 'styles' | 'sizes' | 'grades' | 'festivals' | 'library'> & {
 	kind: BookList;
 	names: BookNames;
 	pictures: Record<string, string>;
@@ -54,7 +54,7 @@ export async function readBookList(book: Book, assets: AssetSource, kind: BookLi
 	const faces = Object.fromEntries(Object.entries(book.faces).filter(([name]) => own.includes(name)));
 	const samples = kind === 'dyes' ? book.samples : undefined;
 	const things = [...new Set([...Object.values(samples ?? {}).flat(), ...thingsIn({ rows, ...(library && { library }) }), ...Object.values(faces)])];
-	const labels = new Set([...Object.values(book.styles), ...Object.values(book.sizes), ...rows.flatMap((r) => [r.set, r.grade])].map(String));
+	const labels = new Set([...Object.values(book.styles), ...Object.values(book.sizes), ...Object.values(book.festivals), ...rows.flatMap((r) => [r.set, r.grade, ...(r.tags ?? [])])].map(String));
 	const graded = slotsOf(library).flatMap(([id, grade]) => (grade === undefined ? [] : [[id, grade] as [string, number]]));
 	const pictures = { ...(await readPictures(assets, things, 160)), ...(await readGradePictures(assets, graded, 160)) };
 	return {
@@ -64,6 +64,7 @@ export async function readBookList(book: Book, assets: AssetSource, kind: BookLi
 		styles: book.styles,
 		sizes: book.sizes,
 		grades: book.grades,
+		festivals: book.festivals,
 		...(library && { library }),
 		...(samples && { samples }),
 		...(kind === 'dyes' && { colours: Object.fromEntries(await dyeColours(assets)) }),

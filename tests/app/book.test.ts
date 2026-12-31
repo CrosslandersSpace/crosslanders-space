@@ -23,7 +23,7 @@ const chair: BookClass = { id: '2', kind: 'decor', in: [['seats']], where: ['hom
 
 describe('the file of the classes', () => {
 	it('is fine with the words of the lists', () => {
-		expect(bookProblems(source([chair, { id: '3', kind: 'decor', in: [['lights'], ['walls', 'signs']], does: ['light'], style: 'homey', size: 'small', rank: 1, of: '2', rarity: 2 }, { id: '4', kind: 'fashion', in: [['tops', 'shirts'], ['gliders']], style: 'comfy', rarity: 6 }], { faces: { seats: '2', homey: '3', gliders: '4', comfy: '4' }, tiles: { decor: [{ file: 'a-1.webp', high: 50, left: 0, low: -3 }] } }))).toEqual([]);
+		expect(bookProblems(source([chair, { id: '3', kind: 'decor', in: [['lights'], ['walls', 'signs']], does: ['light'], limit: 'bears', style: 'homey', size: 'small', rank: 1, of: '2', rarity: 2 }, { id: '4', kind: 'fashion', in: [['tops', 'shirts'], ['gliders']], style: 'comfy', rarity: 6 }], { faces: { seats: '2', homey: '3', gliders: '4', comfy: '4' }, tiles: { decor: [{ file: 'a-1.webp', high: 50, left: 0, low: -3 }] } }))).toEqual([]);
 	});
 	it.each([
 		['an unknown kind', { id: '3', kind: 'boats' }],
@@ -38,6 +38,7 @@ describe('the file of the classes', () => {
 		['clothes without a section', { id: '3', kind: 'fashion' }],
 		['clothes in a section of the decorations', { id: '3', kind: 'fashion', in: [['seats']] }],
 		['clothes in a style of the decorations', { id: '3', kind: 'fashion', in: [['gliders']], style: 'homey' }],
+		['a limit that is none', { id: '3', kind: 'decor', in: [['seats']], limit: 'monday' }],
 		['a place that is none', { id: '3', kind: 'decor', in: [['seats']], where: ['moon'] }],
 		['the same thing twice', { id: '2', kind: 'fashion', in: [['gliders']] }],
 		['something that is no ID', { id: '../3', kind: 'fashion' }]
@@ -92,6 +93,15 @@ describe('the rows of the book', () => {
 		// Common is the first step and has no star; what the data does not grade says nothing.
 		expect(made.rows.map((r) => r.stars)).toEqual([2, 0]);
 		expect(bookOf([item('2', [])], source([chair])).rows[0]).not.toHaveProperty('stars');
+	});
+	it('have every word of the game once, and a festival is called by its set', () => {
+		const label = (kind: WebItem['classification'][number]['kind'], number: number) => ({ kind, label: { state: 'resolved' as const, label: number } });
+		const bear = { ...item('2', []), classification: [label('series', 9), label('shown_term', 7), label('decor_utility', 8), label('season', 7), label('tier', 6)] };
+		const made = bookOf([bear, { ...item('3', []), classification: [] }], source([{ ...chair, limit: 'bears' }, { ...chair, id: '3', limit: 'winter' }]));
+		expect(made.rows[0]).toMatchObject({ limit: 'bears', set: 9, tags: [7, 8] });
+		expect(made.rows[1]).not.toHaveProperty('tags');
+		expect(made.festivals).toEqual({ bears: 9 });
+		expect(Object.keys(namesOf(made, 'ja', { texts: [], labels: [6, 7, 8, 9].map((n) => ({ label: n, locale: 'ja' as const, text: `語${n}` })) }).labels)).toEqual(['7', '8', '9']);
 	});
 	it('take names in the language of the reader, and say the language of the others', () => {
 		const made = bookOf([item('2', [])], source([chair]));

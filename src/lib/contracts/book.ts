@@ -57,8 +57,13 @@ export const viewsOf = (kind: string): readonly (typeof VIEWS)[number][] => (isS
 /** Gifts are no collection, but the library takes them, and there and here it is the same mark. */
 export const isNoted = (kind: string) => kind === 'gifts' || (COLLECTED as readonly string[]).includes(kind);
 export const SIZES = ['small', 'medium', 'large', 'xlarge', 'jumbo'] as const;
-/** What the game itself notes about a thing, as far as somebody would look for it. */
-export const DOES = ['light', 'candle', 'fire', 'sound', 'music', 'water', 'mirror', 'sit', 'stack', 'electric', 'machine', 'green', 'toy', 'bear', 'noDye', 'noTrade'] as const;
+/** What a thing does or is, where the game has no word of its own that a reader sees. The words of the game are the tags. */
+export const DOES = ['light', 'sit', 'stack', 'electric', 'machine', 'toy', 'bear'] as const;
+export const SEASONS = ['winter', 'spring', 'summer', 'autumn'] as const;
+export const FESTIVALS = ['wildflower', 'bears', 'shadows', 'gifting'] as const;
+/** When only one can get a thing. */
+export const LIMITS = [...SEASONS, ...FESTIVALS] as const;
+export type BookLimit = (typeof LIMITS)[number];
 
 /**
  * `in`: the sections, each with its part. `of`: the first of the things that are the same but for colour or form. `line`: the
@@ -72,6 +77,7 @@ export type BookClass = {
 	style?: BookStyle;
 	size?: (typeof SIZES)[number];
 	does?: (typeof DOES)[number][];
+	limit?: BookLimit;
 	/** From the most common on: 1, 2, 3 … The words for it are those of the game. */
 	rarity?: number;
 	/** Smaller first, before the order of the release. */
@@ -113,6 +119,7 @@ export function bookProblems({ items, library, faces, tiles, samples }: BookSour
 			(c.in ?? []).every(([section, part]) => sectionsOf(c.kind).includes(section) && (section in PARTS) === (part !== undefined) && (part === undefined || (PARTS[section as keyof typeof PARTS] as readonly string[]).includes(part))) &&
 			all(PLACES, c.where) &&
 			all(DOES, c.does) &&
+			(c.limit === undefined || isOne(LIMITS, c.limit)) &&
 			(c.style === undefined || (sorted !== null && isOne<string>(STYLES_OF[sorted], c.style))) &&
 			(c.size === undefined || isOne(SIZES, c.size)) &&
 			(c.rarity === undefined || (Number.isInteger(c.rarity) && c.rarity > 0)) &&

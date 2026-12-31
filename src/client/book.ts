@@ -2,7 +2,7 @@ import type { BookCost, BookPrice, BookRow, LibrarySlot, Word } from '../lib/boo
 import type { BookWords } from '../lib/book/words.ts';
 import { paysFor } from '../lib/book/pays.ts';
 import { byColour, COLOURS, familyOf } from '../lib/colours.ts';
-import { BOOK_KINDS, DOES, isNoted, isSorted, LUNKER_GRADE, PARTS, PLACES, sectionsOf, SIZES, STYLES_OF, viewsOf, type BookKind, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
+import { BOOK_KINDS, DOES, isNoted, isSorted, LIMITS, LUNKER_GRADE, PARTS, PLACES, SEASONS, sectionsOf, SIZES, STYLES_OF, viewsOf, type BookKind, type BookLimit, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
 import type { BookData } from '../lib/server/book.ts';
 import type { Locale } from '../lib/contracts/locales.ts';
 import { softBreaks } from '../lib/languages/breaks.ts';
@@ -45,14 +45,14 @@ const pictureOf = (id: string, size = 100) => {
 // ——— What is chosen ———
 
 const VIEWS = viewsOf(data.kind);
-const FILTERS = ['view', 'own', 'hue', 'style', 'place', 'set', 'recipe', 'way', 'material', 'size', 'grade', 'does'] as const;
+const FILTERS = ['view', 'own', 'hue', 'style', 'place', 'set', 'recipe', 'way', 'material', 'size', 'grade', 'does', 'limit', 'tag'] as const;
 type Filter = (typeof FILTERS)[number];
 type Chosen = Record<Filter | 'q' | 'shelf' | 'season', string>;
 const address = new URLSearchParams(location.search);
 const chosen = Object.fromEntries([...FILTERS, 'q', 'shelf', 'season'].map((f) => [f, address.get(f) ?? (f === 'view' ? 'pictures' : '')])) as Chosen;
 if (!(VIEWS as readonly string[]).includes(chosen.view)) chosen.view = 'pictures';
 /** Those that stand only behind the button. On a phone all do. */
-const HIDDEN: readonly Filter[] = ['set', 'recipe', 'way', 'material', 'size', 'grade', 'does'];
+const HIDDEN: readonly Filter[] = ['set', 'recipe', 'way', 'material', 'size', 'grade', 'does', 'limit', 'tag'];
 const narrow = matchMedia('(max-width: 45rem)');
 
 const byId = new Map(data.rows.map((r) => [r.id, r]));
@@ -69,7 +69,10 @@ const TESTS: Record<Exclude<Filter, 'view'>, (r: BookRow, value: string) => bool
 	material: (r, v) => costsIn(r).includes(v),
 	size: (r, v) => r.size === v,
 	grade: (r, v) => String(r.grade) === v,
-	does: (r, v) => !!r.does?.includes(v as 'light')
+	does: (r, v) => !!r.does?.includes(v as 'light'),
+	limit: (r, v) => (v === 'none' ? !r.limit : v === 'any' ? !!r.limit : r.limit === v),
+	// The game has some words twice, as those of a season.
+	tag: (r, v) => !!r.tags?.some((t) => String(t) === v || (labelOf(t) !== null && labelOf(t)![0] === labelOf(Number(v))?.[0]))
 };
 const keys = new Map<string, string>();
 const keyFor = (id: string) => keys.get(id) ?? (keys.set(id, searchKey(wordOf(id)[0])), keys.get(id)!);
@@ -148,6 +151,26 @@ const starsOf = (r: BookRow) => {
 	if (words) stars.title = `${w.grade}: ${words[0]}`;
 	return stars;
 };
+/** A flake, a blossom, the sun, a leaf, and a flag for the festivals. */
+const DRAWN = { winter: 'M12 3v18M4 7.500l16 9M4 16.500l16-9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500', spring: 'M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M12 9.500c-4-6 4-6 0 0M14.500 12c6-4 6 4 0 0M12 14.500c4 6-4 6 0 0M9.500 12c-6 4-6-4 0 0', summer: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400', autumn: 'M5 20 16 9M7.500 17.500C4 10 9 4 20 4c0 11-6 16-12.500 13.500', festival: 'M6 21V4M6 4.500h13l-3.500 4 3.500 4H6' };
+const isSeason = (limit: BookLimit): limit is (typeof SEASONS)[number] => (SEASONS as readonly string[]).includes(limit);
+const limitWords = (limit: BookLimit): Word => (isSeason(limit) ? [w.limits[limit]] : (labelOf(data.festivals[limit]) ?? [w.limit]));
+function limitOf(limit: BookLimit, isSaid = false) {
+	const shown = element('i', { className: isSeason(limit) ? 'limit' : 'limit festival' });
+	shown.dataset.limit = limit;
+	const drawn = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	drawn.setAttribute('viewBox', '0 0 24 24');
+	const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+	line.setAttribute('d', DRAWN[isSeason(limit) ? limit : 'festival']);
+	drawn.append(line);
+	shown.append(drawn);
+	if (isSaid) shown.ariaHidden = 'true';
+	else {
+		shown.role = 'img';
+		shown.title = shown.ariaLabel = isSeason(limit) ? w.limits[limit] : w.limitedTo + limitWords(limit)[0];
+	}
+	return shown;
+}
 function cardShown(card: Card): HTMLElement {
 	const { row, same } = card;
 	const name = cardName(card);
@@ -169,6 +192,7 @@ function cardShown(card: Card): HTMLElement {
 		paints.push(() => shown.classList.toggle('have', marks.has(markFor(row))));
 	}
 	if (row.stars) shown.append(starsOf(row));
+	if (row.limit) shown.append(limitOf(row.limit));
 	if (hearable.has(row.id)) shown.append(hearShown(row.id, name));
 	if (row.where?.length === 1) shown.append(element('i', { className: 'only', textContent: w.places[row.where[0]!] }));
 	pinsOn(shown, same.map((r) => r.id), name[0], () => (same.length > 1 ? look(row, same) : boards?.put(row.id)));
@@ -187,7 +211,7 @@ function familyShown(rows: BookRow[]): HTMLElement {
 		const name = wordOf(row.id);
 		const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 90), named(name, 'b'));
 		open.addEventListener('click', () => look(row, rows));
-		const shown = element('li', { className: 'place' }, open, ...(row.stars ? [starsOf(row)] : []));
+		const shown = element('li', { className: 'place' }, open, ...(row.stars ? [starsOf(row)] : []), ...(row.limit ? [limitOf(row.limit)] : []));
 		shown.dataset.id = row.id;
 		if (noted(row)) {
 			shown.append(circle(markFor(row), name[0]));
@@ -251,7 +275,7 @@ root.classList.toggle('unmade', !isMade);
 function lineShown(card: Card): HTMLElement {
 	const { row, same } = card;
 	const name = cardName(card);
-	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 66), named(name, 'b'), ...(row.stars ? [starsOf(row)] : []));
+	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 66), named(name, 'b'), ...(row.stars ? [starsOf(row)] : []), ...(row.limit ? [limitOf(row.limit)] : []));
 	open.addEventListener('click', () => look(row, same));
 	const recipe = isMade ? [element('span', { className: 'cell recipe' }, element('small', { textContent: w.recipe }), ...(row.recipe && same.length === 1 ? [circle(recipeMark(row.recipe), name[0], true)] : []), costsShown(row.learn))] : [];
 	const first = !noted(row) ? element('i') : same.length > 1 ? element('i', { className: 'count' }) : circle(markFor(row), name[0]);
@@ -290,7 +314,7 @@ const library = openLibrary(data.library ?? [], {
 	changed: () => changed(),
 	fits: (slot) => {
 		const text = searchKey(chosen.q);
-		return (text === '' || keyFor(slot[0]).includes(text)) && (chosen.own === '' || hasSlot(slot) === (chosen.own === 'yes')) && (chosen.grade === '' || String(starsIn(slot)) === chosen.grade);
+		return (text === '' || keyFor(slot[0]).includes(text)) && (chosen.own === '' || hasSlot(slot) === (chosen.own === 'yes')) && (chosen.grade === '' || String(starsIn(slot)) === chosen.grade) && (['limit', 'tag'] as const).every((f) => chosen[f] === '' || TESTS[f](byId.get(slot[0])!, chosen[f]));
 	},
 	has: hasSlot,
 	set: (slots, yes) => void marks.set(slots.map((s) => slotMark(s, byId.get(s[0])!)), yes).catch(() => tell(w.failed)),
@@ -443,6 +467,7 @@ list.addEventListener('scroll', () => {
 
 // ——— The choices ———
 
+const eachOnce = <T>(all: T[], key: (one: T) => string) => [...new Map(all.map((one) => [key(one), one] as const).reverse()).values()].reverse();
 type Choice = { value: string; words: Word; face?: string | undefined };
 const word = (text: string): Word => [text];
 function choicesOf(f: Filter): Choice[] {
@@ -467,6 +492,15 @@ function choicesOf(f: Filter): Choice[] {
 	}
 	if (f === 'size') return [every, ...SIZES.flatMap((s) => { const words = labelOf(data.sizes[s]); return words ? [{ value: s, words }] : []; })];
 	if (f === 'grade') return [every, ...fromLabels(data.grades)];
+	if (f === 'limit') {
+		const present = LIMITS.filter((l) => data.rows.some((r) => r.limit === l));
+		return [every, ...(present.length > 1 ? [{ value: 'any', words: word(w.limit) }] : []), ...present.map((l) => ({ value: l, words: limitWords(l) })), ...(present.length > 0 ? [{ value: 'none', words: word(w.alwaysThere) }] : [])];
+	}
+	if (f === 'tag') {
+		const times = new Map<number, number>();
+		for (const r of data.rows) for (const tag of r.tags ?? []) times.set(tag, (times.get(tag) ?? 0) + 1);
+		return [every, ...eachOnce(fromLabels([...times].sort((a, b) => b[1] - a[1]).map(([tag]) => tag)), (c) => c.words[0])];
+	}
 	return [every, ...DOES.filter((d) => data.rows.some((r) => r.does?.includes(d))).map((d) => ({ value: d, words: word(w.doing[d]) }))];
 }
 /** The same choice can stand above the list and behind the button. */
@@ -494,6 +528,8 @@ for (const place of root.querySelectorAll<HTMLElement>('[data-filter]')) {
 		})
 	);
 }
+// Where nothing tells the things apart there is nothing to open.
+part('filter').hidden = [...root.querySelectorAll<HTMLElement>('.choices > div')].every((place) => place.hidden);
 function showChoices() {
 	for (const place of root.querySelectorAll<HTMLElement>('[data-filter]')) for (const button of place.children as HTMLCollectionOf<HTMLElement>) button.setAttribute('aria-pressed', String(button.dataset.value === chosen[place.dataset.filter as Filter]));
 	const n = FILTERS.filter((f) => f !== 'view' && chosen[f] !== '' && (narrow.matches || HIDDEN.includes(f))).length;
@@ -581,6 +617,22 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 	}) : [];
 	const fact = (words: string, ...value: (Node | string)[]) => element('div', { className: 'fact' }, element('dt', { textContent: words }), element('dd', {}, ...value));
 	const else_ = wayWords(row);
+	/** The words of the game, and with each the way to all others that have it. */
+	const tagShown = (f: 'limit' | 'tag', value: string, words: Word, ...before: Node[]) => {
+		const button = element('button', { type: 'button', title: w.sameTag }, ...before, named(words));
+		button.dataset.tag = `${f}:${value}`;
+		button.addEventListener('click', () => {
+			chosen[f] = value;
+			if (narrow.matches) looking.close();
+			changed();
+		});
+		return element('li', {}, button);
+	};
+	const limitSaid = row.limit && limitWords(row.limit);
+	const tags = [
+		...(row.limit ? [tagShown('limit', row.limit, isSeason(row.limit) ? limitSaid! : [w.limitedTo + limitSaid![0], ...(limitSaid![1] ? [limitSaid![1]] : [])] as Word, limitOf(row.limit, true))] : []),
+		...eachOnce((row.tags ?? []).flatMap((tag) => { const words = labelOf(tag); return words && words[0] !== limitSaid?.[0] ? [{ tag, words }] : []; }), (t) => t.words[0]).map(({ tag, words }) => tagShown('tag', String(tag), words))
+	];
 	const facts = [
 		...(row.buy ? [fact(w.buy, costsShown(row.buy))] : []),
 		...(row.craft ? [fact(w.craft, costsShown(row.craft))] : []),
@@ -597,6 +649,7 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		...(swatches.length > 0 ? [element('div', { className: 'swatches', ariaLabel: w.forms }, ...swatches)] : []),
 		...(shownOn.length > 0 ? [element('div', { className: 'swatches', ariaLabel: w.shownOn }, ...shownOn)] : []),
 		element('div', { className: 'buttons' }, grades ?? own, ...(recipe ? [recipe] : []), ...(pin ? [pin] : [])),
+		...(tags.length > 0 ? [element('ul', { className: 'tags', ariaLabel: w.tag }, ...tags)] : []),
 		element('dl', {}, ...facts),
 		element('a', { href: `/${locale}/items/${row.id}`, className: 'more', textContent: w.more })
 	];

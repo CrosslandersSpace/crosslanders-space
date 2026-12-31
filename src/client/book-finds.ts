@@ -13,7 +13,7 @@ type Page = {
 	list: HTMLElement;
 	index: HTMLElement;
 	seasons: HTMLElement;
-	chosen: { shelf: string; season: string; q: string; own: string };
+	chosen: { shelf: string; season: string; q: string; own: string; limit: string; tag: string };
 	changed(): void;
 	fits(slot: LibrarySlot): boolean;
 	has(slot: LibrarySlot): boolean;
@@ -105,6 +105,8 @@ export function openLibrary(library: LibraryShelf[], page: Page) {
 		return shown;
 	}
 
+	/** Looked for in all of the library. */
+	const isSearched = () => chosen.q !== '' || chosen.limit !== '' || chosen.tag !== '';
 	const shelfNow = () => library.find((s) => s.id === chosen.shelf) ?? library[0]!;
 	const seasonNow = (shelf: LibraryShelf) => shelf.groups.find((g) => g.id === chosen.season) ?? shelf.groups[0]!;
 	function chooseShelf(shelf: LibraryShelf) {
@@ -112,7 +114,7 @@ export function openLibrary(library: LibraryShelf[], page: Page) {
 		const before = page.placeName(seasonNow(shelfNow()).id)[0];
 		chosen.shelf = shelf.id;
 		chosen.season = shelf.groups.find((g) => page.placeName(g.id)[0] === before)?.id ?? '';
-		chosen.q = '';
+		chosen.q = chosen.limit = chosen.tag = '';
 		page.changed();
 	}
 	function seasonsShown(shelf: LibraryShelf): HTMLElement[] {
@@ -120,10 +122,10 @@ export function openLibrary(library: LibraryShelf[], page: Page) {
 		return shelf.groups.map((group) => {
 			const button = element('button', { type: 'button' }, page.named(page.placeName(group.id)), countShown(slotsIn(group.sets)));
 			button.dataset.value = group.id;
-			button.setAttribute('aria-pressed', String(chosen.q === '' && group === seasonNow(shelf)));
+			button.setAttribute('aria-pressed', String(!isSearched() && group === seasonNow(shelf)));
 			button.addEventListener('click', () => {
 				chosen.season = group.id;
-				chosen.q = '';
+				chosen.q = chosen.limit = chosen.tag = '';
 				page.changed();
 			});
 			return button;
@@ -134,7 +136,7 @@ export function openLibrary(library: LibraryShelf[], page: Page) {
 		/** Returns how many places it shows. */
 		show(): number {
 			const now = shelfNow();
-			const searched = chosen.q !== '';
+			const searched = isSearched();
 			const groups = searched ? library.flatMap((shelf) => shelf.groups.map((group) => ({ shelf, group }))) : [{ shelf: now, group: seasonNow(now) }];
 			let places = 0;
 			const sections = groups.flatMap(({ shelf, group }) => {

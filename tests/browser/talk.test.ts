@@ -73,7 +73,8 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		const bubble = `document.querySelector('.talk .bubble')`;
 		await tab.until(`!!${bubble}`);
 		const from = Date.now();
-		await tab.until(`getComputedStyle(${bubble}).visibility === 'visible'`);
+		// The text comes in a piece of its own behind the frame.
+		await tab.until(`getComputedStyle(${bubble}).visibility === 'visible' && ${bubble}.innerText.trim().length > 20`);
 		expect(Date.now() - from).toBeLessThan(3000);
 		expect(await tab.run(`[document.readyState, ${bubble}.checkVisibility(), ${bubble}.innerText.trim().length > 20]`)).toEqual(['loading', true, true]);
 		expect(held.halves()).toBe(0);

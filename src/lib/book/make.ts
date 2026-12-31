@@ -1,4 +1,4 @@
-import type { BookClass, BookSource, TilePicture } from '../contracts/book.ts';
+import { FESTIVALS, type BookClass, type BookSource, type TilePicture } from '../contracts/book.ts';
 import type { Locale } from '../contracts/locales.ts';
 import type { Acquisition, LabelRef, LabelRow, Slot, Target, TextRow, WebCollection, WebEntity, WebItem } from '../contracts/web.ts';
 import { withoutGap } from '../contracts/name-gap.ts';
@@ -14,6 +14,8 @@ export type BookRow = Omit<BookClass, 'rank' | 'rarity'> & {
 	/** The numbers of labels of this release. */
 	set?: number;
 	grade?: number;
+	/** All other words that the game shows with it. */
+	tags?: number[];
 	/** As the game draws them: none on what is common. Without this nothing says how rare it is. */
 	stars?: number;
 	buy?: BookPrice;
@@ -46,6 +48,8 @@ export type BookFile = {
 	sizes: Record<string, number>;
 	/** The labels of how rare things are, the most common first. */
 	grades: number[];
+	/** The label of the set of each festival. */
+	festivals: Record<string, number>;
 	/** Only if the classes say what the places ask for. */
 	library?: LibraryShelf[];
 };
@@ -75,6 +79,8 @@ const alsoIn = (offers: Acquisition[], said: (BookPrice | undefined)[]): string[
 	const ids = offers.flatMap(({ costs }) => (costs ?? []).flatMap((s) => (s.kind === 'target' ? [s.target] : s.kind === 'condition' ? (s.matches ?? []).slice(0, 1) : [])).flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])));
 	return [...new Set(ids)].filter((id) => !said.some((p) => p?.costs.some((c) => c.id === id)));
 };
+/** The words of the game that have no place of their own in the book. */
+const TAGS = ['shown_term', 'decor_utility', 'season', 'food'] as const;
 const numberOf = (label: LabelRef | undefined) => (label && 'label' in label ? label.label : undefined);
 const OTHER = { quest_reward: 'quest', reward_table: 'reward', recipe_bundle: 'reward', level_reward: 'level', level_unlock: 'level' } as const;
 
@@ -113,7 +119,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 		if (Number(e.id) < Number(makes.get(id) ?? Infinity)) makes.set(id, e.id);
 	}
 	const labelOf = (item: WebItem, kind: WebItem['classification'][number]['kind']) => numberOf(item.classification.find((c) => c.kind === kind)?.label);
-	const [styles, sizes]: Record<string, number>[] = [{}, {}];
+	const [styles, sizes, festivals]: Record<string, number>[] = [{}, {}, {}];
 	const grades = new Map<number, number>();
 	const there = source.items.filter((c) => items.has(c.id));
 	const first = new Map<string, string>();
@@ -132,6 +138,8 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			const [style, size, set, grade] = ([c.kind === 'fashion' ? 'clothing_style' : 'decor_style', 'decor_size', 'series', 'rarity'] as const).map((kind) => labelOf(item, kind));
 			if (c.style && style !== undefined) styles![c.style] ??= style;
 			if (c.size && size !== undefined) sizes![c.size] ??= size;
+			if (set !== undefined && FESTIVALS.some((f) => f === c.limit)) festivals![c.limit!] ??= set;
+			const tags = [...new Set(item.classification.flatMap((one) => ((TAGS as readonly string[]).includes(one.kind) ? (numberOf(one.label) ?? []) : [])))];
 			if (all.rarity !== undefined && grade !== undefined) grades.set(grade, all.rarity);
 			const offers = item.acquisition.filter((a) => a.method === 'buy');
 			const buy = priceOf(offers.filter((a) => a.gives !== 'recipe' && !isStandIn(a, item.kind)));
@@ -149,6 +157,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 				...c,
 				...(of !== undefined && { of: first.get(of)! }),
 				...(set !== undefined && { set }),
+				...(tags.length > 0 && { tags }),
 				// What comes in every grade has none of its own.
 				...(asked.has(c.id) ? { grades: asked.get(c.id)! } : { ...(grade !== undefined && { grade }), ...(all.rarity !== undefined && { stars: all.rarity - 1 }) }),
 				...(buy && { buy }),
@@ -163,7 +172,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			};
 		});
 	const faces = Object.fromEntries(Object.entries(source.faces).filter(([, id]) => items.has(id)));
-	return { rows, faces, tiles: source.tiles, ...(source.samples && { samples: source.samples }), styles: styles!, sizes: sizes!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label), ...(library && library.length > 0 && { library }) };
+	return { rows, faces, tiles: source.tiles, ...(source.samples && { samples: source.samples }), styles: styles!, sizes: sizes!, festivals: festivals!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label), ...(library && library.length > 0 && { library }) };
 }
 /** Every thing that the book shows: those of the lists, and what they are paid with. */
 export const thingsIn = ({ rows, library }: Pick<BookFile, 'rows' | 'library'>): Set<string> =>
@@ -172,7 +181,7 @@ export const thingsIn = ({ rows, library }: Pick<BookFile, 'rows' | 'library'>):
 /** `first`: of each thing the row in the first language that has one, for a reader of this language. */
 export function namesOf(book: BookFile, locale: Locale, first: { texts: TextRow[]; labels: LabelRow[] }): BookNames {
 	const wanted = thingsIn(book);
-	const labels = new Set<number>([...Object.values(book.styles), ...Object.values(book.sizes), ...book.rows.flatMap((r) => [r.set, r.grade].filter((l) => l !== undefined))]);
+	const labels = new Set<number>([...Object.values(book.styles), ...Object.values(book.sizes), ...Object.values(book.festivals), ...book.rows.flatMap((r) => [r.set, r.grade, ...(r.tags ?? [])].filter((l) => l !== undefined))]);
 	const places = new Set((book.library ?? []).flatMap((s) => [s.id, ...s.groups.flatMap((g) => [g.id, ...g.sets.map((set) => set.id)])]));
 	const word = (text: string, lang: Locale): Word => (lang === locale ? [text] : [text, lang]);
 	const named = (type: 'character' | 'quest', ids: Set<string>) => Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === type && t.field === 'name' && t.part === null && ids.has(t.ref.id) ? [[t.ref.id, word(t.text, t.locale)]] : [])));

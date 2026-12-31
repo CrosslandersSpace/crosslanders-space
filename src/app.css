@@ -24,6 +24,10 @@
 	/* Behind a model. */
 	--stage: #dfe3ea;
 	--mark: #ffe08a;
+	/* What there is only in a season or at a festival. */
+	--spring: #a8326f;
+	--summer: #8a5a00;
+	--festival: #6a3fa0;
 	/* What the header takes of a page that begins under it, and the test mark above all. */
 	--place-top: 4.5rem;
 	--above: 0px;
