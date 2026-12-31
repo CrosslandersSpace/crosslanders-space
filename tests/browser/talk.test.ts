@@ -71,7 +71,8 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
 		await tab.send('Page.navigate', { url: held.origin + WORLD });
 		const bubble = `document.querySelector('.talk .bubble')`;
-		await tab.until(`!!${bubble}`);
+		// Before the styles are there everything counts as seen, but nothing is painted yet: only after them it waits, and is seen.
+		await tab.until(`${bubble} && getComputedStyle(${bubble}).position === 'relative'`);
 		const from = Date.now();
 		// The text comes in a piece of its own behind the frame.
 		await tab.until(`getComputedStyle(${bubble}).visibility === 'visible' && ${bubble}.innerText.trim().length > 20`);
