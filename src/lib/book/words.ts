@@ -18,7 +18,7 @@ const ja = {
 		'boosts.axe': '斧', 'boosts.pickaxe': 'つるはし', 'boosts.shovel': 'シャベル', 'boosts.machete': 'なた', 'boosts.shears': 'ハサミ', 'boosts.fishingRod': '釣り竿', 'rooms.wallpaper': '壁紙', 'rooms.flooring': '床', 'covers.roofs': '屋根', 'covers.ceilings': '天井'
 	} as Record<string, string>,
 	groups: {
-		'materials.raw': '基本の素材', 'materials.fruits': '果物', 'materials.greens': '葉もの', 'materials.vegetables': '野菜', 'materials.nuts': '木の実', 'materials.pigments': '顔料', 'materials.moon': '月と胞子の素材', 'materials.gems': '宝石と卵',
+		'materials.raw': '基本の素材', 'materials.fruits': '果物', 'materials.greens': '葉もの', 'materials.vegetables': '野菜', 'materials.nuts': '木の実', 'materials.pigments': '顔料', 'materials.moon': '月と胞子の素材', 'materials.gems': '宝石',
 		'supplies.boosts': '道具の強化', 'supplies.garden': '肥料と薬', 'supplies.seeds': '種', 'supplies.throw': '遊び道具とおやつ', 'supplies.charms': 'チャームと券', 'supplies.open': '開けるもの',
 		'dyes.clothes': '服', 'dyes.patterns': '模様', 'dyes.hairs': '髪', 'dyes.sails': 'グライダー', 'dyes.things': '装飾', 'dyes.rooms': '壁紙と床', 'dyes.covers': '天井と屋根', 'dyes.outside': '外壁',
 		'emotes.alone': 'ひとりで', 'emotes.dance': 'ダンス', 'emotes.together': 'だれかと一緒に', 'emotes.titles': '称号', 'music.instruments': '楽器', 'music.songs': '曲',
@@ -56,7 +56,7 @@ const en: BookWords = {
 		'boosts.axe': 'Axe', 'boosts.pickaxe': 'Pickaxe', 'boosts.shovel': 'Shovel', 'boosts.machete': 'Machete', 'boosts.shears': 'Shears', 'boosts.fishingRod': 'Fishing rod', 'rooms.wallpaper': 'Wallpaper', 'rooms.flooring': 'Floors', 'covers.roofs': 'Roofs', 'covers.ceilings': 'Ceilings'
 	},
 	groups: {
-		'materials.raw': 'Basic materials', 'materials.fruits': 'Fruit', 'materials.greens': 'Greens', 'materials.vegetables': 'Vegetables', 'materials.nuts': 'Nuts', 'materials.pigments': 'Pigments', 'materials.moon': 'Moon and spores', 'materials.gems': 'Gems and eggs',
+		'materials.raw': 'Basic materials', 'materials.fruits': 'Fruit', 'materials.greens': 'Greens', 'materials.vegetables': 'Vegetables', 'materials.nuts': 'Nuts', 'materials.pigments': 'Pigments', 'materials.moon': 'Moon and spores', 'materials.gems': 'Gems',
 		'supplies.boosts': 'Tool enhancements', 'supplies.garden': 'Fertiliser and remedies', 'supplies.seeds': 'Seeds', 'supplies.throw': 'Toys and treats', 'supplies.charms': 'Charms and tickets', 'supplies.open': 'Things to open',
 		'dyes.clothes': 'Clothes', 'dyes.patterns': 'Patterns', 'dyes.hairs': 'Hair', 'dyes.sails': 'Gliders', 'dyes.things': 'Decorations', 'dyes.rooms': 'Wallpaper and floors', 'dyes.covers': 'Ceilings and roofs', 'dyes.outside': 'Outer walls',
 		'emotes.alone': 'Alone', 'emotes.dance': 'Dances', 'emotes.together': 'With somebody', 'emotes.titles': 'Titles', 'music.instruments': 'Instruments', 'music.songs': 'Songs',
