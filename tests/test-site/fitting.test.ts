@@ -223,6 +223,8 @@ describe.runIf(process.env.TEST_BROWSER)('the fitting room', () => {
 		expect(await tab.run(`document.querySelector('.outfits [aria-pressed=true]').textContent`)).toBe(w.shared);
 		await press(tab, '.foot .wide');
 		await tab.until(`!location.hash && document.querySelector('.foot input')`);
+		// The page says when it is kept: before that, leaving the page may lose it.
+		await tab.until(`document.querySelector('.saved').textContent === ${JSON.stringify(w.saved)}`);
 		await tab.open(`${site.origin}/en/book/fashion`);
 		await isDrawn(tab);
 		await becomes(tab, figure, `${SHIRT}.0:item.${BLUE}`);
