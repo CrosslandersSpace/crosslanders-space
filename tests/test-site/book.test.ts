@@ -291,71 +291,82 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 	});
 
 	const drawn = (dye: string) => `document.querySelector('.dye-cards [data-dye="${dye}"] canvas[data-drawn]')`;
-	it.each([['a wide window', WIDE], ['a phone', PHONE]])('shows the thing itself in every colour, dyes it at a press, and goes back to the list, in %s', { timeout: PATIENCE }, async (_, size) => {
-		const tab = await visit('/en/book/decor', size);
-		await press(tab, `${card('11')} .open`);
-		await openDyes(tab);
-		for (const dye of ['', '9024', '9025']) await tab.until(drawn(dye));
-		// Each is drawn in its own colour: the middle of the block.
-		const middle = (dye: string) => tab.run<number[]>(`((c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data])(${drawn(dye)})`);
-		const [red, blue] = [await middle('9024'), await middle('9025')];
-		expect(red[0]).toBeGreaterThan(2 * red[2]!);
-		expect(blue[2]).toBeGreaterThan(2 * blue[0]!);
-		await press(tab, '.dye-cards [data-dye="9025"] .open');
-		await tab.until(`document.querySelector('.dye-now').textContent === 'Blue dye' && document.querySelector('[data-place="item"]').value === '9025'`);
-		await press(tab, '.dye-cards [data-dye="9024"] .mark');
-		await tab.until(`document.querySelector('.dye-cards [data-dye="9024"] .mark').ariaPressed === 'true'`);
-		await press(tab, '.hues > button:last-of-type');
-		await becomes(tab, `[...document.querySelectorAll('.dye-cards li')].filter((e) => e.checkVisibility()).map((e) => e.dataset.dye).join()`, '9024');
-		await press(tab, '.hues > button:first-of-type');
-		await press(tab, '.dye-sheet .views button:last-child');
-		await tab.until(`!document.querySelector('.dye-cards canvas').checkVisibility() && document.querySelector('.dye-cards .dot').checkVisibility()`);
-		expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
-		await press(tab, '.back-to');
-		await tab.until(`!document.querySelector('.dye-sheet') && document.querySelector('[data-part=facts] h2').checkVisibility()`);
-		// The first Escape closes the colours, the second the thing.
-		await press(tab, '[data-dye-open]');
-		await tab.until(`document.querySelector('.dye-sheet')`);
-		await tab.key('Escape');
-		await tab.until(`!document.querySelector('.dye-sheet')`);
-		expect(await tab.run(`document.querySelector('[data-part=look]').hidden`)).toBe(false);
-		await tab.key('Escape');
-		await tab.until(`document.querySelector('[data-part=look]').hidden`);
-		expect(await tab.run('location.pathname')).toBe('/en/book/decor');
-		expect(tab.complaints).toEqual([]);
-		await tab.close();
+	// Without a graphics card the drawing takes nearly all of the time, so each half has the limit for itself.
+	describe.each([['a wide window', WIDE], ['a phone', PHONE]])('the thing itself in every colour, in %s', (_, size) => {
+		let tab: Tab;
+		it('is dyed at a press, and goes back to the list', { timeout: PATIENCE }, async () => {
+			tab = await visit('/en/book/decor', size);
+			await press(tab, `${card('11')} .open`);
+			await openDyes(tab);
+			for (const dye of ['', '9024', '9025']) await tab.until(drawn(dye));
+			// Each is drawn in its own colour: the middle of the block.
+			const middle = (dye: string) => tab.run<number[]>(`((c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data])(${drawn(dye)})`);
+			const [red, blue] = [await middle('9024'), await middle('9025')];
+			expect(red[0]).toBeGreaterThan(2 * red[2]!);
+			expect(blue[2]).toBeGreaterThan(2 * blue[0]!);
+			await press(tab, '.dye-cards [data-dye="9025"] .open');
+			await tab.until(`document.querySelector('.dye-now').textContent === 'Blue dye' && document.querySelector('[data-place="item"]').value === '9025'`);
+			await press(tab, '.dye-cards [data-dye="9024"] .mark');
+			await tab.until(`document.querySelector('.dye-cards [data-dye="9024"] .mark').ariaPressed === 'true'`);
+			await press(tab, '.hues > button:last-of-type');
+			await becomes(tab, `[...document.querySelectorAll('.dye-cards li')].filter((e) => e.checkVisibility()).map((e) => e.dataset.dye).join()`, '9024');
+			await press(tab, '.hues > button:first-of-type');
+			await press(tab, '.dye-sheet .views button:last-child');
+			await tab.until(`!document.querySelector('.dye-cards canvas').checkVisibility() && document.querySelector('.dye-cards .dot').checkVisibility()`);
+			expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+			await press(tab, '.back-to');
+			await tab.until(`!document.querySelector('.dye-sheet') && document.querySelector('[data-part=facts] h2').checkVisibility()`);
+		});
+		it('closes with Escape: first the colours, then the thing', { timeout: PATIENCE }, async () => {
+			await press(tab, '[data-dye-open]');
+			await tab.until(`document.querySelector('.dye-sheet')`);
+			await tab.key('Escape');
+			await tab.until(`!document.querySelector('.dye-sheet')`);
+			expect(await tab.run(`document.querySelector('[data-part=look]').hidden`)).toBe(false);
+			await tab.key('Escape');
+			await tab.until(`document.querySelector('[data-part=look]').hidden`);
+			expect(await tab.run('location.pathname')).toBe('/en/book/decor');
+			expect(tab.complaints).toEqual([]);
+			await tab.close();		});
 	});
 
-	it('has the same thing on a board in several colours, each by itself, and changes one of them there', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/en/book/decor');
-		await press(tab, '.top [data-make]');
-		await press(tab, '.question button:nth-of-type(4)');
-		await tab.until(`document.querySelector('.board')`);
-		await press(tab, `${card('11')} .pin`);
-		await press(tab, `${card('11')} .open`);
-		await openDyes(tab);
-		await tab.until(drawn('9025'));
-		for (const dye of ['9024', '9024', '9025']) await press(tab, `.dye-cards [data-dye="${dye}"] .pin`);
-		const board = `[...document.querySelectorAll('.cork li')].map((e) => e.querySelector('.thing').title + ' ' + e.querySelector('.steps b').textContent).join('; ')`;
-		await becomes(tab, board, 'Pebble 1; Pebble · Red dye 2; Pebble · Blue dye 1');
-		await tab.until(`document.querySelectorAll('.cork .thing img[src^="data:"]').length === 2`);
-		await press(tab, '[data-part=close]');
-		expect(await tab.run(`document.querySelector(${JSON.stringify(`${card('11')} .pins`)}).textContent`)).toBe('4');
-		// Opened from the board, it is in the colour of the pin, and another one is chosen for all of that pin.
-		await press(tab, '.cork li:nth-child(2) .thing');
-		await tab.until(`document.querySelector('.for-board') && document.querySelector('.dye-now').textContent === 'Red dye'`);
-		await press(tab, '.dye-cards [data-dye="9025"] .open');
-		await becomes(tab, board, 'Pebble 1; Pebble · Blue dye 3');
-		await press(tab, '[data-part=close]');
-		await press(tab, '.needs summary');
-		await press(tab, '.used');
-		await tab.until(`document.querySelector('.used').textContent === 'Blue dye' && document.querySelector('.used').ariaPressed === 'true'`);
-		// The pictures are kept with it.
-		await tab.open(`${site.origin}/en/book/decor`);
-		await tab.until(`${board} === 'Pebble 1; Pebble · Blue dye 3' && document.querySelector('.cork .thing img[src^="data:"]')`);
-		expect(tab.complaints).toEqual([]);
-		await tab.close();
+
+	describe('the same thing on a board in several colours', () => {
+		let tab: Tab;
+			const board = `[...document.querySelectorAll('.cork li')].map((e) => e.querySelector('.thing').title + ' ' + e.querySelector('.steps b').textContent).join('; ')`;
+		it('is there with each by itself', { timeout: PATIENCE }, async () => {
+			tab = await visit('/en/book/decor');
+			await press(tab, '.top [data-make]');
+			await press(tab, '.question button:nth-of-type(4)');
+			await tab.until(`document.querySelector('.board')`);
+			await press(tab, `${card('11')} .pin`);
+			await press(tab, `${card('11')} .open`);
+			await openDyes(tab);
+			await tab.until(drawn('9025'));
+			for (const dye of ['9024', '9024', '9025']) await press(tab, `.dye-cards [data-dye="${dye}"] .pin`);
+			await becomes(tab, board, 'Pebble 1; Pebble · Red dye 2; Pebble · Blue dye 1');
+			await tab.until(`document.querySelectorAll('.cork .thing img[src^="data:"]').length === 2`);
+			await press(tab, '[data-part=close]');
+			expect(await tab.run(`document.querySelector(${JSON.stringify(`${card('11')} .pins`)}).textContent`)).toBe('4');
+		});
+		it('changes one of them there, and keeps the pictures', { timeout: PATIENCE }, async () => {
+			// Opened from the board, it is in the colour of the pin, and another one is chosen for all of that pin.
+			await press(tab, '.cork li:nth-child(2) .thing');
+			await tab.until(`document.querySelector('.for-board') && document.querySelector('.dye-now').textContent === 'Red dye'`);
+			await press(tab, '.dye-cards [data-dye="9025"] .open');
+			await becomes(tab, board, 'Pebble 1; Pebble · Blue dye 3');
+			await press(tab, '[data-part=close]');
+			await press(tab, '.needs summary');
+			await press(tab, '.used');
+			await tab.until(`document.querySelector('.used').textContent === 'Blue dye' && document.querySelector('.used').ariaPressed === 'true'`);
+			// The pictures are kept with it.
+			await tab.open(`${site.origin}/en/book/decor`);
+			await tab.until(`${board} === 'Pebble 1; Pebble · Blue dye 3' && document.querySelector('.cork .thing img[src^="data:"]')`);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
 	});
+
 
 	it('loses no press while a board is kept and drawn anew', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book/decor');
