@@ -295,6 +295,33 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.close();
 	});
 
+	it('has the frame on the tile of what is shown, among those that stand side by side too', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/materials');
+		const framed = () => tab.run<string[]>(`[...document.querySelectorAll('main .chosen')].map((e) => e.dataset.id)`);
+		const name = (words: string) => tab.until(`document.querySelector('[data-part=facts] h2')?.textContent === '${words}'`);
+		await press(tab, `${card('9029')} .open`);
+		await name('Fine ore');
+		expect(await framed()).toEqual(['9029']);
+		await press(tab, '.swatches [data-id="9028"]');
+		await name('Ore');
+		expect(await framed()).toEqual(['9028']);
+		await press(tab, '.swatches [data-id="9029"]');
+		await name('Fine ore');
+		expect(await framed()).toEqual(['9029']);
+		await press(tab, `${card('9030')} .open`);
+		await name('Clay');
+		expect(await framed()).toEqual(['9030']);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+		// Things in two colours have one tile, which keeps the frame.
+		const decor = await visit('/en/book/decor');
+		await press(decor, `${card('9021')} .open`);
+		await press(decor, '.swatches [data-id="9022"]');
+		await decor.until(`document.querySelector('.swatches [data-id="9022"]')?.getAttribute('aria-current') === 'true'`);
+		expect(await decor.run(`[...document.querySelectorAll('main .chosen')].map((e) => e.dataset.id)`)).toEqual(['9021']);
+		await decor.close();
+	});
+
 	it('has a list for every kind, with its things and without a mark on what is used up', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book');
 		for (const [kind, ids, marks] of [['tools', ['9035', '9037'], 0], ['materials', ['9028', '9029', '9030'], 0], ['currencies', ['9031'], 0], ['supplies', ['9036'], 0], ['dyes', ['9024', '9025'], 2], ['emotes', ['9032'], 1], ['music', ['9033'], 1], ['gifts', ['9027'], 1], ['quests', ['9034'], 0]] as const) {

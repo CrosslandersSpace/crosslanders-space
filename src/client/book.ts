@@ -778,10 +778,15 @@ const looking = openLook(part('look'), () => {
 });
 function look(row: BookRow, same: BookRow[], change?: Parameters<NonNullable<typeof dyes>['begin']>[2], grade?: number): void {
 	list.querySelector('.chosen')?.classList.remove('chosen');
-	list.querySelector(`[data-id="${same[0]!.id}"]${grade === undefined ? '' : `[data-grade="${grade}"]`}`)?.classList.add('chosen');
+	// What stands side by side has a tile for each. Things in several colours have one tile for all of them, which a filter can give to any.
+	const tiles = (row.line ? [row] : [row, ...same]).map((r) => list.querySelector<HTMLElement>(`[data-id="${r.id}"]${grade === undefined ? '' : `[data-grade="${grade}"]`}`));
+	tiles.find((tile) => tile !== null)?.classList.add('chosen');
 	root.classList.add('looking');
 	const thing = samples?.now(row) ?? row.id;
-	looking.show(thing, `/${locale}/book/look/${thing}`, data.pictures[pictureKey(grade === undefined ? [thing] : [thing, grade])], factsOf(row, (r) => look(r, same), same), grade, row.id);
+	looking.show(thing, `/${locale}/book/look/${thing}`, data.pictures[pictureKey(grade === undefined ? [thing] : [thing, grade])], factsOf(row, (r) => {
+		look(r, same);
+		list.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
+	}, same), grade, row.id);
 	fitting?.turn();
 	dyes?.begin(row.id, wordOf(row.id)[0], change);
 	again = () => look(row, same);
