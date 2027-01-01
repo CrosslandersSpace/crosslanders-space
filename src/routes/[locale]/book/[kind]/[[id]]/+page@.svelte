@@ -67,7 +67,7 @@
 	<nav data-part="index" aria-label={title} hidden></nav>
 	<main data-part="list" tabindex="-1" data-play={songs?.m.songs.playSong} data-pause={songs?.m.songs.pauseSong}><noscript><p>{words.noScript}</p></noscript></main>
 	{#if songs}<div class="player" data-pane lang={data.locale}><SongPart slot="" page={songs} /></div>{/if}
-	<aside class="look-side" data-part="look" hidden={!opened}>
+	<aside class="look-side" class:moving={kind === 'emotes'} data-part="look" hidden={!opened}>
 		<div class="doors">
 			<button type="button" class="onward" data-part="before" aria-label={words.before} title={words.before}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500" /></svg></button>
 			<button type="button" class="onward" data-part="after" aria-label={words.after} title={words.after}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4.500 7.500 7.500L9 19.500" /></svg></button>
@@ -241,6 +241,10 @@
 		padding: 0.6rem 1rem 0;
 		border-left: 3px solid var(--tint);
 		background: var(--paper);
+	}
+	/* Of a gesture there is much to see and little to read. */
+	.look-side.moving {
+		grid-template-rows: auto minmax(0, 64fr) minmax(0, 36fr);
 	}
 	.board-side {
 		position: relative;
