@@ -558,7 +558,7 @@ export const ptBR = {
 		swap: 'Trocar de papel',
 		lacking: (what) => `Ainda falta neste movimento: ${what.join(', ')}`,
 		lacks: { prop: 'o objeto nas mãos', effects: 'efeitos', sound: 'som', music: 'música' },
-		darkNote: 'À noite, a luz é a de uma noite limpa ao ar livre. Ainda faltam o tremular das chamas e o halo ao redor delas.',
+		darkNote: 'À noite, a luz é a de uma noite limpa ao ar livre.',
 		dyes: 'Cores',
 		place: (place) => (place === 'item' ? 'Pigmento' : place === 'accent' ? 'Pigmento da cor de destaque' : `Pigmento da parte ${place.slice(5)}`),
 		original: 'Como no início',

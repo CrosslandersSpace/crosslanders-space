@@ -557,7 +557,7 @@ export const zhHant = {
 		swap: '交換角色',
 		lacking: (what) => `這個動作還缺少：${what.join('、')}`,
 		lacks: { prop: '手裡的物品', effects: '特效', sound: '聲音', music: '音樂' },
-		darkNote: '夜晚是晴朗戶外夜晚的亮度。火焰的搖曳和火焰周圍的光暈還沒有畫出。',
+		darkNote: '夜晚是晴朗戶外夜晚的亮度。',
 		dyes: '顏色',
 		place: (place) => (place === 'item' ? '染料' : place === 'accent' ? '點綴色的染料' : `部分${place.slice(5)}的染料`),
 		original: '恢復最初',

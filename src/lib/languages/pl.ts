@@ -563,7 +563,7 @@ export const pl = {
 		swap: 'Zamień role',
 		lacking: (what) => `Temu ruchowi brakuje jeszcze: ${what.join(', ')}`,
 		lacks: { prop: 'przedmiotu w dłoniach', effects: 'efektów', sound: 'dźwięku', music: 'muzyki' },
-		darkNote: 'Nocą światło jest takie jak w pogodną noc na zewnątrz. Brakuje jeszcze migotania płomieni i poświaty wokół nich.',
+		darkNote: 'Nocą światło jest takie jak w pogodną noc na zewnątrz.',
 		dyes: 'Kolory',
 		place: (place) => (place === 'item' ? 'Barwnik' : place === 'accent' ? 'Barwnik koloru akcentu' : `Barwnik części ${place.slice(5)}`),
 		original: 'Jak na początku',

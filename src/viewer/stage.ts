@@ -12,7 +12,8 @@ import { openActing } from './acting.ts';
 import { openSamples, tintsOf } from './samples.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
-import { isStirring, MOVING, openLight, type Quality, RESTING, SUN, wavingAt } from './light.ts';
+import { openParticles, reachOf, SETTLED, type Times } from './particles.ts';
+import { isStirring, MOVING, openLight, type Placed, type Quality, RESTING, SUN, wavingAt } from './light.ts';
 import { openMarks } from './marks.ts';
 import { openTurner, type Turner } from './turning.ts';
 
@@ -36,11 +37,18 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 }
 
 /** What a look is made of. */
-export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180;
+export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; effects?: Shown['effects']; /** What `face` said. */ side?: 0 | 180;
 	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean;
 	/** The figure is what one wants to see, so it is as large as the place lets it be. */
 	filled?: boolean;
 	/** The figures move, and nothing else is shown. `reader`: which of them has the look of the reader; the others have the skin of `other`. */ acting?: Acting & { face: ChangingFace | null; reader: number; other: string | null } };
+/** Between the keys of a second and its numbers, evenly. */
+function keyed(keys: [second: number, value: number[]][], seconds: number): number[] {
+	const after = keys.findIndex(([s]) => s > seconds);
+	if (after <= 0) return keys.at(after === 0 ? 0 : -1)![1];
+	const [[from, a], [to, b]] = [keys[after - 1]!, keys[after]!];
+	return a.map((n, i) => n + ((b[i]! - n) * (seconds - from)) / (to - from));
+}
 /** Where the sun of the usual first view stands. */
 const HOME = SUN.clone();
 
@@ -109,7 +117,25 @@ export function openStage(canvas: HTMLCanvasElement) {
 	/** Pictures of flames. */
 	const sheets = new Map<string, Promise<Texture>>();
 	const light = openLight(renderer, scene);
-	const flames = openFlames((path) => kept(sheets, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false })));
+	const flames = openFlames((path) => sheet(path));
+	const sheet = (path: string) => kept(sheets, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false }));
+	const particles = openParticles(sheet);
+	/** When the lamp was last switched while something was shown, and since when the thing is shown. What is shown first burns already. */
+	let switched: number | null = null;
+	let began = 0;
+	/** Drawing was too slow: what burns has stood still since then. */
+	let stopped: number | null = null;
+	/** Where what burns is now, and whether it goes on. */
+	function burnt(): { times: Times; goesOn: boolean; since: number | null } {
+		const clock = performance.now();
+		const gone = (from: number) => (clock - from) / 1000;
+		const since = room.calm || switched === null ? null : gone(switched);
+		const settled = room.calm ? Math.max(stopped ?? SETTLED, 2) : SETTLED + gone(began);
+		const off = since !== null && !room.on && since < particles.goesOut() ? since : null;
+		const times: Times = { always: settled, on: room.on ? (since ?? settled) : null, off };
+		const arrives = since !== null && room.on && lamp?.of.placed?.some(({ on }) => on && since < Math.max(...on.strength.map(([s]) => s), ...on.colour.map(([s]) => s)));
+		return { times, since: room.on ? since : null, goesOn: !room.calm && (particles.has('always') || (room.on && particles.has('on')) || off !== null || arrives === true) };
+	}
 	let room: Room = { dark: false, on: false, calm: true, moving: false };
 	/** Of the thing that is shown. `gone`: seconds that they have gone round, `last`: when that was. */
 	const turners = new WeakMap<Loaded, Turner>();
@@ -148,6 +174,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 	let sides: number[] | null = null;
 	/** The same in the pose of now, seen from the side of the first view: `of` is that pose. */
 	let fitted = { near: 1, of: '', turn: 0, lift: 0 };
+	/** The lights that the thing itself has, so many seconds after they were switched on. null: long ago. */
+	const placedAt = (since: number | null): Placed[] =>
+		(lamp?.of.placed ?? []).map(({ at, colour, strength, radius, spot, on }) => {
+			const [much, tint] = since === null || !on ? [strength, colour] : [keyed(on.strength.map(([s, v]) => [s, [v]]), since)[0]!, keyed(on.colour, since) as Point];
+			return { at: new Vector3(...at).setY(at[1] + lamp!.up), colour: new Color(...tint).multiplyScalar(much), radius, ...(spot && { along: { to: new Vector3(...spot.direction), inner: spot.inner, outer: spot.outer } }) };
+		});
 	const marks = openMarks();
 	/** Shows the other side of a person. `reflected`: what it shows, null if that is out of date. */
 	let mirror: HTMLCanvasElement | null = null;
@@ -282,7 +314,10 @@ export function openStage(canvas: HTMLCanvasElement) {
 		light.night(room.dark);
 		const lights = lamp?.of.lights ?? [];
 		const since = !room.calm && lights.some(({ waves }) => waves) ? performance.now() / 1000 : null;
-		light.lamps({ on: lit, lamps: lights.map(({ at, colour, strength, radius, exponent, gloss, waves }) => ({ at: new Vector3(...at).setY(at[1] + lamp!.up), colour: new Color(...colour).multiplyScalar(strength * (since === null ? 1 : wavingAt(since, waves))), radius, exponent, ...(gloss !== undefined && { gloss }) })) });
+		const burns = burnt();
+		particles.moment(burns.times);
+		light.burn(particles.any() ? particles : null);
+		light.lamps({ on: lit, placed: placedAt(burns.since), lamps: lights.map(({ at, colour, strength, radius, exponent, gloss, waves }) => ({ at: new Vector3(...at).setY(at[1] + lamp!.up), colour: new Color(...colour).multiplyScalar(strength * (since === null ? 1 : wavingAt(since, waves))), radius, exponent, ...(gloss !== undefined && { gloss }) })) });
 		const over = () => {
 			marks.draw(renderer, camera, wide);
 			flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
@@ -303,7 +338,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
-		if ((room.moving && going.length > 0) || (!room.calm && ((lit > 0 && flames.any()) || (stirring && !tired)))) {
+		if ((room.moving && going.length > 0) || (!room.calm && ((lit > 0 && flames.any()) || (stirring && !tired) || burns.goesOn))) {
 			canvas.dataset.still = '';
 			flicker();
 			return;
@@ -326,7 +361,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 	let slow = 0;
 	let pace = TURNS;
 	function flicker(): void {
-		const pause = (room.moving && going.length > 0) || (stirring && !tired) ? pace : FLICKER;
+		const pause = (room.moving && going.length > 0) || (stirring && !tired) || burnt().goesOn ? pace : FLICKER;
 		later = window.setTimeout(() => {
 			frame = requestAnimationFrame(async () => {
 				const { top, bottom } = canvas.getBoundingClientRect();
@@ -343,7 +378,10 @@ export function openStage(canvas: HTMLCanvasElement) {
 				if (slow < 5 || room.calm) return;
 				// What the wind moves stays where it is just now.
 				if (stirring && !tired) [tired, slow] = [true, 0];
-				else room = { ...room, calm: true };
+				else {
+					stopped = burnt().times.on ?? null;
+					room = { ...room, calm: true };
+				}
 				draw();
 			});
 		}, pause);
@@ -366,6 +404,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		setSun();
 		light.night(false);
 		light.lamps(null);
+		light.burn(null);
 		light.draw(camera, alone, now.person ? 0 : back.parent ? null : min.y, MIRROR);
 		Object.assign(to, { width: canvas.width, height: canvas.height });
 		to.getContext('2d')!.drawImage(canvas, 0, 0);
@@ -433,7 +472,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			acting.face,
 			() => mine === asked
 		);
-		await flames.set([], {}, 0, () => mine === asked);
+		await Promise.all([flames.set([], {}, 0, () => mine === asked), particles.set([], {}, 0, () => mine === asked)]);
 		if (!cast || mine !== asked) return look;
 		for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
 		for (const { root, worn, brows, tone } of actors) {
@@ -548,12 +587,14 @@ export function openStage(canvas: HTMLCanvasElement) {
 			return [turners.get(thing)!];
 		});
 		const own = all.find((a) => a.file.lamp)?.file.lamp;
-		await flames.set(own?.flames ?? [], from.flames ?? {}, up, () => mine === asked);
+		const flat = (own?.flames ?? []).filter(({ kind }) => from.flames?.[kind]);
+		const placed = who ? [] : all.flatMap(({ file }) => (from.effects ? (file.effects ?? []) : []));
+		await Promise.all([flames.set(flat, from.flames ?? {}, up, () => mine === asked), particles.set(placed, from.effects ?? {}, up, () => mine === asked)]);
 		if (mine !== asked) return look;
 		lamp = own ? { of: own, up } : null;
 		going = who ? [] : turning;
 		stirring = all.some(({ thing }) => [...thing.materials.values()].some(({ material }) => isStirring(material)));
-		if (made !== from) [gone, blown, tired, slow] = [0, 0, false, 0];
+		if (made !== from) [gone, blown, tired, slow, began, switched, stopped] = [0, 0, false, 0, performance.now(), null, null];
 		side = from.side ?? 0;
 		bounds.translate(new Vector3(0, up, 0));
 		alone.copy(bounds);
@@ -567,9 +608,13 @@ export function openStage(canvas: HTMLCanvasElement) {
 		inView.copy(bounds);
 		if (lines.length > 0) inView.union(drawn.translate(new Vector3(0, up, 0)));
 		// A flame stands over the thing, and turns to the one who looks.
-		for (const { kind, at } of own?.flames ?? []) {
+		for (const { kind, at } of flat) {
 			const [wide, high] = from.flames![kind]!.size;
 			inView.union(new Box3(new Vector3(at[0] - wide / 2, at[1] + up, at[2] - wide / 2), new Vector3(at[0] + wide / 2, at[1] + up + high, at[2] + wide / 2)));
+		}
+		for (const { effect, when, at } of placed) {
+			const reach = when === 'off' ? null : reachOf(from.effects![effect]!);
+			if (reach) for (const [x, y, z] of at) inView.union(new Box3(new Vector3(...reach[0]), new Vector3(...reach[1])).translate(new Vector3(x, y + up, z)));
 		}
 		if (guest) {
 			const tone = beside.skins.find((s) => s.id === arrangement.tone)?.rgb;
@@ -640,6 +685,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 		enter(to: Room): void {
 			const before = lit;
 			if (room.dark !== to.dark) reflected = null;
+			if (room.on !== to.on && made) switched = performance.now();
+			stopped = null;
 			room = to;
 			const goal = to.on ? 1 : 0;
 			const takes = (to.calm ? 0 : (lamp?.of.fade ?? 0)) * 1000;
@@ -705,6 +752,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			cancelAnimationFrame(frame);
 			light.close();
 			flames.clear();
+			particles.close();
 			await gestures.close();
 			marks.close();
 			for (const part of back.children) if (part instanceof Mesh) for (const one of [part.geometry, part.material]) one.dispose();

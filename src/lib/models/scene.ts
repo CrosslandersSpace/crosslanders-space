@@ -1,4 +1,4 @@
-import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point, Shine, Turning } from '../contracts/assets.ts';
+import type { Difference, DyePlace, Effect, Flame, FlameKind, Form, Lamp, Point, Shine, Turning } from '../contracts/assets.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { Acting, Face } from './acting.ts';
 import type { Cells } from './footprint.ts';
@@ -11,7 +11,12 @@ export type ModelFile = { path: string; bytes: number; places: { place: DyePlace
 	turning?: Turning;
 	/** What glows by itself while it has its own colours. */
 	glow?: Shine;
+	effects?: PlacedEffect[];
 };
+/** An effect by its name, and where it is, in metres in the axes of the model. */
+export type PlacedEffect = { effect: string; when: Effect['when']; at: Point[] };
+/** `pictures`: where they are. */
+export type ShownEffect = Pick<Effect, 'parts'> & { pictures: Record<string, string> };
 /** `covers`: parts of the body, for what a person wears. */
 export type Model = ModelFile & { box: [Point, Point]; differs: Difference[]; covers: string[]; withHat: ModelFile | null; form: Form };
 /** `shape`, `noise`: where the pictures are. */
@@ -52,6 +57,8 @@ export type Shown = {
 	cells?: Cells | null;
 	/** The kinds that its models have. */
 	flames?: Partial<Record<FlameKind, ShownFlame>>;
+	/** The effects that its models name. */
+	effects?: Record<string, ShownEffect>;
 	/** It is a gesture: no thing, but how the figure moves. `face`: null if that of the head cannot change. */
 	acting?: Acting & { face: Face | null };
 };

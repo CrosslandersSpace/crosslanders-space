@@ -558,7 +558,7 @@ export const it = {
 		swap: 'Scambia i ruoli',
 		lacking: (what) => `A questo movimento manca ancora: ${what.join(', ')}`,
 		lacks: { prop: 'l’oggetto in mano', effects: 'effetti', sound: 'suono', music: 'musica' },
-		darkNote: 'Di notte la luce è quella di una notte serena all’aperto. Mancano ancora il tremolio delle fiamme e l’alone intorno a esse.',
+		darkNote: 'Di notte la luce è quella di una notte serena all’aperto.',
 		dyes: 'Colori',
 		place: (place) => (place === 'item' ? 'Tintura' : place === 'accent' ? 'Tintura del colore d’accento' : `Tintura della parte ${place.slice(5)}`),
 		original: 'Come all’inizio',

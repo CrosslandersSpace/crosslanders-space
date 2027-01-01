@@ -558,7 +558,7 @@ export const fr = {
 		swap: 'Échanger les rôles',
 		lacking: (what) => `Il manque encore à ce mouvement\u00a0: ${what.join(', ')}`,
 		lacks: { prop: 'l’objet tenu en main', effects: 'effets', sound: 'son', music: 'musique' },
-		darkNote: 'La nuit, la lumière est celle d’une nuit claire en plein air. Le vacillement des flammes et le halo qui les entoure manquent encore.',
+		darkNote: 'La nuit, la lumière est celle d’une nuit claire en plein air.',
 		dyes: 'Couleurs',
 		place: (place) => (place === 'item' ? 'Teinture' : place === 'accent' ? 'Teinture de la couleur d’accent' : `Teinture de la partie ${place.slice(5)}`),
 		original: 'Comme au départ',

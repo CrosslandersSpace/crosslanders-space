@@ -557,7 +557,7 @@ export const zhHans = {
 		swap: '交换角色',
 		lacking: (what) => `这个动作还缺少：${what.join('、')}`,
 		lacks: { prop: '手里的物品', effects: '特效', sound: '声音', music: '音乐' },
-		darkNote: '夜晚是晴朗户外夜晚的亮度。火焰的摇曳和火焰周围的光晕还没有画出。',
+		darkNote: '夜晚是晴朗户外夜晚的亮度。',
 		dyes: '颜色',
 		place: (place) => (place === 'item' ? '染料' : place === 'accent' ? '点缀色的染料' : `部分${place.slice(5)}的染料`),
 		original: '恢复最初',

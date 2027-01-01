@@ -559,7 +559,7 @@ export const de = {
 		swap: 'Rollen tauschen',
 		lacking: (what) => `Bei dieser Bewegung fehlt noch: ${what.join(', ')}.`,
 		lacks: { prop: 'der Gegenstand in den Händen', effects: 'Effekte', sound: 'Ton', music: 'Musik' },
-		darkNote: 'Nachts ist das Licht das einer klaren Nacht im Freien. Das Flackern der Flammen und der Schein um sie herum fehlen noch.',
+		darkNote: 'Nachts ist das Licht das einer klaren Nacht im Freien.',
 		dyes: 'Farben',
 		place: (place) => (place === 'item' ? 'Farbstoff' : place === 'accent' ? 'Akzentfarbe' : `Farbstoff für Teil ${place.slice(5)}`),
 		original: 'Wie es ist',

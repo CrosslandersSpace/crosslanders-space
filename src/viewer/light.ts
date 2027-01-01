@@ -1,6 +1,6 @@
 import {
 	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
-	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
+	OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
 import { flowingOf, flowOf } from './flowing.ts';
@@ -202,6 +202,8 @@ const small = ({ x, y }: Vector2, most: number): [number, number] => {
 };
 /** So many lamps shine at the same time. */
 export const LAMPS = 6;
+/** And so many of the other kind. */
+export const PLACED = 2;
 /** The part of the table that counts everywhere, and the one that counts where the second picture of the material says so. */
 const ALL = -1, MARKED = -2, NOWHERE = -3;
 const PARTS_MOST = 3;
@@ -311,6 +313,21 @@ ${ink ? `uniform sampler2D inkMap;\nuniform vec3 inkSteps;\nuniform float inkEdg
 
 /** A light by day or by night. */
 const byTime = (of: keyof Around) => `(night > 0.0 ? ${vec(SEASON.night[of])} : ${vec(SEASON[of])})`;
+/** Of all the light that comes from a point: what spreads, and what is shown. For the programs of the things and for that of the particles. */
+const SHOWN = `/** What of a light spreads over the picture. */
+vec3 spreads(vec3 light) { return light * clamp((dot(light, vec3(0.2126, 0.7152, 0.0722)) - ${n(BLOOM.from)}) * 0.5, 0.0, 1.0); }
+/** What is shown of all the light that comes from a point, in sRGB, as the game's engine grades it. */
+vec3 graded(vec3 falling) {
+	vec3 into = vec3(${GRADING.into.map((row) => `dot(falling, ${vec(row)})`).join(', ')});
+	float luma = dot(into, ${vec(GRADING.luma)});
+	float dark = 1.0 - smoothstep(0.0, ${n(DARK.until)}, luma);
+	float bright = smoothstep(${n(BRIGHT.from)}, ${n(BRIGHT.until)}, luma);
+	vec3 middle = pow(max(luma + (into - luma) * ${vec(SEASON.saturation)}, 0.0), ${vec(each((i) => 1 / SEASON.gamma[i]))}) * ${vec(SEASON.gain)};
+	vec3 seen = (night > 0.0 ? into : pow(max(into, 0.0), vec3(${n(1 / DARK.gamma)})) * ${n(DARK.gain)}) * dark + middle * (1.0 - dark - bright) + into * bright;
+	vec3 back = vec3(${GRADING.back.map((row) => `dot(seen, ${vec(row)})`).join(', ')});
+	return clamp(sRGBTransferOETF(vec4(max(back, 0.0), 1.0)).rgb, 0.0, 1.0);
+}
+`;
 const HEAD = `
 #define SUN_TINT ${vec(times(1 / 1.7, SEASON.sun))}
 #define MOON_TINT ${vec(times(1 / 1.7, SEASON.night.sun))}
@@ -335,6 +352,12 @@ uniform vec3 lampColour[${LAMPS}];
 uniform float lampRadius[${LAMPS}];
 uniform float lampExponent[${LAMPS}];
 uniform float lampGloss[${LAMPS}];
+uniform int placed;
+uniform vec3 placedAt[${PLACED}];
+uniform vec3 placedColour[${PLACED}];
+uniform float placedRadius[${PLACED}];
+uniform vec3 placedAlong[${PLACED}];
+uniform vec2 placedCone[${PLACED}];
 uniform vec3 glows[4];
 uniform int shineSlots;
 uniform float shineTimes;
@@ -384,6 +407,21 @@ vec3 lampsOn(vec3 colour, float metal, float shape, vec3 facing, vec3 toEye) {
 		all += lampColour[i] * lampOn * there * struck(colour, metal, shape, facing, normalize(to), toEye, lampGloss[i]);
 	}
 	return all;
+}
+/** And of the lights that the thing itself has. */
+vec3 placedOn(vec3 colour, vec3 facing) {
+	vec3 all = vec3(0.0);
+	for (int i = 0; i < ${PLACED}; i++) {
+		if (i >= placed) break;
+		vec3 to = placedAt[i] + vViewPosition;
+		float far = dot(to, to);
+		float share = far / (placedRadius[i] * placedRadius[i]);
+		float edge = max(1.0 - share * share, 0.0);
+		vec3 from = normalize(to);
+		float cone = clamp((dot(-from, placedAlong[i]) - placedCone[i].x) * placedCone[i].y, 0.0, 1.0);
+		all += placedColour[i] * edge * edge / (far + 0.0001) * cone * cone * past(0.2, dot(facing, from));
+	}
+	return colour * all * lampOn;
 }
 #ifdef IS_GROUND
 uniform sampler2D contact;
@@ -437,20 +475,7 @@ vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, strongHere); }
 vec3 aroundOn(float up) {
 	return clamp(up * ${byTime('sky')}, 0.0, 1.0) + clamp(-up * ${byTime('ground')}, 0.0, 1.0) + ${byTime('horizon')};
 }
-/** What of a light spreads over the picture. */
-vec3 spreads(vec3 light) { return light * clamp((dot(light, vec3(0.2126, 0.7152, 0.0722)) - ${n(BLOOM.from)}) * 0.5, 0.0, 1.0); }
-/** What is shown of all the light that comes from a point, in sRGB, as the game's engine grades it. */
-vec3 graded(vec3 falling) {
-	vec3 into = vec3(${GRADING.into.map((row) => `dot(falling, ${vec(row)})`).join(', ')});
-	float luma = dot(into, ${vec(GRADING.luma)});
-	float dark = 1.0 - smoothstep(0.0, ${n(DARK.until)}, luma);
-	float bright = smoothstep(${n(BRIGHT.from)}, ${n(BRIGHT.until)}, luma);
-	vec3 middle = pow(max(luma + (into - luma) * ${vec(SEASON.saturation)}, 0.0), ${vec(each((i) => 1 / SEASON.gamma[i]))}) * ${vec(SEASON.gain)};
-	vec3 seen = (night > 0.0 ? into : pow(max(into, 0.0), vec3(${n(1 / DARK.gamma)})) * ${n(DARK.gain)}) * dark + middle * (1.0 - dark - bright) + into * bright;
-	vec3 back = vec3(${GRADING.back.map((row) => `dot(seen, ${vec(row)})`).join(', ')});
-	return clamp(sRGBTransferOETF(vec4(max(back, 0.0), 1.0)).rgb, 0.0, 1.0);
-}
-#ifdef USE_EMISSIVEMAP
+${SHOWN}#ifdef USE_EMISSIVEMAP
 /**
  * The game's picture of the surroundings, which its metal reflects: the six sides of a cube beside each other, in the
  * order and the axes of the game (z up). It turns with the sun around the level line that the sun's way crosses (the
@@ -547,6 +572,8 @@ vec3 toSun = sunAbove ? upwards : normal;
 		falling += ownGlow;
 	#endif
 	falling += lampsOn(colour, metal, of.y, normal, toEye);
+	if (placed > 0) falling += placedOn(colour, normal);
+	if (phase == 7) { gl_FragColor = vec4(falling, alpha); return; }
 	if (phase == 6) { gl_FragColor = vec4(spreads(falling), alpha); return; }
 	if (isSpread) falling += texture2D(spreadHere, gl_FragCoord.xy / lightSize).rgb;
 	vec3 shown = asRead ? graded(falling) : shownOf(falling, held(colour, strongHere));
@@ -661,8 +688,14 @@ export const PICTURE: Quality = { sun: 16, map: 2048, line: 1.6 };
 
 /** `at`: in the scene. `colour`: times how strong it is. `gloss`: how strong the spots of its light are, beside that; 1, if nothing is said. */
 export type Lamp = { at: Vector3; colour: Color; radius: number; exponent: number; gloss?: number };
+/** A light of the thing itself: see `PlacedLight`. `along`: where a spot shines, in the scene. */
+export type Placed = { at: Vector3; colour: Color; radius: number; along?: { to: Vector3; inner: number; outer: number } };
 /** `on`: how much of the lamps, 0 to 1. Those after the first `LAMPS` are left out. */
-export type Lamps = { on: number; lamps: Lamp[] };
+export type Lamps = { on: number; lamps: Lamp[]; placed?: Placed[] };
+/** Something before the things that is light by itself and hides a part of what is behind it. It draws both, premultiplied, into what the renderer is set to. */
+export type Burning = { draw(renderer: WebGLRenderer, camera: PerspectiveCamera, shape: Texture, size: Vector2): void };
+/** The colour of the page behind a thing by day, in sRGB. Only how strongly a light before it is graded depends on it. */
+const PAGE = [0.87, 0.89, 0.93] as const;
 /** A column of the strip of a material that is so many times as bright, on and off. */
 export type Glow = { slot: number; on: number; off: number };
 
@@ -695,8 +728,15 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		lampColour: { value: Array.from({ length: LAMPS }, () => new Color()) },
 		lampRadius: { value: Array.from({ length: LAMPS }, () => 1) },
 		lampExponent: { value: Array.from({ length: LAMPS }, () => 1) },
-		lampGloss: { value: Array.from({ length: LAMPS }, () => 1) }
+		lampGloss: { value: Array.from({ length: LAMPS }, () => 1) },
+		placed: { value: 0 },
+		placedAt: { value: Array.from({ length: PLACED }, () => new Vector3()) },
+		placedColour: { value: Array.from({ length: PLACED }, () => new Color()) },
+		placedRadius: { value: Array.from({ length: PLACED }, () => 1) },
+		placedAlong: { value: Array.from({ length: PLACED }, () => new Vector3()) },
+		placedCone: { value: Array.from({ length: PLACED }, () => new Vector2()) }
 	};
+	let burning: Burning | null = null;
 	const glows = new WeakMap<Material, { value: Vector3[] }>();
 	const glowOf = (material: Material) => {
 		if (!glows.has(material)) glows.set(material, { value: Array.from({ length: 4 }, () => new Vector3(-1, 0, 0)) });
@@ -800,6 +840,45 @@ void main() {
 		depthTest: false,
 		depthWrite: false
 	});
+	/**
+	 * Lays what burns over the picture. The game does that before it grades the whole; the picture is graded already, so only
+	 * the difference is added: where nothing burns there is none, and where all is hidden it is exactly the fire.
+	 * `gathers`: instead, what of all that spreads.
+	 */
+	const fires = new ShaderMaterial({
+		vertexShader: blur.vertexShader,
+		fragmentShader: `
+varying vec2 at;
+uniform sampler2D things;
+uniform sampler2D fire;
+uniform sampler2D spreadHere;
+uniform vec3 behind;
+uniform float night;
+uniform bool gathers;
+${SHOWN}
+void main() {
+	vec4 front = texture2D(fire, at);
+	vec4 thing = texture2D(things, at);
+	if (gathers) {
+		gl_FragColor = vec4(spreads(thing.rgb * (1.0 - front.a) + front.rgb), max(thing.a, front.a));
+		return;
+	}
+	if (front.a <= 0.0 && front.r + front.g + front.b <= 0.0) discard;
+	vec3 beside = texture2D(spreadHere, at).rgb;
+	vec3 there = mix(sRGBTransferEOTF(vec4(behind, 1.0)).rgb, thing.rgb, min(thing.a, 1.0));
+	vec3 more = graded(there * (1.0 - front.a) + front.rgb + beside) - graded(there + beside) * (1.0 - front.a);
+	gl_FragColor = vec4(max(more, 0.0), front.a);
+}`,
+		uniforms: { things: { value: null as Texture | null }, fire: { value: null as Texture | null }, spreadHere: { value: null as Texture | null }, behind: { value: new Vector3() }, night: uniforms.night, gathers: { value: false } },
+		transparent: true,
+		blendSrc: OneFactor,
+		blendDst: OneMinusSrcAlphaFactor,
+		depthTest: false,
+		depthWrite: false
+	});
+	const fireSheet = new Mesh(sheet.geometry, fires);
+	fireSheet.frustumCulled = false;
+	const firing = new Scene().add(fireSheet);
 	const spread = new Mesh(sheet.geometry, bells);
 	spread.frustumCulled = false;
 	const spreading = new Scene().add(spread);
@@ -810,7 +889,7 @@ void main() {
 		old?.depthTexture?.dispose();
 		old?.dispose();
 		const isMap = name === 'map';
-		const filter = /^(contact|bell|spread)/.test(name) ? LinearFilter : NearestFilter;
+		const filter = /^(contact|bell|spread|fire)/.test(name) ? LinearFilter : NearestFilter;
 		const many = name === 'spread-from';
 		const made = new WebGLRenderTarget(width, height, { minFilter: many ? LinearMipmapLinearFilter : filter, magFilter: filter, generateMipmaps: many, ...(!isMap && { type: HalfFloatType }) });
 		if (isMap) made.depthTexture = new DepthTexture(width, height, UnsignedIntType);
@@ -850,6 +929,7 @@ void main() {
 		renderer.compile(over, camera);
 		renderer.compile(blurring, camera);
 		renderer.compile(spreading, camera);
+		if (burning) renderer.compile(firing, camera);
 		scene.remove(ground);
 		const programs = [...(renderer.info.programs ?? [])] as unknown as { isReady(): boolean }[];
 		// Longer than this nobody waits: then the drawing does.
@@ -906,6 +986,17 @@ void main() {
 			uniforms.lampRadius.value[i] = lamp.radius;
 			uniforms.lampExponent.value[i] = lamp.exponent;
 			uniforms.lampGloss.value[i] = lamp.gloss ?? 1;
+		}
+		const givers = (lamps?.placed ?? []).slice(0, PLACED);
+		uniforms.placed.value = givers.length;
+		for (const [i, { at, colour, radius, along }] of givers.entries()) {
+			uniforms.placedAt.value[i]!.copy(at).applyMatrix4(camera.matrixWorldInverse);
+			uniforms.placedColour.value[i]!.copy(colour);
+			uniforms.placedRadius.value[i] = radius;
+			// A point shines to all sides: its cone begins behind it.
+			const [outer, inner] = along ? [Math.cos(Math.max((along.outer * Math.PI) / 180, (along.inner * Math.PI) / 180 + 0.001)), Math.cos((along.inner * Math.PI) / 180)] : [-3, -2];
+			uniforms.placedAlong.value[i]!.copy(along?.to ?? new Vector3(0, -1, 0)).transformDirection(camera.matrixWorldInverse);
+			uniforms.placedCone.value[i]!.set(outer, 1 / Math.max(inner - outer, 1e-6));
 		}
 		const into = (where: WebGLRenderTarget, phase: number, from: PerspectiveCamera | OrthographicCamera, fresh: boolean) => {
 			uniforms.phase.value = phase;
@@ -984,18 +1075,33 @@ void main() {
 			into(light, 2, camera, false);
 		}
 		const isSpread = who === 'thing' && hasSpread;
+		const burns = isSpread && burning !== null;
 		const spreadAll = targetOf('spread', ...small(size, 320));
 		if (isSpread) {
 			const source = targetOf('spread-from', ...small(size, 400));
 			for (const material of solid) Object.assign(material, plain, { blending: NoBlending });
 			for (const mesh of layers) mesh.visible = true;
-			uniforms.phase.value = 6;
 			uniforms.beamDepth.value = null;
 			uniforms.lightHere.value = light.texture;
-			uniforms.lightSize.value.set(source.width, source.height);
-			renderer.setRenderTarget(source);
-			renderer.clear();
-			renderer.render(scene, camera);
+			const into = (where: WebGLRenderTarget, phase: number) => {
+				uniforms.phase.value = phase;
+				uniforms.lightSize.value.set(where.width, where.height);
+				renderer.setRenderTarget(where);
+				renderer.clear();
+				renderer.render(scene, camera);
+			};
+			if (burns) {
+				const [things, fire] = [targetOf('fire-things', size.x, size.y), targetOf('fire', size.x, size.y)];
+				into(things, 7);
+				renderer.setRenderTarget(fire);
+				renderer.clear();
+				burning!.draw(renderer, camera as PerspectiveCamera, shape.texture, size);
+				Object.assign(fires.uniforms, { things: { value: things.texture }, fire: { value: fire.texture }, spreadHere: { value: null } });
+				fires.uniforms.gathers!.value = true;
+				fires.blending = NoBlending;
+				renderer.setRenderTarget(source);
+				renderer.render(firing, eye);
+			} else into(source, 6);
 			uniforms.lightSize.value.copy(size);
 			// Beyond this, at 0.6 of its end, nothing is left of a bell (one part in 400).
 			blur.uniforms.count!.value = 12;
@@ -1035,6 +1141,14 @@ void main() {
 		}
 		renderer.render(scene, camera);
 		renderer.render(over, camera);
+		// After the lines, which are those of the things behind it.
+		if (burns) {
+			fires.uniforms.spreadHere!.value = spreadAll.texture;
+			fires.uniforms.gathers!.value = false;
+			(fires.uniforms.behind!.value as Vector3).fromArray(night ? BEHIND : PAGE);
+			fires.blending = CustomBlending;
+			renderer.render(firing, eye);
+		}
 		scene.remove(ground);
 		rest();
 	}
@@ -1053,6 +1167,10 @@ void main() {
 		/** From the next drawing on, by day and by night alike. null: none, and what glows with them is off. */
 		lamps(to: Lamps | null): void {
 			lamps = to;
+		},
+		/** From the next drawing on. null: nothing burns. */
+		burn(what: Burning | null): void {
+			burning = what;
 		},
 		/** The columns of a material that glow with the lamps, or always if `on` and `off` are the same. */
 		glow(material: Material, faces: Glow[]): void {
@@ -1080,6 +1198,7 @@ void main() {
 			floor.dispose();
 			blur.dispose();
 			bells.dispose();
+			fires.dispose();
 			lines.dispose();
 		}
 	};

@@ -5,7 +5,7 @@ import type { Acting, Face } from '../../models/acting.ts';
 import { dyesFor, SHOW_DYES } from '../../models/dyes.ts';
 import { placeOf } from '../../models/footprint.ts';
 import { filesOf } from '../../models/outfit.ts';
-import type { Dyed, Model, ModelFile, Person, Shown, Wardrobe } from '../../models/scene.ts';
+import type { Dyed, Model, ModelFile, Person, PlacedEffect, Shown, Wardrobe } from '../../models/scene.ts';
 import type { PageSource } from '../read-model/source.ts';
 import type { AssetSource } from './source.ts';
 
@@ -147,6 +147,15 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	const fitting = new Map<DyePlace, string[]>();
 	for (const { place } of models.flatMap((m) => m.dye)) if (!fitting.has(place)) fitting.set(place, dyesFor(place, settings, index.dyes));
 	const kinds = new Set(models.flatMap((m) => index.lamps[m.file]?.flames.map((f) => f.kind) ?? []));
+	// What is made of particles stands in the place of the one flame that there was before.
+	const burning = new Set(Object.values(index.effects).flatMap((e) => (e.when === 'on' && e.kind ? [e.kind] : [])));
+	const effectsOf = (file: string): PlacedEffect[] =>
+		Object.entries(index.effects).flatMap(([effect, { when, kind, things }]) => {
+			const at = kind ? (index.lamps[file]?.flames.filter((f) => f.kind === kind).map((f) => f.at) ?? []) : things?.[id] ? [things[id]] : [];
+			return at.length > 0 ? [{ effect, when, at }] : [];
+		});
+	const effects = new Map(models.flatMap((m) => (m.skeleton === null ? [[m.file, effectsOf(m.file)] as const] : [])));
+	const playing = new Set([...effects.values()].flat().map((e) => e.effect));
 	const wanted = new Set([...fitting.values()].flat());
 	const dyes = index.dyes.filter((d) => wanted.has(d.id));
 	const named: EntityRef[] = [thing, ...dyes.map((d): EntityRef => ({ type: 'item', id: d.id }))];
@@ -156,8 +165,9 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	return {
 		id,
 		name: nameOf(id),
-		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }), ...(m.skeleton === null && index.turns[m.file] && { turning: index.turns[m.file] }) })),
-		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
+		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }), ...(m.skeleton === null && index.turns[m.file] && { turning: index.turns[m.file] }), ...(effects.get(m.file)?.length && { effects: effects.get(m.file)! }) })),
+		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && !burning.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
+		...(playing.size > 0 && { effects: Object.fromEntries([...playing].map((name) => [name, { parts: index.effects[name]!.parts, pictures: Object.fromEntries(Object.entries(index.effects[name]!.pictures).map(([of, file]) => [of, assetPath(file)])) }])) }),
 		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), ...dyedWith(d) }])),
 		person: personFor(models[0]!, index),
 		...(models[0]!.skeleton === null && { beside: besideFor(index), ...placeOf({ ...systems[0], ...systems[1] }), ...(models[0]!.on === 'ceiling' && { below: true }) })

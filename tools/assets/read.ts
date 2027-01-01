@@ -83,6 +83,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 			const pictures = [eyes, mouth, brows.left, brows.right].map((sheet) => ({ ...sheet, media: 'image/png' as const }));
 			return [...pictures, { ...brows, media: 'model/gltf-binary' as const }].map((file) => ({ line: file, directory }));
 		}
+		if (line.use === 'particles') return Object.values(line.pictures).map((file) => ({ line: file, directory }));
 		if (line.use === 'flame') return [line.shape, line.noise].map((file) => ({ line: file, directory }));
 		if (line.use !== 'sign' && !isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
@@ -129,7 +130,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const rest = index.poses.find((p) => p.id === 'rest')?.file;
 	const moving = Object.values(index.motions).filter((m) => m.skeleton !== rest).length;
 	if (moving > 0) problems.push(`movements for another figure: ${moving}`);
-	for (const { flames } of Object.values(index.lamps)) for (const { kind } of flames) if (!index.flames[kind]) problems.push(`flame ${kind}: missing`);
+	for (const { flames } of Object.values(index.lamps)) for (const { kind } of flames) if (!index.flames[kind] && !Object.values(index.effects).some((e) => e.kind === kind && e.when === 'on')) problems.push(`flame ${kind}: missing`);
 	// Of an instrument that readers can see, each file has to be there too.
 	for (const { sounds } of index.instruments)
 		for (const { file } of sounds) if (!files.has(placeOfFile({ file, media: 'audio/mp4' }))) problems.push(`${file}: sounds of an instrument are missing`);

@@ -558,7 +558,7 @@ export const esES = {
 		swap: 'Cambiar de papel',
 		lacking: (what) => `A este movimiento aún le falta: ${what.join(', ')}`,
 		lacks: { prop: 'el objeto en las manos', effects: 'efectos', sound: 'sonido', music: 'música' },
-		darkNote: 'De noche, la luz es la de una noche despejada al aire libre. Aún faltan el parpadeo de las llamas y el halo a su alrededor.',
+		darkNote: 'De noche, la luz es la de una noche despejada al aire libre.',
 		dyes: 'Colores',
 		place: (place) => (place === 'item' ? 'Tinte' : place === 'accent' ? 'Tinte del color de acento' : `Tinte de la parte ${place.slice(5)}`),
 		original: 'Como al principio',

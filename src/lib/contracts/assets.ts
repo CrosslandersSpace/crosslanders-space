@@ -119,9 +119,16 @@ export type Lamp = {
 	/** In metres in the axes of the model: colour × strength × (1 − (distance / radius)²) ^ exponent. `gloss`: how strong the spot on what shines is, beside that; 1 if nothing is said. `waves`: how its brightness comes and goes, each a part of it and radians a second, one times the other. */
 	lights: { at: Point; colour: Point; strength: number; radius: number; exponent: number; gloss?: number; waves?: [much: number, often: number][] }[];
 	flames: { kind: FlameKind; at: Point }[];
+	placed?: PlacedLight[];
 };
+/**
+ * A light that the thing itself has, which gets weaker as light does: colour × strength / (distance² + 0.0001) ×
+ * max(0, 1 − (distance / radius)⁴)². A `spot` shines along its `direction`, fully up to `inner` degrees from it and not at all
+ * beyond `outer`. `on`: how it gets there in the first seconds after it is switched on, by keys of a second and a value.
+ */
+export type PlacedLight = { at: Point; colour: Point; strength: number; radius: number; spot?: { direction: Point; inner: number; outer: number }; on?: { strength: [second: number, value: number][]; colour: [second: number, value: Point][] } };
 /** It has no file: `model` is the one that it belongs to. */
-export type LampLine = Omit<Lamp, 'lights' | 'flames'> & Partial<Pick<Lamp, 'lights' | 'flames'>> & { about: EntityRef; use: 'light'; model: string };
+export type LampLine = Omit<Lamp, 'lights' | 'flames' | 'placed'> & Partial<Pick<Lamp, 'lights' | 'flames' | 'placed'>> & { about: EntityRef; use: 'light'; model: string };
 /** Parts of a model that go round `axis` through `at`, `speed` times a second. Triangles of a primitive: from the first number up to, but without, the second. */
 export type Turning = { axis: Point; at: Point; speed: number; parts: Spans; swing?: Swinging };
 type Spans = { primitive: number; triangles: [from: number, to: number][] }[];
@@ -148,6 +155,56 @@ export type Flame = {
 	size: [width: number, height: number];
 };
 export type FlameLine = Flame & { about: { type: 'effect'; id: string }; use: 'flame'; kind: FlameKind; stands_on_point: true };
+/** The pictures that each kind of particle is drawn with. */
+export const PICTURES_OF = { flame: ['flame', 'noise', 'gradient'], candle: ['flame', 'noise', 'gradient'], glow: ['glow'], flare: ['flare'], ring: ['ring'], flash: ['flash'], sparkle: ['sparkle'], wisp: ['wisp', 'bubbles'] } as const;
+export type Look = keyof typeof PICTURES_OF;
+/** Evenly spread values between two parts of a life. Beyond them the first and the last one hold. */
+export type Curve = { from: number; to: number; values: number[] };
+/** `at`: all at that second, once. `every`: again each so many seconds, from 0. `rate`: so many a second, after a wait, for some time, and with a `pause` again and again. */
+export type Spawn = { at: number; count: number } | { every: number; count: number } | { rate: number; after?: number; lasts?: number; pause?: number };
+/** One kind of particle of an effect. In metres, seconds, degrees and linear colours, y up. Two numbers: anything between them. */
+export type Emitter = {
+	look: Look;
+	spawn: Spawn[];
+	/** null: it stays. */
+	life: [number, number] | null;
+	start: Point;
+	/** They begin in a ball of this radius around `start`. */
+	ball?: number;
+	/** How much faster they rise each second. */
+	rise?: number;
+	/** The speed at the beginning: upwards, in a cone around up, away from a point. `drag`: what of it is lost. */
+	up?: [number, number];
+	cone?: { speed: number; angle: number };
+	outward?: { speed: [number, number]; from: Point };
+	drag?: number;
+	/** As wide, and as high if that is another number. Times the curves, over their life or over `grows` seconds. */
+	wide: [number, number];
+	high?: [number, number];
+	grows?: number;
+	size_curve?: Curve;
+	wide_curve?: Curve;
+	high_curve?: Curve;
+	/** The angle at the beginning, and how far it turns each second. */
+	turned?: [number, number];
+	turn?: number;
+	/** Half of them the other way round. */
+	mirror?: boolean;
+	/** Its height lies along its way. */
+	along_motion?: boolean;
+	/** It stands on its point. */
+	stands?: boolean;
+	/** It turns to the reader only around the upright axis. */
+	upright?: boolean;
+	colour: Point;
+	colour_curve?: Curve;
+	alpha?: number;
+	alpha_curve?: Curve;
+};
+export const MOMENTS_OF = ['on', 'off', 'always'] as const;
+/** `when`: while the lamp is on, once after it is switched off, or always. It is at the flames of a lamp (`kind`) or at a point of some `things`, by their ids. */
+export type Effect = { when: (typeof MOMENTS_OF)[number]; kind?: FlameKind; things?: Record<string, Point>; parts: Emitter[]; pictures: Record<string, FlameFile> };
+export type ParticlesLine = Effect & { about: { type: 'effect'; id: string }; use: 'particles' };
 /** What of a movement the files do not have: a thing in the hands, effects around the figures, sound, the music of a dance. */
 export const LACKS = ['prop', 'effects', 'sound', 'music'] as const;
 export type Lack = (typeof LACKS)[number];
@@ -171,7 +228,7 @@ export type MotionLine = File & {
 export type Sheet = { file: string; bytes: number; width: number; height: number };
 /** How the face of a head changes: for its `material` the sheet with all eyes, or mouths. The eyebrows are a model of their own: material 0 is the left one, 1 the right one. */
 export type FaceLine = { about: OfFigure; use: 'face'; model: string; eyes: Sheet & { material: number }; mouth: Sheet & { material: number }; brows: { file: string; bytes: number; left: Sheet; right: Sheet } };
-export type AnyLine = SignLine | MotionLine | FaceLine | LampLine | TurnLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
+export type AnyLine = SignLine | MotionLine | FaceLine | LampLine | TurnLine | FlameLine | ParticlesLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
@@ -213,7 +270,34 @@ function problemOfLamp(l: Raw, about: Raw): string | null {
 	if (l.fade !== null && !isNumber(l.fade, 0, 10)) return 'fade';
 	if (!listOf(l.glow, (g) => isMaterial(g.material) && isMaterial(g.slot) && isNumber(g.on) && isNumber(g.off))) return 'glow';
 	if (l.lights !== undefined && !listOf(l.lights, (o) => isPoint(o.at) && isColour(o.colour) && isNumber(o.strength, 0, 100) && isNumber(o.radius, 0.01) && isNumber(o.exponent) && (o.gloss === undefined || isNumber(o.gloss, 0, 10)) && (o.waves === undefined || (Array.isArray(o.waves) && o.waves.length <= 8 && o.waves.every((w) => Array.isArray(w) && w.length === 2 && isNumber(w[0], 0, 1) && isNumber(w[1], 0, 100)))))) return 'lights';
+	const isKeys = (value: unknown, right: (v: unknown) => boolean) => Array.isArray(value) && value.length > 0 && value.length <= 32 && value.every((k) => Array.isArray(k) && k.length === 2 && isNumber(k[0]) && right(k[1]));
+	const isSpot = (s: Raw) => isPoint(s.direction) && Math.hypot(...(s.direction as Point)) > 0.001 && isNumber(s.inner, 0, 90) && isNumber(s.outer, 0, 90);
+	const isPlaced = (p: Raw) => isPoint(p.at) && isColour(p.colour) && isNumber(p.strength, 0, 1000) && isNumber(p.radius, 0.01) && (p.spot === undefined || listOf([p.spot], isSpot)) && (p.on === undefined || listOf([p.on], (o) => isKeys(o.strength, (v) => isNumber(v, 0, 1000)) && isKeys(o.colour, isColour)));
+	if (l.placed !== undefined && !listOf(l.placed, isPlaced, 2)) return 'placed';
 	return l.flames === undefined || listOf(l.flames, (f) => isKind(f.kind) && isPoint(f.at)) ? null : 'flames';
+}
+/** So that no line can ask for more particles than a phone can draw. */
+function problemOfParticles(l: Raw, about: Raw): string | null {
+	if (about.type !== 'effect' || !/^[a-z-]{1,40}$/.test(String(about.id))) return 'about';
+	if (!(MOMENTS_OF as readonly unknown[]).includes(l.when)) return 'when';
+	const things = l.things as Raw | undefined;
+	if ((l.kind === undefined) === (things === undefined) || (l.kind !== undefined && !isKind(l.kind)) || (things && !Object.values(things).every(isPoint))) return 'at';
+	const pictures = (l.pictures ?? {}) as Record<string, Raw>;
+	if (!Object.values(pictures).every((p) => isFile(p) && p.media === 'image/webp')) return 'pictures';
+	const isRange = (v: unknown, least = 0) => Array.isArray(v) && v.length === 2 && v.every((n) => isNumber(n, least, 1000)) && (v[0] as number) <= (v[1] as number);
+	const maybe = (v: unknown, right: (v: unknown) => boolean) => v === undefined || right(v);
+	const isSome = (v: unknown) => isNumber(v, -1000, 1000);
+	const isCurve = (v: unknown) => listOf([v], (c) => isNumber(c.from, 0, 2) && isNumber(c.to, 0, 2) && (c.from as number) < (c.to as number) && Array.isArray(c.values) && c.values.length > 0 && c.values.length <= 128 && c.values.every(isSome));
+	const isSpawn = (s: Raw) => (s.rate === undefined ? isCount(s.count, 100) && (s.at === undefined) !== (s.every === undefined) && maybe(s.at, (v) => isNumber(v, 0, 60)) && maybe(s.every, (v) => isNumber(v, 0.1, 60)) : isNumber(s.rate, 0.01, 50) && [s.after, s.pause].every((n) => maybe(n, (v) => isNumber(v, 0, 60))) && maybe(s.lasts, (v) => isNumber(v, 0.01, 60)));
+	const isPart = (p: Raw) =>
+		Object.hasOwn(PICTURES_OF, String(p.look)) && PICTURES_OF[p.look as Look].every((name) => pictures[name]) &&
+		listOf(p.spawn, isSpawn, 4) && (p.life === null ? (p.spawn as Raw[]).every((s) => s.at !== undefined) : isRange(p.life) && (p.life as number[])[1]! <= 10 && (p.life as number[])[0]! > 0) &&
+		isPoint(p.start) && isPoint(p.colour) && isRange(p.wide) && [p.high, p.up].every((v) => maybe(v, isRange)) && maybe(p.turned, (v) => isRange(v, -360)) &&
+		[p.ball, p.rise, p.drag, p.turn, p.alpha].every((v) => maybe(v, isSome)) && maybe(p.grows, (v) => isNumber(v, 0.01, 60)) &&
+		[p.size_curve, p.wide_curve, p.high_curve, p.colour_curve, p.alpha_curve].every((v) => maybe(v, isCurve)) &&
+		maybe(p.cone, (v) => listOf([v], (c) => isNumber(c.speed) && isNumber(c.angle, 0, 180))) && maybe(p.outward, (v) => listOf([v], (o) => isRange(o.speed) && isPoint(o.from))) &&
+		[p.mirror, p.along_motion, p.stands, p.upright].every((v) => maybe(v, (b) => typeof b === 'boolean'));
+	return listOf(l.parts, isPart, 12) && (l.parts as Raw[]).length > 0 ? null : 'parts';
 }
 function problemOfTurning(l: Raw, about: Raw): string | null {
 	if (typeof about.type !== 'string' || typeof about.id !== 'string') return 'about';
@@ -304,6 +388,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'light') return problemOfLamp(l, about);
 	if (l.use === 'turn') return problemOfTurning(l, about);
 	if (l.use === 'flame') return problemOfFlame(l, about);
+	if (l.use === 'particles') return problemOfParticles(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
 	if (!MEDIA[l.use as AssetLine['use']].includes(l.media as Media)) return 'media';
 	if (typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file)) return 'file';
@@ -357,6 +442,8 @@ export type AssetIndex = {
 	/** By the file of the model too. */
 	turns: Record<string, Turning>;
 	flames: Partial<Record<FlameKind, Flame>>;
+	/** By their names. */
+	effects: Record<string, Effect>;
 	/** By the item. */
 	motions: Record<string, Motion>;
 	/** By the file of the head. */
@@ -367,11 +454,11 @@ export type AssetIndex = {
 export type Motion = Pick<MotionLine, 'file' | 'bytes' | 'skeleton' | 'roles' | 'box' | 'lacks'> & { view: number | null };
 export type FaceOfHead = Pick<FaceLine, 'eyes' | 'mouth' | 'brows'>;
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
@@ -383,6 +470,11 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		if (line.use === 'flame') {
 			const { shape, noise, bands, top, bottom, noise_scale, erode, speed, size } = line;
 			index.flames[line.kind] = { shape, noise, bands, top, bottom, noise_scale, erode, speed, size };
+			continue;
+		}
+		if (line.use === 'particles') {
+			const { when, kind, things, parts, pictures } = line;
+			index.effects[line.about.id] = { when, ...(kind && { kind }), ...(things && { things }), parts, pictures };
 			continue;
 		}
 		if (line.use === 'face') {
@@ -415,7 +507,8 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				fade: line.fade,
 				glow: line.glow,
 				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent, gloss, waves }) => ({ at, colour, strength, radius, exponent, ...(gloss !== undefined && { gloss }), ...(waves && { waves }) })),
-				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
+				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at })),
+				...(line.placed && { placed: line.placed.map(({ at, colour, strength, radius, spot, on }) => ({ at, colour, strength, radius, ...(spot && { spot }), ...(on && { on: { strength: on.strength, colour: on.colour } }) })) })
 			};
 		else if (line.use === 'motion') index.motions[line.about.id] = { file: line.file, bytes: line.bytes, skeleton: line.skeleton, roles: line.roles.map(({ at, turn }) => ({ at, turn })), box: line.box, view: line.view ?? null, lacks: line.lacks };
 		else if (line.use === 'turn') index.turns[line.model] = { axis: line.axis, at: line.at, speed: line.speed, parts: line.parts.map(({ primitive, triangles }) => ({ primitive, triangles })), ...(line.swing && { swing: line.swing }) };

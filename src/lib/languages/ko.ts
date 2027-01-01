@@ -557,7 +557,7 @@ export const ko = {
 		swap: '역할 바꾸기',
 		lacking: (what) => `이 동작에 아직 없는 것: ${what.join(', ')}`,
 		lacks: { prop: '손에 든 물건', effects: '효과', sound: '소리', music: '음악' },
-		darkNote: '밤은 맑은 날 야외의 밤 밝기입니다. 불꽃의 흔들림과 불꽃 주변의 번짐은 아직 그리지 않습니다.',
+		darkNote: '밤은 맑은 날 야외의 밤 밝기입니다.',
 		dyes: '색',
 		place: (place) => (place === 'item' ? '염료' : place === 'accent' ? '강조 색 염료' : `부분 ${place.slice(5)} 염료`),
 		original: '원래대로',

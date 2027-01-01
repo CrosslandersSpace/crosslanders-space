@@ -557,7 +557,7 @@ export const tr = {
 		swap: 'Rolleri değiştir',
 		lacking: (what) => `Bu harekette henüz eksik olan: ${what.join(', ')}`,
 		lacks: { prop: 'eldeki nesne', effects: 'efektler', sound: 'ses', music: 'müzik' },
-		darkNote: 'Gece ışığı, açık havada bulutsuz bir gecenin ışığıdır. Alevlerin titremesi ve çevrelerindeki hale henüz çizilmiyor.',
+		darkNote: 'Gece ışığı, açık havada bulutsuz bir gecenin ışığıdır.',
 		dyes: 'Renkler',
 		place: (place) => (place === 'item' ? 'Boya' : place === 'accent' ? 'Vurgu rengi boyası' : `Parça ${place.slice(5)} boyası`),
 		original: 'Baştaki gibi',
