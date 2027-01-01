@@ -8,6 +8,7 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { bookWords } from '../../src/lib/book/words.ts';
 import type { BookSource } from '../../src/lib/contracts/book.ts';
 import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
 import { buildSite } from '../../tools/test-site/build.ts';
@@ -155,6 +156,28 @@ describe.runIf(process.env.TEST_BROWSER)('the gestures', () => {
 		await tab.until(`document.querySelector('[data-model]').dataset.look !== ${JSON.stringify(before)}`);
 		expect((await eyes(tab)).across).toBeLessThan(0.5);
 		expect(await tab.run(`document.querySelector('#model-about').textContent`)).toContain('Still missing from this movement: effects, sound.');
+	});
+	it.each([['a wide screen', 1536, 730], ['a phone', 390, 760]] as const)('says in the details on %s that the way to it is open, and not how many one can carry', { timeout: PATIENCE }, async (_, width, height) => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+		for (const id of [ALONE, TITLE]) {
+			await tab.open(`${site.origin}/en/book/emotes/${id}`);
+			await tab.until(`document.querySelector('[data-whole-of="${id}"]')?.checkVisibility()`);
+			const shown = (group: string) => tab.run<string[]>(`[...document.querySelectorAll('[data-group=${group}]')].filter((e) => e.checkVisibility()).map((e) => e.textContent.replace(/\\s+/g, ' ').trim())`);
+			expect(await shown('basic')).toEqual([]);
+			expect(await shown('get')).toEqual([expect.stringContaining(bookWords('en').words.unknownWay)]);
+			// What is fetched when the quick view is widened is the same.
+			expect(await tab.run(`fetch('/en/book/whole/${id}').then((r) => r.text()).then((t) => new DOMParser().parseFromString(t, 'text/html').querySelectorAll('[data-group=basic]').length)`)).toBe(0);
+			// The long forms at the end still say it.
+			expect(await tab.run(`document.querySelector('#part-all').textContent`)).toContain('99');
+		}
+		// The figure has the greater part of the height beside the text, and no part reaches over the edge.
+		await tab.open(`${site.origin}/en/book/emotes/${TOGETHER}`);
+		await tab.until(`document.querySelector('[data-whole-of="${TOGETHER}"]')?.checkVisibility()`);
+		expect(await tab.run<number>(`document.querySelector('[data-part=stage]').getBoundingClientRect().height / innerHeight`)).toBeGreaterThan(0.45);
+		expect(await tab.run(`document.documentElement.scrollWidth <= innerWidth`)).toBe(true);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
 	});
 	it('has nothing to play for a title', { timeout: PATIENCE }, async () => {
 		const tab = await open(TITLE);

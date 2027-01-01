@@ -52,7 +52,7 @@
 	 * All about a thing at once, beside its picture and what is short to say of it: pictures and numbers in cards. What is open
 	 * or where something is from stands closed at the end.
 	 */
-	let { content, goes, better = null, making = null, dialogues, small, faces, address, where = [], stars = 0, page }: { content: ItemContent; goes: Goes | null; /** Of a tool. */ better?: Better | null; making?: Making | null; dialogues: string[]; small: Record<string, Picture>; faces: Record<string, Picture>; /** Its page in the book. null: the book has no place for it. */ address: string | null; /** Where it can stand. */ where?: BookPlace[]; /** How rare it is, as the game draws it. */ stars?: number; page: PageContext } = $props();
+	let { content, goes, better = null, making = null, dialogues, small, faces, address, where = [], stars = 0, isGesture = false, page }: { content: ItemContent; goes: Goes | null; /** Of a tool. */ better?: Better | null; making?: Making | null; dialogues: string[]; small: Record<string, Picture>; faces: Record<string, Picture>; /** Its page in the book. null: the book has no place for it. */ address: string | null; /** Where it can stand. */ where?: BookPlace[]; /** How rare it is, as the game draws it. */ stars?: number; /** A gesture or a title. */ isGesture?: boolean; page: PageContext } = $props();
 	const doubts = collectDoubts();
 	flatten();
 	setPictures(() => small);
@@ -153,8 +153,13 @@
 	const seen = item.seenInGame ?? [];
 	const [sources, moreUses] = [item.moreSources, item.moreUses];
 	/** Of these the short form is enough, and the long one stands at the end. */
-	const SHORT: FactKey[] = ['system-footprint', 'system-placement', 'system-dye', 'limit', 'trade'];
+	// Nobody gathers gestures or titles: how many one can carry helps no reader.
+	/* svelte-ignore state_referenced_locally */
+	const SHORT: FactKey[] = ['system-footprint', 'system-placement', 'system-dye', ...(isGesture ? [] : ['limit' as const]), 'trade'];
 	const short = [...facts.first, ...facts.second, ...facts.folded].filter((f) => SHORT.includes(f.key) && f.short.some((p) => p.kind !== 'open'));
+	/** Nothing at all says how a gesture comes to the player. That is said, as in the quick view. */
+	/* svelte-ignore state_referenced_locally */
+	const isWayOpen = isGesture && !item.openedBy?.length && [buy, made, benches, recipe, levels, others, unknown, linkTiles(sources), linksLeft(sources)].every((list) => list.length === 0);
 	const firstDyes = eachOnce((item.systems?.dye ?? []).flatMap((d): Tile[] => (d.first?.value ? [{ target: d.first.value }] : [])));
 	/** What takes the thing when it is mended or cared for, and all others that name it. */
 	const isTaken = (kind: string) => kind === 'repair' || kind === 'care';
@@ -186,17 +191,18 @@
 
 <div class="details" data-whole-of={item.id} data-address={address} lang={page.locale}>
 	{#if about}<div class="said"><RecordText of={item} field={about} {page} /></div>{/if}
-	<section class="part basic" data-group="basic">
+	{#if !isGesture || classes.length + where.length + short.length > 0}<section class="part basic" data-group="basic">
 		<h2 class="raw" {lang}>{words.titles.basic}</h2>
 		<dl class="facts-of">
 			{#each classes as { kind, labels } (kind)}<div><dt>{m.search.kinds[kind]}</dt><dd>{#if kind === 'rarity' && stars > 0}<span class="stars" aria-hidden="true">{'★'.repeat(stars)}</span> {/if}<Labels {labels} {page} /></dd></div>{/each}
 			{#if where.length > 0}<div {lang}><dt>{words.where}</dt><dd>{where.map((p) => words.places[p]).join(m.search.between)}</dd></div>{/if}
 			{#each short as { key, short: pieces } (key)}<div><dt>{factTitle(key as Exclude<FactKey, 'way-none'>, m)}</dt><dd><Pieces {pieces} {small} more="#part-all" {page} /></dd></div>{/each}
 		</dl>
-	</section>
+	</section>{/if}
 	<div class="columns">
 		<section class="part" data-group="get">
 			<h2 {lang}>{words.titles.get}</h2>
+			{#if isWayOpen}<div class="line wide"><p class="open" {lang}>{words.unknownWay}</p></div>{/if}
 			{#if item.openedBy?.length}<div class="line wide"><OpenedBy fold claims={item.openedBy} {page} /></div>{/if}
 			{#if buy.length > 0}
 				<div class="line" id="buy">

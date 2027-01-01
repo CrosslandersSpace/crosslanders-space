@@ -12,5 +12,5 @@ export const load: PageServerLoad = async ({ params: { locale, id }, url, locals
 	const whole = await readWholeThing(locals, id, locale, place.page, url.searchParams.get('list'));
 	if (!whole) error(404);
 	const row = (await theBook(locals)).rows.find((r) => r.id === id);
-	return { locale, whole, address: row ? thingPath(locale, row) : null, where: row?.where ?? [], stars: row?.stars ?? 0 };
+	return { locale, whole, address: row ? thingPath(locale, row) : null, where: row?.where ?? [], stars: row?.stars ?? 0, isGesture: row?.kind === 'emotes' };
 };

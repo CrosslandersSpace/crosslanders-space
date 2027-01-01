@@ -345,6 +345,13 @@
 	.broad .stage {
 		height: min(26rem, 46dvh);
 	}
+	/* Two figures need the width as well. */
+	.broad .look-side.moving {
+		grid-template-columns: clamp(25rem, 36vw, 32rem) minmax(0, 1fr);
+	}
+	.broad .moving .stage {
+		height: min(36rem, 62dvh);
+	}
 	/* What the quick view says in short stands in the parts beside it. */
 	.broad .facts :global(:is(dl, h2 + p)) {
 		display: none;
@@ -2185,6 +2192,9 @@
 		}
 		.broad .stage {
 			height: 17rem;
+		}
+		.broad .moving .stage {
+			height: min(24rem, 50dvh);
 		}
 		.broad .all {
 			overflow: visible;
