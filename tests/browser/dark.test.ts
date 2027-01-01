@@ -290,7 +290,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	});
 
 	it('shows a small thing near, and all that goes on around it farther out', { timeout: PATIENCE }, async () => {
-		const made = model([{ least: [-0.2, 0, -0.2], most: [0.2, 0.4, 0.2], material: 0, colour: 0 }, { least: [-0.2, 2.6, -0.2], most: [0.2, 3, 0.2], material: 0, colour: 1 }], [strip([[220, 30, 30], [30, 30, 220]])]);
+		const made = model([{ least: [-0.2, 0, -0.2], most: [0.2, 0.4, 0.2], material: 0, colour: 0 }, { least: [-0.2, 2.6, -0.2], most: [0.2, 3, 0.2], material: 1, colour: 0 }], [strip([[220, 30, 30]]), strip([[30, 30, 220]])]);
 		const shown = async (near?: [Point, Point]) => visit({ bytes: made.bytes, change: { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, ...(near && { near }), differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] } });
 		const red = (r: number, g: number, b: number) => r > 90 && r - b > 60 && r - g > 60;
 		const other = (r: number, g: number, b: number) => b > 90 && b - r > 60 && b - g > 60;
