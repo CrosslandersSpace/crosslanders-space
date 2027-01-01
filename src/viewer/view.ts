@@ -134,7 +134,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			}
 		}
 		if (signal.aborted) return;
-		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, effects: shown.effects, filled: Boolean(given), closer: shown.dyed !== undefined || (!given && !shown.acting && shown.person !== null), ...(shown.acting && { acting: { ...shown.acting, reader: 0, other: avatarOf('other').skin ?? null } }) };
+		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, effects: shown.effects, seasons: shown.seasons, filled: Boolean(given), closer: shown.dyed !== undefined || (!given && !shown.acting && shown.person !== null), ...(shown.acting && { acting: { ...shown.acting, reader: 0, other: avatarOf('other').skin ?? null } }) };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person, acting } = shown;
 		// It plays at once, unless the reader has asked their device for calm.

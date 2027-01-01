@@ -61,6 +61,8 @@ export type Shown = {
 	flames?: Partial<Record<FlameKind, ShownFlame>>;
 	/** The effects that its models name. */
 	effects?: Record<string, ShownEffect>;
+	/** Where the table with the colours of the seasons is (`SeasonTable` in season.ts). */
+	seasons?: string;
 	/** It is a gesture: no thing, but how the figure moves. `face`: null if that of the head cannot change. */
 	acting?: Acting & { face: Face | null };
 };

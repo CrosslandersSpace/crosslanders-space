@@ -3,11 +3,12 @@ import {
 	OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
+import { type Grade, GRADES, SEASON } from '../lib/season.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
  * use it too. How a thing looks by day is READ from the shaders and the settings of the game's PC version, nothing of it
- * is fitted to a picture (`SEASONS`, `lightOn`, `lit`):
+ * is fitted to a picture (`GRADES` in season.ts, `lightOn`, `lit`):
  * - The sun lights a face that is turned to it by more than 0.2 (cosine), and not at all beyond: one edge, no fading.
  *   Where it comes from, seen from the thing, was not found; here it stands to the left, above, and turns with the camera.
  * - All other light is the same from everywhere: that of the horizon, and one that only the game's preview of a thing has.
@@ -65,26 +66,17 @@ export const SUN = new Vector3(-0.65, 0.75, 0.45).normalize();
 const WIDE = 0.035;
 
 type Three = readonly [number, number, number];
-/**
- * At noon of a season, from the game's settings of the day: the light of the sky above, of the horizon and of the ground
- * below, that of the sun, and how the colours of middle brightness are graded.
- */
+/** From the game's settings of the day: the light of the sky above, of the horizon and of the ground below, and that of the sun. */
 type Around = { sky: Three; horizon: Three; ground: Three; sun: Three };
-type Season = Around & { saturation: Three; gamma: Three; gain: Three; night: Around };
 const times = (by: number, c: Three): Three => [c[0] * by, c[1] * by, c[2] * by];
-const NOON = { sky: [0.460653, 0.689799, 1], horizon: [0.134289, 0.111898, 0.171875], ground: [0.252772, 0.364583, 0.053609], sun: times(1.7, [0.901042, 0.833525, 0.680474]) } as const;
+/** At noon. It stays so in every season, and the night too: the season of the site only grades the colours (see season.ts). */
+const NOON: Around = { sky: [0.460653, 0.689799, 1], horizon: [0.134289, 0.111898, 0.171875], ground: [0.252772, 0.364583, 0.053609], sun: times(1.7, [0.901042, 0.833525, 0.680474]) };
 /** From dusk to dawn, in the world: the moon is in the place of the sun and as strong as it. */
-const NIGHT = { sky: [0.129117, 0.374633, 0.627604], horizon: [0.053738, 0.214011, 0.491319], ground: [0.152808, 0.403358, 0.512153], sun: times(1.7, [0.266152, 0.590553, 0.675347]) } as const;
+export const NIGHT: Around = { sky: [0.129117, 0.374633, 0.627604], horizon: [0.053738, 0.214011, 0.491319], ground: [0.152808, 0.403358, 0.512153], sun: times(1.7, [0.266152, 0.590553, 0.675347]) };
 /** How bright the colour of the moon is without the strength of its light: what some leaves shine by. */
 const MOONLIT = (0.2126 * NIGHT.sun[0] + 0.7152 * NIGHT.sun[1] + 0.0722 * NIGHT.sun[2]) / 1.7;
-const ONE: Three = [1, 1, 1];
-export const SEASONS = {
-	spring: { ...NOON, saturation: times(1.05, [1.15, 1.1498, 1.1498]), gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]), night: NIGHT },
-	summer: { ...NOON, saturation: [1.4, 0.8593, 1.12], gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]), night: NIGHT },
-	winter: { ...NOON, saturation: times(1.3, ONE), gamma: [0.8894, 0.9092, 0.95], gain: times(0.83, [1.3572, 1.4654, 1.56]), night: { ...NIGHT, horizon: [0.014874, 0.195642, 0.407986], sun: times(1.7, [0.207822, 0.553692, 0.644097]) } }
-} satisfies Record<string, Season>;
-/** The one season of the 3D view. The leaves of the models have the colours of the same one. */
-export const SEASON: Season = SEASONS.spring;
+/** The one of the site. The leaves of the models have the colours of the same season. */
+const GRADE: Grade = GRADES[SEASON];
 /** The even light that only the preview of a thing has. */
 export const EVEN = 0.4;
 /** The dark colours of the preview, in every season. */
@@ -117,14 +109,14 @@ const step = (from: number, to: number, value: number) => {
 const sum = (a: Three, b: Three) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const each = (make: (channel: 0 | 1 | 2) => number): Three => [make(0), make(1), make(2)];
 /** What falls on a face in the sun or away from it. `own`: what it gives of its colour by itself. `more`: so many times as much of the light that is not the sun's. `night`: the moon is there instead. */
-export function lightOn({ sunny = true, own = 0, more = 1, season = SEASON, night = false }: { sunny?: boolean; own?: number; more?: number; season?: Season; night?: boolean } = {}): Three {
-	const { horizon, sun } = night ? season.night : season;
+export function lightOn({ sunny = true, own = 0, more = 1, night = false }: { sunny?: boolean; own?: number; more?: number; night?: boolean } = {}): Three {
+	const { horizon, sun } = night ? NIGHT : NOON;
 	return each((i) => (horizon[i] + (night ? 0 : EVEN)) * more + own + (sunny ? sun[i] : 0));
 }
 /** How much of a lamp comes so far. The same as in `lampsOn` below. */
 export const reaches = (away: number, { radius, exponent }: Pick<Lamp, 'radius' | 'exponent'>): number => Math.max(1 - (away / radius) ** 2, 0) ** exponent;
 /** A colour in sRGB, 0 to 1, as it is shown in so much light: in the sun, if nothing is said. The same as `graded` below. */
-export function lit(colour: Three, light: Three = lightOn(), { saturation, gamma, gain }: Season = SEASON, night = false): Three {
+export function lit(colour: Three, light: Three = lightOn(), { saturation, gamma, gain }: Grade = GRADE, night = false): Three {
 	const falling = each((i) => linear(colour[i]) * light[i]);
 	const into = each((i) => sum(GRADING.into[i], falling));
 	const luma = sum(GRADING.luma, into);
@@ -329,7 +321,7 @@ ${ink ? `uniform sampler2D inkMap;\nuniform vec3 inkSteps;\nuniform float inkEdg
 }
 
 /** A light by day or by night. */
-const byTime = (of: keyof Around) => `(night > 0.0 ? ${vec(SEASON.night[of])} : ${vec(SEASON[of])})`;
+const byTime = (of: keyof Around) => `(night > 0.0 ? ${vec(NIGHT[of])} : ${vec(NOON[of])})`;
 /** Of all the light that comes from a point: what spreads, and what is shown. For the programs of the things and for that of the particles. */
 const SHOWN = `/** What of a light spreads over the picture. */
 vec3 spreads(vec3 light) { return light * clamp((dot(light, vec3(0.2126, 0.7152, 0.0722)) - ${n(BLOOM.from)}) * 0.5, 0.0, 1.0); }
@@ -339,7 +331,7 @@ vec3 graded(vec3 falling) {
 	float luma = dot(into, ${vec(GRADING.luma)});
 	float dark = 1.0 - smoothstep(0.0, ${n(DARK.until)}, luma);
 	float bright = smoothstep(${n(BRIGHT.from)}, ${n(BRIGHT.until)}, luma);
-	vec3 middle = pow(max(luma + (into - luma) * ${vec(SEASON.saturation)}, 0.0), ${vec(each((i) => 1 / SEASON.gamma[i]))}) * ${vec(SEASON.gain)};
+	vec3 middle = pow(max(luma + (into - luma) * ${vec(GRADE.saturation)}, 0.0), ${vec(each((i) => 1 / GRADE.gamma[i]))}) * ${vec(GRADE.gain)};
 	vec3 seen = (night > 0.0 ? into : pow(max(into, 0.0), vec3(${n(1 / DARK.gamma)})) * ${n(DARK.gain)}) * dark + middle * (1.0 - dark - bright) + into * bright;
 	vec3 back = vec3(${GRADING.back.map((row) => `dot(seen, ${vec(row)})`).join(', ')});
 	return clamp(sRGBTransferOETF(vec4(max(back, 0.0), 1.0)).rgb, 0.0, 1.0);
@@ -347,8 +339,8 @@ vec3 graded(vec3 falling) {
 `;
 /** What the programs need for the light. Their `vViewPosition`: to the eye. */
 export const HEAD = `
-#define SUN_TINT ${vec(times(1 / 1.7, SEASON.sun))}
-#define MOON_TINT ${vec(times(1 / 1.7, SEASON.night.sun))}
+#define SUN_TINT ${vec(times(1 / 1.7, NOON.sun))}
+#define MOON_TINT ${vec(times(1 / 1.7, NIGHT.sun))}
 uniform int phase;
 uniform mat4 toBeam;
 uniform float beamShare;

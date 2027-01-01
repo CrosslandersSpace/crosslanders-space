@@ -5,6 +5,7 @@ import { type Painted, type Program, programsOf } from './light.ts';
 import type { Flows } from './flowing.ts';
 import type { Moves } from './moving.ts';
 import type { Own } from './own.ts';
+import type { Seasonal } from '../lib/season.ts';
 import type { Sheet, Sheets } from './sheets.ts';
 
 /** A material of a file, by its number, with the picture and the colour that it came with. */
@@ -32,6 +33,7 @@ type Told = {
 	part_moves?: Moves;
 	flows?: Flows;
 	own?: Own;
+	season?: Seasonal;
 	sheet?: Sheet;
 };
 /** What a part is in, in metres: its places are numbers of its own. */
@@ -50,10 +52,11 @@ async function paintedOf({ layers = [], ink, up }: Told, texture: (number: numbe
 	};
 }
 
-/** Models and strips of colours, each loaded once. */
-export function openFiles() {
+/** Models and strips of colours, each loaded once. `seasons`: where the colours of the seasons are. Without them everything is as its file has it. */
+export function openFiles(seasons: () => string | null = () => null) {
 	const loaded = new Map<string, Promise<Loaded>>();
 	const strips = new Map<string, Promise<Texture>>();
+	const coloured = new Map<string, ReturnType<typeof import('./seasonal.ts').seasonColours>>();
 	/** `skeleton`: that of the person who wears it. */
 	const load = (path: string, skeleton: Skeleton | null) =>
 		kept(loaded, path, async () => {
@@ -88,11 +91,24 @@ export function openFiles() {
 				moved.renderOrder = number ?? 0;
 				worn.add(moved);
 			});
+			// Before anything is made from the colours of a material.
+			const ownOf = new Map([...materials.values()].map(({ material }) => [material, (material.userData as Told).own]));
+			const table = seasons();
+			if (table && [...materials.values()].some(({ material }) => (material.userData as Told).season)) {
+				const { inItsSeason, seasonColours } = await import('./seasonal.ts');
+				const all = await kept(coloured, table, () => seasonColours(table));
+				for (const one of materials.values()) {
+					const { season, own } = one.material.userData as Told;
+					if (!season) continue;
+					ownOf.set(one.material, inItsSeason(one.material, season, all, own));
+					one.colour.copy(one.material.color);
+				}
+			}
 			await Promise.all(
 				[...materials.values()].map(async ({ material }) => {
 					const painted = await paintedOf(material.userData, texture);
 					if (painted) material.userData.painted = painted;
-					const { own } = material.userData as Told;
+					const own = ownOf.get(material);
 					if (own) add(material, 'own', import('./own.ts').then(({ ownProgram }) => ownProgram(own, texture, (number) => materials.get(number)?.material.map ?? null)));
 					// Where the pattern of a glider ends is a step between lights, not between stored numbers.
 					if (own?.kind === 'glider' && material.aoMap) Object.assign(material.aoMap, { colorSpace: SRGBColorSpace, needsUpdate: true });

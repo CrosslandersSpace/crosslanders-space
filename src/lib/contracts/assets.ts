@@ -1,3 +1,4 @@
+import { SEASON_NAMES, type SeasonName } from '../season.ts';
 import { SONG_PARTS, type SongPart } from './songs.ts';
 import type { EntityRef } from './web.ts';
 
@@ -80,9 +81,9 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 };
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 /** With the form that it shows, as at a model. */
-export type PictureLine = File & Pick<ModelLine, 'variant' | 'stage' | 'rarity'> & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
+export type PictureLine = File & Pick<ModelLine, 'variant' | 'stage' | 'rarity'> & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number; /** Made for this one alone. Without it: for all that have none of their own. */ season?: SeasonName };
 /** What a page needs of it. */
-export type ShownPicture = Omit<PictureLine, 'bytes'>;
+export type ShownPicture = Omit<PictureLine, 'bytes' | 'season'>;
 /** The notes of a song. The player makes the sound of them in the browser. */
 export type ScoreLine = File & { use: 'score'; media: 'application/json'; seconds: number };
 /** The sounds of an instrument in one file. How it is read is in the file of its `instrument` line. */
@@ -242,6 +243,8 @@ export type Effect = { when: (typeof MOMENTS_OF)[number]; kind?: FlameKind; thin
 /** The picture of an effect with a `sway`: layers of ways, upwards one after the other, side by side and then below each other. Red, green and blue are x, y and z (-1 to 1); in a layer x goes to the right and y down. */
 export const FIELD = { name: 'sway', wide: 32, beside: 8 } as const;
 export type ParticlesLine = Effect & { about: { type: 'effect'; id: string }; use: 'particles' };
+/** The colours of what changes with the year: `SeasonTable` in season.ts. */
+export type SeasonLine = Omit<File, 'about'> & { about: { type: 'season'; id: 'all' }; use: 'season'; media: 'application/json' };
 /** What of a movement the files do not have: a thing in the hands, effects around the figures, sound, the music of a dance. */
 export const LACKS = ['prop', 'effects', 'sound', 'music'] as const;
 export type Lack = (typeof LACKS)[number];
@@ -265,7 +268,7 @@ export type MotionLine = File & {
 export type Sheet = { file: string; bytes: number; width: number; height: number };
 /** How the face of a head changes: for its `material` the sheet with all eyes, or mouths. The eyebrows are a model of their own: material 0 is the left one, 1 the right one. */
 export type FaceLine = { about: OfFigure; use: 'face'; model: string; eyes: Sheet & { material: number }; mouth: Sheet & { material: number }; brows: { file: string; bytes: number; left: Sheet; right: Sheet } };
-export type AnyLine = SignLine | MotionLine | FaceLine | LampLine | TurnLine | FlameLine | ParticlesLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
+export type AnyLine = SeasonLine | SignLine | MotionLine | FaceLine | LampLine | TurnLine | FlameLine | ParticlesLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
@@ -424,6 +427,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
 	if (l.use === 'scenery' || l.use === 'detail' || l.use === 'still') return problemOfWaystation(l, about);
 	if (l.use === 'sign') return problemOfSign(l, about);
+	if (l.use === 'season') return about.type !== 'season' || about.id !== 'all' ? 'about' : l.media !== 'application/json' ? 'media' : isFile(l) ? null : 'file';
 	if (l.use === 'motion') return problemOfMotion(l, about);
 	if (l.use === 'face') return problemOfFace(l, about);
 	if (l.use === 'light') return problemOfLamp(l, about);
@@ -443,6 +447,9 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.variant !== undefined && !isCount(l.variant, 1000)) return 'variant';
 	if (l.stage !== undefined && !(STAGES as readonly unknown[]).includes(l.stage)) return 'stage';
 	if (l.rarity !== undefined && l.rarity !== LUNKER && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
+	// Several seasons side by side in one picture are not known here.
+	if (l.seasons !== undefined) return 'seasons';
+	if (l.season !== undefined && !(l.use === 'picture' && (SEASON_NAMES as readonly unknown[]).includes(l.season))) return 'season';
 	if (l.use !== 'model') return isCount(l.width, 4096) && isCount(l.height, 4096) ? null : 'size';
 	if (!isCount(l.triangles, 200_000)) return 'triangles';
 	if (!isBox(l.box)) return 'box';
@@ -492,21 +499,27 @@ export type AssetIndex = {
 	faces: Record<string, FaceOfHead>;
 	/** The file of each sign of the interface. */
 	signs: Record<string, string>;
+	/** The file with the colours of the seasons. null: nothing changes but the grade. */
+	season: string | null;
 };
 export type Motion = Pick<MotionLine, 'file' | 'bytes' | 'skeleton' | 'roles' | 'box' | 'lacks'> & { view: number | null };
 export type FaceOfHead = Pick<FaceLine, 'eyes' | 'mouth' | 'brows'>;
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
 		if (line.use === 'no_model') continue;
 		if (line.use === 'sign') {
 			index.signs[line.about.id] = line.file;
+			continue;
+		}
+		if (line.use === 'season') {
+			index.season = line.file;
 			continue;
 		}
 		if (line.use === 'flame') {
@@ -562,7 +575,10 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		else if (line.use === 'audio') (index.sounds[key] ??= []).push(line);
 		else if (line.use === 'score') index.scores[key] = line;
 		else if (line.use === 'instrument') index.instruments.push(line);
-		else if (line.use === 'picture') (index.pictures[key] ??= []).push(line);
+		else if (line.use === 'picture') {
+			delete line.season;
+			(index.pictures[key] ??= []).push(line);
+		}
 	}
 	// The usual form comes first: a page that wants one picture takes that.
 	for (const forms of [...Object.values(index.models), ...Object.values(index.pictures)] as Pick<ModelLine, 'variant'>[][]) forms.sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0));

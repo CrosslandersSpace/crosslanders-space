@@ -37,7 +37,7 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 }
 
 /** What a look is made of. */
-export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; effects?: Shown['effects']; /** What `face` said. */ side?: 0 | 180;
+export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; effects?: Shown['effects']; seasons?: Shown['seasons']; /** What `face` said. */ side?: 0 | 180;
 	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean;
 	/** The figure is what one wants to see, so it is as large as the place lets it be. */
 	filled?: boolean;
@@ -113,7 +113,9 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
 	const camera = new PerspectiveCamera(FIELD, 1, 0.01, 200);
-	const files = openFiles();
+	/** Where the colours of the seasons are. The same for all things of the site. */
+	let seasons: string | null = null;
+	const files = openFiles(() => seasons);
 	const poses = new Map<string, Promise<Group>>();
 	const bodies = new Map<string, Promise<Body>>();
 	/** Pictures of flames. */
@@ -728,7 +730,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 			reflected = null;
 		},
 		/** Before the first `show` of a thing that is not worn: how far its first view is turned from the usual one. */
-		async face(look: Look, { find }: Source, usual: Pick<Look, 'turn' | 'lift'>): Promise<0 | 180> {
+		async face(look: Look, { find, seasons: table }: Source, usual: Pick<Look, 'turn' | 'lift'>): Promise<0 | 180> {
+			seasons = table ?? seasons;
 			const { file } = filesOf(look, find, null)[0]!;
 			return dyedSide(facesOf(await files.load(file.path, null), file), usual);
 		},
@@ -751,6 +754,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			next();
 		},
 		async show(look: Look, from: Source): Promise<Look> {
+			seasons = from.seasons ?? seasons;
 			coming++;
 			try {
 				return await show(look, from);
@@ -763,6 +767,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		 * shown any more, or nobody waits for it. Several are drawn a few at a time, so that the page stays quick.
 		 */
 		async sample(look: Look, from: Source, which: number, view: Pick<Look, 'turn' | 'lift'>, to: HTMLCanvasElement, signal: AbortSignal): Promise<boolean> {
+			seasons = from.seasons ?? seasons;
 			const parts: Part[] = await Promise.all(
 				filesOf(look, from.find, look.person ? from.person : null).map(async ({ file, colours, shining }) => ({ file, thing: await files.load(file.path, wearer?.skeleton ?? null), colours: await coloursOf(colours), shining }))
 			);

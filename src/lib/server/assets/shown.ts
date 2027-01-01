@@ -171,6 +171,7 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }), ...(m.skeleton === null && index.turns[m.file] && { turning: index.turns[m.file] }), ...(effects.get(m.file)?.length && { effects: effects.get(m.file)! }) })),
 		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && !burning.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
 		...(playing.size > 0 && { effects: Object.fromEntries([...playing].map((name) => [name, { parts: index.effects[name]!.parts, pictures: Object.fromEntries(Object.entries(index.effects[name]!.pictures).map(([of, file]) => [of, assetPath(file)])) }])) }),
+		...(index.season && { seasons: assetPath({ file: index.season, media: 'application/json' }) }),
 		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), ...dyedWith(d) }])),
 		person: personFor(models[0]!, index),
 		...(models[0]!.skeleton === null && { beside: besideFor(index), ...placeOf({ ...systems[0], ...systems[1] }), ...(models[0]!.on === 'ceiling' && { below: true }) })

@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { indexOf, isOfFigure, isOfWaystation, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media } from '../../src/lib/contracts/assets.ts';
+import { indexOf, isOfFigure, isOfWaystation, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media, type PictureLine } from '../../src/lib/contracts/assets.ts';
+import { coloursIn, inSeason, isSeasonTable, type Seasonal, type SeasonTable } from '../../src/lib/season.ts';
 import { isInstrument, isScore } from '../../src/lib/contracts/songs.ts';
 import type { EntityRef, WebProjection } from '../../src/lib/contracts/web.ts';
 import { unpack } from '../../src/lib/waystation/pack.ts';
@@ -22,9 +23,9 @@ const BEGINS: Record<Media, (bytes: Buffer) => boolean> = {
 	'application/json': at(0, '{'),
 	'application/gzip': at(0, '\x1f\x8b')
 };
-/** What is wrong with the content of a file of a song or an instrument. */
+/** What is wrong with the content of a file of a song or an instrument, or of the colours of the seasons. */
 function problemOfContent(use: AnyLine['use'] | null, bytes: Buffer): string | null {
-	const right = use === 'score' ? isScore : use === 'instrument' ? isInstrument : null;
+	const right = use === 'score' ? isScore : use === 'instrument' ? isInstrument : use === 'season' ? isSeasonTable : null;
 	if (!right) return null;
 	try {
 		return right(JSON.parse(bytes.toString('utf8'))) ? null : use;
@@ -34,6 +35,9 @@ function problemOfContent(use: AnyLine['use'] | null, bytes: Buffer): string | n
 }
 /** What a model says in words: names of its parts can be names of the game's program. */
 export const wordsOfModel = (bytes: Buffer): string => bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString('utf8');
+
+/** The colours of the seasons that its materials ask for. */
+const seasonalIn = (bytes: Buffer): string[] => ((JSON.parse(wordsOfModel(bytes)) as { materials?: { extras?: { season?: Seasonal } }[] }).materials ?? []).flatMap(({ extras }) => (extras?.season ? coloursIn(extras.season) : []));
 
 export type Release = {
 	index: AssetIndex;
@@ -52,7 +56,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	for (const [n, from] of directories.entries())
 		for (const [i, text] of (await readFile(join(from, 'assets.jsonl'), 'utf8')).split('\n').entries())
 			if (text.trim() !== '') lines.push({ text, from, at: `${directories.length > 1 ? `folder ${n + 1}, ` : ''}line ${i + 1}` });
-	const fine: { line: AnyLine; directory: string }[] = [];
+	const made: { line: AnyLine; directory: string }[] = [];
 	for (const { text, from, at } of lines) {
 		let line: unknown;
 		try {
@@ -62,8 +66,14 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		}
 		const problem = problemOfLine(line);
 		if (problem) problems.push(`${at}: ${problem}`);
-		else fine.push({ line: line as AnyLine, directory: from });
+		else made.push({ line: line as AnyLine, directory: from });
 	}
+
+	// Of pictures made for single seasons only those of the one of the site go on. The others are not even files of it.
+	const isPicture = ({ line }: (typeof made)[number]) => line.use === 'picture';
+	const pictures = inSeason(made.filter(isPicture), ({ line }) => { const { about, variant, stage, rarity } = line as PictureLine; return `${about.type} ${about.id}, ${[variant ?? 1, stage, rarity].filter(Boolean).join(' ')}`; }, ({ line }) => (line as PictureLine).season);
+	if (pictures.lost.length > 0) problems.push(`no picture for this season: ${pictures.lost.length}, the first ${pictures.lost[0]}`);
+	const fine = [...made.filter((f) => !isPicture(f)), ...pictures.kept];
 
 	const entities = new Map(projection.entities.map((e) => [`${e.type}|${e.id}`, e]));
 	const there = (ref: EntityRef) => {
@@ -76,6 +86,9 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	);
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
+	/** The colours of the seasons that models ask for, and one that does. */
+	const asked = new Map<string, string>();
+	let table: SeasonTable | null = null;
 	const wanted = fine.flatMap(({ line, directory }) => {
 		if (line.use === 'skin' || line.use === 'no_model' || line.use === 'light' || line.use === 'turn') return [];
 		if (line.use === 'face') {
@@ -85,7 +98,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		}
 		if (line.use === 'particles') return Object.values(line.pictures).map((file) => ({ line: file, directory }));
 		if (line.use === 'flame') return [line.shape, line.noise].map((file) => ({ line: file, directory }));
-		if (line.use !== 'sign' && !isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
+		if (line.use !== 'sign' && line.use !== 'season' && !isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
 		return [{ line, directory }, ...(more ? [{ line: { ...more, media: line.media }, directory }] : [])];
 	});
@@ -102,7 +115,11 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		else if (problemOfContent(use, bytes)) problems.push(`${place}: not a file for ${use}`);
 		else {
 			files.set(place, { from, to: place });
-			if (line.media === 'model/gltf-binary') words.add(wordsOfModel(bytes));
+			if (line.media === 'model/gltf-binary') {
+				words.add(wordsOfModel(bytes));
+				for (const name of seasonalIn(bytes)) asked.set(name, place);
+			}
+			if (use === 'season') table = JSON.parse(bytes.toString('utf8')) as SeasonTable;
 			if (line.media === 'application/gzip') {
 				const pack = unpack(gunzipSync(bytes));
 				for (const name of pack.names) if (!/^(photo|flame)\b/.test(name)) words.add(wordsOfModel(Buffer.from(pack.get(name)!)));
@@ -110,14 +127,14 @@ export async function readAssets(directories: string[], projection: WebProjectio
 			if (line.media === 'application/json') words.add(bytes.toString('utf8'));
 		}
 	}
-	const made = new Map(fine.flatMap(({ line }) => (line.use === 'dye' ? [[line.file, line] as const] : [])));
+	const strips = new Map(fine.flatMap(({ line }) => (line.use === 'dye' ? [[line.file, line] as const] : [])));
 	const read = async (file: string) => {
 		const from = files.get(placeOfFile({ file, media: 'image/png' }))?.from;
 		return from === undefined ? null : readFile(from);
 	};
 	for (const dye of index.dyes) {
 		const [strip, pattern] = [await read(dye.file), dye.pattern && (await read(dye.pattern))];
-		if (strip) dye.colour = colourOf(strip, pattern || null, made.get(dye.file)?.for === 'clothing');
+		if (strip) dye.colour = colourOf(strip, pattern || null, strips.get(dye.file)?.for === 'clothing');
 	}
 	// The light of a thing holds for one file of its model. With another release it would be lost without a word.
 	const models = new Set(fine.flatMap(({ line }) => (line.use === 'model' ? [line.file] : [])));
@@ -139,6 +156,9 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		// What no model has is told above.
 		if (own && models.has(line.model) && !own.has(line.model)) problems.push(`${line.use === 'light' ? 'light' : 'turning parts'} of ${keyOf(line.about)}: for ${line.model}, which is none of the models of this ${line.about.type}`);
 	}
+	// Without the table a model has the colours that are in it, which are those of spring.
+	const unknown = [...asked].filter(([name]) => !table || !Object.hasOwn(table.colours, name));
+	if (unknown.length > 0) problems.push(`colours of the seasons: ${unknown.length} are missing, the first ${unknown[0]![0]} of ${unknown[0]![1]}`);
 	const heads = Object.keys(index.faces).filter((file) => !models.has(file));
 	if (heads.length > 0) problems.push(`faces for models of another release: ${heads.length}, the first ${heads[0]}`);
 	const rest = index.poses.find((p) => p.id === 'rest')?.file;

@@ -138,6 +138,14 @@ const KINDS = {
 	${TURN}
 }`
 	},
+	/** Grass over ruins: three colours, each as much as a picture says. Where it says nothing the colour stays. */
+	meadow: {
+		colour: `{
+	vec3 much = texture2D(weights, ownUv0).rgb;
+	float all = much.r + much.g + much.b;
+	if (all > 0.0) diffuseColor.rgb = (colours[0] * much.r + colours[1] * much.g + colours[2] * much.b) / all;
+}`
+	},
 	/** Two sheets of fine strokes over the colours of the strip. */
 	paper: {
 		colour: `diffuseColor.rgb *= min(texture2D(fine, ownUv0 * 3.0 * often).rgb + 0.5, 1.0) * min(texture2D(marks, ownUv0 * vec2(1.0, 2.0) * often).rgb + markColour, 1.0);`
