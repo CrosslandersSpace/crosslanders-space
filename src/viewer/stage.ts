@@ -414,6 +414,15 @@ export function openStage(canvas: HTMLCanvasElement) {
 		if (made !== from) gone = 0;
 		going = [cast];
 		cast.turnTo(gone);
+		const { clientWidth: width, clientHeight: height } = canvas;
+		if (made !== from && width > 0 && height > 0) {
+			// As near as the whole movement lets it be from the first side.
+			const { min, max } = bounds;
+			const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Point => [x, y, z])));
+			const [aspect, tall] = [width / height, Math.tan(HALF)];
+			const all = whole(aspect);
+			look = { ...look, near: Math.max(look.near, (all.away / awayFrom(corners, all.middle.toArray(), look, tall, tall * aspect)) * 0.96) };
+		}
 		nearest = 1;
 		side = 0;
 		fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
