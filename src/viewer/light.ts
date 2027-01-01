@@ -1,5 +1,5 @@
 import {
-	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, LinearFilter, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
+	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
 	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
@@ -32,7 +32,8 @@ import type { Shining } from '../lib/models/outfit.ts';
  * - A lamp lights a face as the sun does, with the same edge and the same gloss, and gets weaker with the distance to
  *   nothing at its radius. It throws no shadow. It is as strong by day as by night.
  * - What glows has so many times as much of the light around it, by day too. So it is blue rather than yellow by night.
- * The game's world also spreads bright light over the picture beside it. That is not done here.
+ * - Light spreads over the picture beside it (`BLOOM`), before the grading. By day it is done only for what a lamp adds:
+ *   the preview has the same numbers, but the measured colours of its menus are nearer to the ones without it.
  *
  * One thing still has a tone that was MEASURED in pictures of the running game (`TONES`, `measured`): a resident of the
  * world (fitted to two pictures of two bears). It is not read from the game.
@@ -165,6 +166,31 @@ const n = (value: number) => value.toFixed(6);
 const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
 /** What the lamps shine on around a thing: a plain grey. The game's preview has no ground, so this is not from it. */
 export const FLOOR = 0.18;
+/**
+ * How light spreads over the picture: of each colour the part `(brightness + 0.5) / 2`, at most all of it, goes into six
+ * bells, each so strong and as far as so much of the width of the picture (`wide`, from its middle to its end). The engine of the game has a
+ * most for the two widest, so that they are about even over the picture.
+ */
+export const BLOOM = {
+	from: -0.5,
+	bells: [
+		{ wide: 0.03, strong: [0.0712, 0.0712, 0.0712] },
+		{ wide: 0.1, strong: [0.066, 0.066, 0.066] },
+		{ wide: 0.2, strong: [0.0451, 0.0451, 0.0451] },
+		{ wide: 1, strong: [0.0382, 0.0382, 0.0382] },
+		{ wide: 2.12, strong: [0.042, 0.042, 0.042] },
+		{ wide: 4.23, strong: [0, 0.0082, 0.0417] }
+	] as { wide: number; strong: Three }[]
+};
+/** What goes into the bells of a linear colour. The same as `spreads` below. */
+export const spreads = (c: Three): Three => times(Math.min(Math.max((0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] - BLOOM.from) / 2, 0), 1), c);
+/** What is behind a thing, in sRGB: the dark room, and about the paper of the pages. Only the light beside a thing needs it. */
+const BEHIND = { night: [29 / 255, 35 / 255, 54 / 255], day: [0.93, 0.95, 0.93] } as const;
+/** The size of a picture that is at most so wide or high, in the same form. */
+const small = ({ x, y }: Vector2, most: number): [number, number] => {
+	const part = Math.min(1, most / Math.max(x, y));
+	return [Math.max(Math.round(x * part), 1), Math.max(Math.round(y * part), 1)];
+};
 /** So many lamps shine at the same time. */
 export const LAMPS = 6;
 /** The part of the table that counts everywhere, and the one that counts where the second picture of the material says so. */
@@ -273,6 +299,8 @@ uniform vec2 lightSize;
 uniform vec3 sunFrom;
 uniform vec3 upwards;
 uniform float night;
+uniform sampler2D spreadHere;
+uniform bool isSpread;
 uniform float lampOn;
 uniform vec3 lampAt[${LAMPS}];
 uniform vec3 lampColour[${LAMPS}];
@@ -380,6 +408,8 @@ vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, strongHere); }
 vec3 aroundOn(float up) {
 	return clamp(up * ${byTime('sky')}, 0.0, 1.0) + clamp(-up * ${byTime('ground')}, 0.0, 1.0) + ${byTime('horizon')};
 }
+/** What of a light spreads over the picture. */
+vec3 spreads(vec3 light) { return light * clamp((dot(light, vec3(0.2126, 0.7152, 0.0722)) - ${n(BLOOM.from)}) * 0.5, 0.0, 1.0); }
 /** What is shown of all the light that comes from a point, in sRGB, as the game's engine grades it. */
 vec3 graded(vec3 falling) {
 	vec3 into = vec3(${GRADING.into.map((row) => `dot(falling, ${vec(row)})`).join(', ')});
@@ -434,6 +464,11 @@ vec3 toSun = sunAbove ? upwards : normal;
 	vec3 pool = lampsOn(vec3(${n(FLOOR)}), 0.0, 0.0, normal, vec3(0.0, 0.0, 1.0));
 	vec3 seen = graded(pool);
 	float most = max(max(seen.r, seen.g), seen.b);
+	// As much of the light from the things beside it as the ground hides of what was drawn before it.
+	if (isSpread && night > 0.0) {
+		seen = graded(pool + texture2D(spreadHere, gl_FragCoord.xy / lightSize).rgb * most * onGround());
+		most = max(max(seen.r, seen.g), seen.b);
+	}
 	vec4 lamps = vec4(seen / max(most, 0.001), most * onGround());
 	if (night > 0.0) {
 		gl_FragColor = vec4(sRGBTransferEOTF(vec4(lamps.rgb, 1.0)).rgb, lamps.a * (1.0 - ${n(CONTACT.dark)} * contactHere()));
@@ -486,10 +521,14 @@ vec3 toSun = sunAbove ? upwards : normal;
 	#endif
 	if (asRead) times = max(times, shining);
 	// What the lamp itself has of it, on and off: less than all of it where it is off.
-	for (int i = 0; i < 4; i++) if (glows[i].x == slotHere) times = mix(glows[i].z, glows[i].y, lampOn) * shining;
+	float without = times;
+	for (int i = 0; i < 4; i++) if (glows[i].x == slotHere) { times = mix(glows[i].z, glows[i].y, lampOn) * shining; without = glows[i].z * shining; }
 	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + struck(colour, metal, of.y, toSun, sunFrom, toEye, 1.0) * open * sunLight;
-	falling += lampsOn(colour, metal, of.y, normal, toEye);
 	falling += edge.rgb * past(edge.a, 1.0 - facing);
+	vec3 unlit = falling - given * givenOff.x * (times - without);
+	falling += lampsOn(colour, metal, of.y, normal, toEye);
+	if (phase == 6) { gl_FragColor = vec4(max(spreads(falling) - (night > 0.0 ? vec3(0.0) : spreads(unlit)), 0.0), alpha); return; }
+	if (isSpread) falling += texture2D(spreadHere, gl_FragCoord.xy / lightSize).rgb;
 	vec3 shown = asRead ? graded(falling) : shownOf(falling, held(colour, strongHere));
 	// The one lamp that was measured by night keeps more of its weakest channel than other things do.
 	if (!asRead && shining > 1.0) shown = max(shown, toned(diffuseColor.rgb * shining, ${vec(DIM)}, 1.0));
@@ -627,6 +666,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		sunFrom: { value: new Vector3() },
 		upwards: { value: new Vector3() },
 		night: { value: 0 },
+		spreadHere: { value: null as WebGLRenderTarget['texture'] | null },
+		isSpread: { value: false },
 		asRead: { value: who === 'thing' },
 		lampOn: { value: 0 },
 		lampAt: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
@@ -674,13 +715,13 @@ uniform sampler2D from;
 uniform vec2 by;
 void main() {
 	float all = 0.0;
-	float much = 0.0;
+	vec4 much = vec4(0.0);
 	for (int i = -8; i <= 8; i++) {
 		float weight = exp(-float(i * i) / 24.0);
 		all += weight;
-		much += weight * texture2D(from, at + by * float(i) / 8.0).r;
+		much += weight * texture2D(from, at + by * float(i) / 8.0);
 	}
-	gl_FragColor = vec4(much / all, 0.0, 0.0, 1.0);
+	gl_FragColor = much / all;
 }`,
 		uniforms: { from: { value: null }, by: { value: new Vector2() } },
 		blending: NoBlending,
@@ -690,6 +731,41 @@ void main() {
 	const blurred = new Mesh(sheet.geometry, blur);
 	blurred.frustumCulled = false;
 	const blurring = new Scene().add(blurred);
+	/** Lays all bells over each other (`beside` 0), or shows them where no thing is: what is behind it, with this light too. */
+	const bells = new ShaderMaterial({
+		vertexShader: blur.vertexShader,
+		fragmentShader: `
+varying vec2 at;
+uniform sampler2D from[${BLOOM.bells.length}];
+uniform vec3 behind;
+uniform float beside;
+void main() {
+	if (beside == 0.0) {
+		gl_FragColor = vec4(${BLOOM.bells.map(({ strong }, i) => `texture2D(from[${i}], at).rgb * ${vec(strong)}`).join(' + ')}, 1.0);
+		return;
+	}
+	vec2 toEdge = min(at, 1.0 - at);
+	vec3 light = texture2D(from[0], at).rgb * smoothstep(0.02, ${n(CONTACT.fades)}, min(toEdge.x, toEdge.y));
+	// Less than one step of a colour, so that the wide bells have no steps.
+	float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+	vec3 room = sRGBTransferEOTF(vec4(behind, 1.0)).rgb;
+	vec3 more = sRGBTransferOETF(vec4(room + light, 1.0)).rgb - behind;
+	// What is less than half a step changes nothing, so that the edge of the picture is not seen.
+	if (max(max(more.r, more.g), more.b) < 0.5 / 255.0) discard;
+	more = clamp(more + grain / 255.0, vec3(0.0), 1.0 - behind);
+	float much = max(max(more.r / (1.0 - behind.r), more.g / (1.0 - behind.g)), more.b / (1.0 - behind.b));
+	if (much <= 0.0) discard;
+	gl_FragColor = vec4(sRGBTransferEOTF(vec4(more / much + behind, 1.0)).rgb, much);
+	#include <colorspace_fragment>
+}`,
+		uniforms: { from: { value: [] as (Texture | null)[] }, behind: { value: new Vector3() }, beside: { value: 0 } },
+		transparent: true,
+		depthTest: false,
+		depthWrite: false
+	});
+	const spread = new Mesh(sheet.geometry, bells);
+	spread.frustumCulled = false;
+	const spreading = new Scene().add(spread);
 	const targets = new Map<string, WebGLRenderTarget>();
 	const targetOf = (name: string, width: number, height: number) => {
 		const old = targets.get(name);
@@ -697,8 +773,9 @@ void main() {
 		old?.depthTexture?.dispose();
 		old?.dispose();
 		const isMap = name === 'map';
-		const filter = name.startsWith('contact') ? LinearFilter : NearestFilter;
-		const made = new WebGLRenderTarget(width, height, { minFilter: filter, magFilter: filter, ...(!isMap && { type: HalfFloatType }) });
+		const filter = /^(contact|bell|spread)/.test(name) ? LinearFilter : NearestFilter;
+		const many = name === 'spread-from';
+		const made = new WebGLRenderTarget(width, height, { minFilter: many ? LinearMipmapLinearFilter : filter, magFilter: filter, generateMipmaps: many, ...(!isMap && { type: HalfFloatType }) });
 		if (isMap) made.depthTexture = new DepthTexture(width, height, UnsignedIntType);
 		targets.set(name, made);
 		return made;
@@ -735,6 +812,7 @@ void main() {
 		renderer.compile(scene, camera);
 		renderer.compile(over, camera);
 		renderer.compile(blurring, camera);
+		renderer.compile(spreading, camera);
 		scene.remove(ground);
 		const programs = [...(renderer.info.programs ?? [])] as unknown as { isReady(): boolean }[];
 		// Longer than this nobody waits: then the drawing does.
@@ -797,6 +875,7 @@ void main() {
 			// What is drawn into must not be read at the same time, not even by a part of the program that is not run.
 			uniforms.beamDepth.value = phase === 2 ? shadows.depthTexture : null;
 			uniforms.lightHere.value = null;
+			uniforms.spreadHere.value = null;
 			renderer.setRenderTarget(where);
 			if (fresh) renderer.clear();
 			renderer.render(scene, from);
@@ -867,6 +946,42 @@ void main() {
 			for (const material of solid) Object.assign(material, { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, depthFunc: EqualDepth, depthWrite: false });
 			into(light, 2, camera, false);
 		}
+		// By day only what a lamp adds.
+		const isSpread = who === 'thing' && (night || ((lamps?.on ?? 0) > 0 && (lamps!.lamps.length > 0 || solid.some((m) => glowOf(m).value.some(({ x, y, z }) => x >= 0 && y !== z)))));
+		const spreadAll = targetOf('spread', ...small(size, 320));
+		if (isSpread) {
+			const source = targetOf('spread-from', ...small(size, 400));
+			for (const material of solid) Object.assign(material, plain, { blending: NoBlending });
+			for (const mesh of layers) mesh.visible = true;
+			uniforms.phase.value = 6;
+			uniforms.beamDepth.value = null;
+			uniforms.lightHere.value = light.texture;
+			uniforms.lightSize.value.set(source.width, source.height);
+			renderer.setRenderTarget(source);
+			renderer.clear();
+			renderer.render(scene, camera);
+			uniforms.lightSize.value.copy(size);
+			bells.uniforms.from!.value = BLOOM.bells.map(({ wide }, i) => {
+				// As many points as the bell needs to be even: its middle part has about two.
+				const points = small(size, Math.min(Math.ceil(13 / wide), 400));
+				const [across, both] = [targetOf(`bell-across-${i}`, ...points), targetOf(`bell-${i}`, ...points)];
+				// The program of the blur ends where almost nothing is left of the bell, at 0.4 of its end.
+				const far = wide * 0.4;
+				for (const [from, to, x, y] of [[source, across, far, 0], [across, both, 0, (far * size.x) / size.y]] as const) {
+					blur.uniforms.from!.value = from.texture;
+					blur.uniforms.by!.value.set(x, y);
+					renderer.setRenderTarget(to);
+					renderer.render(blurring, eye);
+				}
+				return both.texture;
+			});
+			bells.uniforms.beside!.value = 0;
+			bells.blending = NoBlending;
+			renderer.setRenderTarget(spreadAll);
+			renderer.render(spreading, eye);
+		}
+		uniforms.isSpread.value = isSpread;
+		uniforms.spreadHere.value = spreadAll.texture;
 		rest();
 		uniforms.phase.value = 3;
 		uniforms.beamDepth.value = null;
@@ -876,6 +991,13 @@ void main() {
 		ground.visible = floorAt !== null;
 		renderer.clear();
 		renderer.autoClear = false;
+		if (isSpread) {
+			bells.uniforms.from!.value = BLOOM.bells.map(() => spreadAll.texture);
+			bells.uniforms.behind!.value.fromArray(night ? BEHIND.night : BEHIND.day);
+			bells.uniforms.beside!.value = 1;
+			bells.blending = NormalBlending;
+			renderer.render(spreading, eye);
+		}
 		renderer.render(scene, camera);
 		renderer.render(over, camera);
 		scene.remove(ground);
@@ -917,6 +1039,7 @@ void main() {
 			sheet.geometry.dispose();
 			floor.dispose();
 			blur.dispose();
+			bells.dispose();
 			lines.dispose();
 		}
 	};

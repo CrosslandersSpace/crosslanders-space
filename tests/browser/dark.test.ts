@@ -152,6 +152,37 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.close();
 	});
 
+	it('has light beside what glows, with the lamp only, which ends before the edge of the picture', { timeout: PATIENCE }, async () => {
+		const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 1, 0.5], material: 0, colour: 0 }], [strip([[250, 220, 120]])]);
+		const lamp: Lamp = { switch: true, fade: null, glow: [{ material: 0, slot: 0, on: 15, off: 0.3 }], lights: [], flames: [] };
+		const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp }], dyes: {} };
+		const tab = await visit({ change, bytes: made.bytes });
+		/** In the middle of the height: from right beside the block to the left edge. */
+		const beside = async () => {
+			const picture = await look(tab);
+			const left = Math.min(...([[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]] as const).flatMap(([x, z]) => [0, 1].map((y) => eye(picture, [0, 0.5, 0], Math.sqrt(3) / 2)(x, y, z)[0])));
+			return [left - 6, left - 24, left / 2, 2].map((x) => rgb(picture, Math.floor(x), picture.height >> 1));
+		};
+		const sum = (c: number[]) => c.reduce((a, b) => a + b, 0);
+		const sunny = await beside();
+		await press(tab, 'lamp');
+		// By day without the lamp there is nothing but the paper.
+		const paper = await beside();
+		for (const c of paper) expect(sum(c)).toBe(sum(paper[3]!));
+		expect(sum(sunny[0]!)).toBeGreaterThan(sum(paper[0]!) + 3);
+		await press(tab, 'dark');
+		const off = await beside();
+		await press(tab, 'lamp');
+		const on = await beside();
+		expect(sum(on[0]!)).toBeGreaterThan(sum(on[1]!));
+		expect(sum(on[1]!)).toBeGreaterThan(sum(on[2]!));
+		expect(sum(on[2]!)).toBeGreaterThan(sum(on[3]!));
+		expect(sum(on[0]!)).toBeGreaterThan(sum(off[0]!) + 60);
+		for (const c of [off[3]!, on[3]!]) for (const [i, n] of c.entries()) expect(Math.abs(n - ROOM[i]!)).toBeLessThan(3);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it('has flames that burn only with the lamp, and stand still where motion is not wanted', { timeout: PATIENCE }, async () => {
 		const lamp: Lamp = { switch: true, fade: null, glow: [], lights: [], flames: [{ kind: 'candle', at: [0, 0.05, 0] }] };
 		const flames = ({ points }: Picture) => points.reduce((sum, _, i) => (i % 4 === 0 && points[i]! > 200 && points[i + 1]! > 170 && points[i + 2]! < 140 ? sum + 1 : sum), 0);

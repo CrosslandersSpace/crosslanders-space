@@ -15,7 +15,7 @@ import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, re
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, STRONG } from '../../src/viewer/light.ts';
+import { BLOOM, DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, spreads, STRONG } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
 import { tooMuch } from '../../tools/test-site/build.ts';
@@ -510,6 +510,15 @@ describe('the light of the 3D view', () => {
 		expect(mean(shown(moon)) - mean(shown(shade))).toBeGreaterThan(0.2);
 		const dark = [0.05, 0.05, 0.05] as Colour;
 		expect(lit(dark, [1, 1, 1], SEASONS.spring, true)[1]).toBeLessThan(lit(dark, [1, 1, 1])[1]);
+	});
+	it('spreads the more of a light the brighter it is, at most all of it, and only a part of that over the picture', () => {
+		expect(spreads([0, 0, 0])).toEqual([0, 0, 0]);
+		for (const [c, i] of [[0.02, 0.26], [0.5, 0.5], [1, 0.75], [1.5, 1], [8, 1]] as const) expect(spreads([c, c, c])[1] / c).toBeCloseTo(i);
+		// Green is brighter than blue.
+		expect(spreads([0, 1, 0])[1]).toBeGreaterThan(spreads([0, 0, 1])[2]);
+		const all = [0, 1, 2].map((c) => BLOOM.bells.reduce((sum, { strong }) => sum + strong[c as 0 | 1 | 2], 0));
+		for (const c of all) expect(c).toSatisfy((n: number) => n > 0.2 && n < 0.35);
+		expect(BLOOM.bells.map(({ wide }) => wide)).toEqual(BLOOM.bells.map(({ wide }) => wide).toSorted((a, b) => a - b));
 	});
 	it('lets a lamp get weaker to nothing at its radius, sooner with a large exponent', () => {
 		const lamp = { radius: 2.5, exponent: 1 };
