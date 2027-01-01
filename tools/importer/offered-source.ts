@@ -33,12 +33,14 @@ export const readingDatasets = {
 		state: oneOf(['read_in_game']),
 		/** That it is not all. The site says so wherever it shows one. */
 		reasons: list(oneOf(['not_all_goods'])),
-		goods: list(good)
+		goods: list(good),
+		/** What stood there on other days, where that was something else. The newest first. */
+		earlier: optional(list(exactly({ read_on: list(day), goods: list(good) })))
 	})
 };
 export const offeredFields = {
 	/** The places in `game_readings`, which has all of it. */
-	in_game_readings: optional(list(object({ reading: key, position: count }))),
+	in_game_readings: optional(list(object({ reading: key, position: count, earlier: optional(count) }))),
 	listed_at_levels: optional(list(object({ progression_id: nullable(id), level: count, how: oneOf(LISTED_HOW), quantity: nullable(count) }) as Decoder<{ progression_id: number | null; level: number; how: (typeof LISTED_HOW)[number]; quantity: number | null }>))
 };
 export type ReadingSource = Decoded<(typeof readingDatasets)['game_readings']>;

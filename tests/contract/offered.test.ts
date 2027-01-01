@@ -51,6 +51,15 @@ describe('what was read in shops', () => {
 		expect(itemOf(result).offeredIn).toEqual([{ kind: 'shop', at: to('character', '21'), turns: true }]);
 		expect(itemOf(result, '12').offeredIn).toMatchObject([{ opening: { by: 'friend', level: 5 } }]);
 	});
+	it('has what stood there on other days, each with its own days', async () => {
+		const goods = [good(12, { rotates: true })];
+		const earlier = [{ read_on: ['2026-01-03', '2026-01-04'], goods: [good(11, { rotates: true })] }];
+		const result = await load([reading('int_shop', { goods, earlier })], (f) => (f.datasets.items!.find((i) => i.id === 11)!.in_game_readings = [{ reading: 'int_shop', position: 0, earlier: 0 }]));
+		expect(result.report.status).toBe('accepted');
+		expect(itemOf(result).offeredIn).toEqual([{ kind: 'shop', at: to('character', '21'), turns: true }]);
+		const days = (id: string) => itemOf(result, id).seenInGame![0]!.answers.map((a) => a.reported!.day);
+		expect([days('11'), days('12')]).toEqual([[3, 4], [5]]);
+	});
 	it('names a machine without a record, and gives no answer about it', async () => {
 		const result = await load([reading('vending_int', { of: { item_id: null, reference_state: 'unavailable' }, friendship: null })]);
 		expect(itemOf(result).offeredIn).toEqual([{ kind: 'shop', at: { state: 'unavailable' }, machine: true }]);
@@ -86,6 +95,7 @@ describe('what was read in shops', () => {
 		['held for a new way to know the bench', 'held', { bench_basis: 'int_new' }],
 		['rejected for a rank without its number', 'rejected', opened('house_rank')],
 		['rejected for a place that has another thing', 'rejected', {}, (f) => (f.datasets.items![0]!.in_game_readings = [{ reading: 'int_shop', position: 5 }])],
+		['rejected for another day that it does not have', 'rejected', {}, (f) => (f.datasets.items![0]!.in_game_readings = [{ reading: 'int_shop', position: 0, earlier: 0 }])],
 		['rejected for a day that is none', 'rejected', { read_on: ['2026-02-30'] }]
 	])('is %s', async (_, status, over, change) => {
 		const { report } = await load([reading('int_shop', over)], change);
