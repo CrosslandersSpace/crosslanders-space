@@ -3,6 +3,7 @@ import {
 	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
+import { ownOf } from './own.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
@@ -290,6 +291,8 @@ ${ink ? `uniform sampler2D inkMap;\nuniform vec3 inkSteps;\nuniform float inkEdg
 /** A light by day or by night. */
 const byTime = (of: keyof Around) => `(night > 0.0 ? ${vec(SEASON.night[of])} : ${vec(SEASON[of])})`;
 const HEAD = `
+#define SUN_TINT ${vec(times(1 / 1.7, SEASON.sun))}
+#define MOON_TINT ${vec(times(1 / 1.7, SEASON.night.sun))}
 uniform int phase;
 uniform mat4 toBeam;
 uniform float beamShare;
@@ -504,11 +507,18 @@ vec3 toSun = sunAbove ? upwards : normal;
 			alpha = 1.0;
 		} else if (shineSlots != 0 && ((shineSlots >> int(slotHere)) & 1) == 1) shining = shineTimes;
 	#endif
+	#ifdef USE_ALPHATEST
+		// What is cut is there or it is not.
+		alpha = 1.0;
+	#endif
 	if (asRead) times = max(times, shining);
 	// What the lamp itself has of it, on and off: less than all of it where it is off.
 	for (int i = 0; i < 4; i++) if (glows[i].x == slotHere) times = mix(glows[i].z, glows[i].y, lampOn) * shining;
 	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + struck(colour, metal, of.y, toSun, sunFrom, toEye, 1.0) * open * sunLight;
 	falling += edge.rgb * past(edge.a, 1.0 - facing);
+	#ifdef OWN_GLOW
+		falling += ownGlow;
+	#endif
 	falling += lampsOn(colour, metal, of.y, normal, toEye);
 	if (phase == 6) { gl_FragColor = vec4(spreads(falling), alpha); return; }
 	if (isSpread) falling += texture2D(spreadHere, gl_FragCoord.xy / lightSize).rgb;
@@ -523,7 +533,7 @@ vec3 toSun = sunAbove ? upwards : normal;
  * over each other, in this order. Where one ends the game leaves a thin black line.
  */
 const MARKS = `
-#if defined(USE_AOMAP) && defined(USE_MAP)
+#if defined(USE_AOMAP) && defined(USE_MAP) && !defined(OWN_GLOW)
 {
 	vec3 marks = texture2D(aoMap, vAoMapUv).rgb;
 	vec3 soft = max(fwidth(marks), vec3(0.004));
@@ -669,14 +679,17 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		return shines.get(material)!;
 	};
 	const glosses = new WeakMap<Material, ReturnType<typeof glossOf>>();
+	/** Seconds, for what moves in the materials of their own (own.ts). */
+	const time = { value: 0 };
 	let night = false;
 	let lamps: Lamps | null = null;
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
 		if (!glosses.has(material)) glosses.set(material, glossOf(material.userData.gloss));
 		const over = paintingOf(material.userData.painted);
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), over.uniforms);
-		shader.vertexShader = shader.vertexShader.replace('void main() {', `${over.vertex.head}\nvoid main() {\n${over.vertex.body}`);
-		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\n${over.head}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}\n${over.body}`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
+		const own = ownOf(material.userData.ownPainted, time);
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), over.uniforms, own.uniforms);
+		shader.vertexShader = shader.vertexShader.replace('void main() {', `${over.vertex.head}\n${own.vertex.head}\nvoid main() {\n${over.vertex.body}\n${own.vertex.body}`);
+		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${own.key && '#define OWN_GLOW'}\n${HEAD}\n${over.head}\n${own.head}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}\n${own.colour}\n${over.body}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${own.facing}`).replace('#include <opaque_fragment>', `${own.seen}\n${BODY}`).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
 	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });
@@ -774,7 +787,7 @@ void main() {
 		ready.add(material);
 		material.onBeforeCompile = (shader) => patch(shader, material);
 		// Materials with other pictures over their colour have another program.
-		material.customProgramCacheKey = () => paintingOf(material.userData.painted).key;
+		material.customProgramCacheKey = () => `${paintingOf(material.userData.painted).key}|${ownOf(material.userData.ownPainted, time).key}`;
 		material.needsUpdate = true;
 	};
 	/**

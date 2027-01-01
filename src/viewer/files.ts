@@ -2,6 +2,7 @@ import { type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, Repe
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Colouring } from '../lib/models/outfit.ts';
 import type { Painted } from './light.ts';
+import type { Own } from './own.ts';
 
 /** A material of a file, by its number, with the picture and the colour that it came with. */
 export type Loadable = { material: MeshStandardMaterial; own: Texture | null; colour: Color };
@@ -23,6 +24,8 @@ type Told = {
 	/** `plain`: its numbers are not colours in sRGB. */
 	ink?: { texture: number; uv: [number, number]; paint: [number, number][]; steps: [number, number, number]; edge: number; line: [number, number, number]; under?: true; plain?: true };
 	up?: true;
+	/** See own.ts. `plain`: pictures whose numbers are no colours. */
+	own?: { kind: Own['kind']; uv?: number[]; plain?: string[]; pictures: Record<string, number>; values: Own['values'] };
 };
 async function paintedOf({ layers = [], ink, up }: Told, texture: (number: number) => Promise<Texture>): Promise<Painted | null> {
 	if (layers.length === 0 && !ink && !up) return null;
@@ -36,6 +39,18 @@ async function paintedOf({ layers = [], ink, up }: Told, texture: (number: numbe
 		ink: ink ? { map: await seen(ink.texture, !ink.plain), uv: ink.uv, paint: ink.paint, steps: ink.steps, edge: ink.edge, line: ink.line, under: ink.under === true } : null,
 		up: up === true
 	};
+}
+
+async function ownPaintedOf({ own }: Told, texture: (number: number) => Promise<Texture>): Promise<Own | null> {
+	if (!own) return null;
+	const pictures = await Promise.all(
+		Object.entries(own.pictures).map(async ([name, number]) => {
+			const map = await texture(number);
+			if (!own.plain?.includes(name) && map.colorSpace !== SRGBColorSpace) Object.assign(map, { colorSpace: SRGBColorSpace, needsUpdate: true });
+			return [name, map] as const;
+		})
+	);
+	return { kind: own.kind, uv: own.uv ?? [], pictures: Object.fromEntries(pictures), values: own.values };
 }
 
 /** Models and strips of colours, each loaded once. */
@@ -68,6 +83,10 @@ export function openFiles() {
 				[...materials.values()].map(async ({ material }) => {
 					const painted = await paintedOf(material.userData, (number) => parser.getDependency('texture', number) as Promise<Texture>);
 					if (painted) material.userData.painted = painted;
+					const own = await ownPaintedOf(material.userData, (number) => parser.getDependency('texture', number) as Promise<Texture>);
+					if (own) material.userData.ownPainted = own;
+					// Where the pattern of a glider ends is a step between lights, not between stored numbers.
+					if (own?.kind === 'glider' && material.aoMap) Object.assign(material.aoMap, { colorSpace: SRGBColorSpace, needsUpdate: true });
 				})
 			);
 			return { group: skeleton ? worn : file, materials, primitives };
@@ -91,6 +110,7 @@ export function openFiles() {
 			const painted = material.userData.painted as Painted | undefined;
 			for (const { map } of painted?.layers ?? []) map.dispose();
 			painted?.ink?.map.dispose();
+			for (const map of Object.values((material.userData.ownPainted as Own | undefined)?.pictures ?? {})) map.dispose();
 			material.dispose();
 		}
 	};
