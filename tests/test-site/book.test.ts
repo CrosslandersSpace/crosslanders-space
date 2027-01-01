@@ -353,13 +353,21 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await press(tab, '[data-part=look] .rest summary');
 		expect(await tab.run(`new Set([...document.querySelectorAll('[data-part=look] .steps button')].map((b) => Math.round(b.getBoundingClientRect().top))).size`)).toBe(1);
 		expect(await height()).toBe(first);
+		// The band above is not equally high for every kind, so these are compared by their share of the height.
+		const SHARE = `((name, stage, side) => (name.top - stage.top) / (side.bottom - stage.top))(...['[data-part=facts] h2', '[data-part=stage]', '[data-part=look]'].map((q) => document.querySelector(q).getBoundingClientRect()))`;
+		const share = await tab.run<number>(SHARE);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
-		// A thing without a model and with little to say has its name there too.
-		const other = await visit('/en/book/emotes', size);
-		await press(other, `${card('9032')} .open`);
-		expect(await other.run(`Math.round(document.querySelector('[data-part=facts] h2').getBoundingClientRect().top)`)).toBe(first);
-		await other.close();
+		// A thing without a model and with little to say has its name there too; only beside gestures, of which there is more to see, all names stand lower.
+		const nameOf = async (kind: string, id: string) => {
+			const other = await visit(`/en/book/${kind}`, size);
+			await press(other, `${card(id)} .open`);
+			const at = await other.run<number>(SHARE);
+			await other.close();
+			return at;
+		};
+		expect(await nameOf('materials', '9028')).toBeCloseTo(share, 2);
+		expect(await nameOf('emotes', '9032')).toBeGreaterThan(share + 0.1);
 	});
 
 	it('has a list for every kind, with its things and without a mark on what is used up', { timeout: PATIENCE }, async () => {
