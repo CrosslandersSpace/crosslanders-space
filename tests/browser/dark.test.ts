@@ -11,6 +11,7 @@ import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { click, eye, look, openItem, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 import { lightOn, lit, reaches, SEASON } from '../../src/viewer/light.ts';
+import { risenAt, type Sheet } from '../../src/viewer/sheets.ts';
 
 const PATIENCE = 120_000;
 const PLACE = `document.querySelector('[data-model]')`;
@@ -515,6 +516,103 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		// The blocks have only one row of places for their pictures, so foam is only seen to be drawn.
 		it('draws foam', { timeout: PATIENCE }, async () => void (await changes(foam, false)));
 		it('stands still for who wants it calm', { timeout: PATIENCE }, async () => expect(await changes({ ...sway, ...shines, ...water }, true)).toBe(0));
+	});
+
+	describe('faces that are more than a colour', () => {
+		type Told = { sheet?: Sheet; own?: object };
+		/** Upright faces side by side, each with a strip and what its material tells; their pictures go from 0 to 1. `looks`: where they face, whatever they are. */
+		const faces = (each: { strip: Uint8Array; told?: Told; looks?: Point }[]) => {
+			const made = model(each.map((_, i) => ({ least: [i * 0.5 - 0.5, 0, 0.1], most: [i * 0.5 - 0.1, 0.4, 0.2], material: i, colour: 0, only: 'front' })), each.map(({ strip }) => strip));
+			const long = new DataView(made.bytes.buffer, made.bytes.byteOffset).getUint32(12, true);
+			const document = JSON.parse(new TextDecoder().decode(made.bytes.subarray(20, 20 + long)));
+			const data = made.bytes.slice(28 + long);
+			const write = (accessor: number, rows: number[][]) => data.set(new Uint8Array(Float32Array.from(rows.flat()).buffer), document.bufferViews[document.accessors[accessor].bufferView].byteOffset);
+			document.samplers[0] = { ...document.samplers[0], wrapS: 10497, wrapT: 10497 };
+			for (const [i, { told, looks }] of each.entries()) {
+				const { attributes } = document.meshes[0].primitives[i];
+				write(attributes.TEXCOORD_0, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+				if (looks) write(attributes.NORMAL, [looks, looks, looks, looks]);
+				if (told) document.materials[i].extras = told;
+			}
+			const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] };
+			return { change, bytes: glb(document, data) };
+		};
+		const grey = strip([[120, 120, 120]]);
+		const white = Array.from({ length: 16 }, (): Colour => [255, 255, 255]);
+		/** What is seen in the middle of the picture, and the parts of the program that came for it. */
+		const middle = (picture: Picture) => rgb(picture, Math.floor(picture.width / 2), Math.floor(picture.height / 2)) as Colour;
+		const extra = (tab: Tab) => tab.sent.filter(({ url }) => /\/workers\/chunks\//.test(url)).length;
+		/** How many numbers of the picture become others in up to so many looks, with the clock going on in between. */
+		const changes = async (thing: ReturnType<typeof faces>, calm: boolean, looks: number) => {
+			const tab = await visit(thing, calm, 5);
+			const first = await look(tab);
+			let most = 0;
+			for (let i = 0; i < looks && most <= 300; i++) {
+				await tab.run('new Promise((done) => (letPass(730), setTimeout(done, 100)))');
+				const other = await look(tab);
+				most = Math.max(most, first.points.reduce((sum, value, k) => (Math.abs(value - other.points[k]!) > 15 ? sum + 1 : sum), 0));
+			}
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			return most;
+		};
+
+		it('loads the program of such faces only with a thing that has them', { timeout: PATIENCE }, async () => {
+			const plain = await visit(faces([{ strip: grey }]));
+			expect(extra(plain)).toBe(0);
+			await plain.close();
+		});
+		it('has cards of light, by day and by night, that get weaker the nearer one is', { timeout: PATIENCE }, async () => {
+			// The middle of three faces is red light only, before nothing.
+			const tab = await visit(faces([{ strip: grey }, { strip: grey, told: { sheet: { card: { tint: [0.3, 0, 0], far: 12 } } } }, { strip: grey }]));
+			expect(extra(tab)).toBe(1);
+			const day = await look(tab);
+			const warm = ([r, , b]: Colour) => r - b;
+			expect(warm(middle(day))).toBeGreaterThan(warm(rgb(day, 30, 30) as Colour) + 5);
+			await press(tab, 'dark');
+			const start = middle(await look(tab));
+			expect(start[0]).toBeGreaterThan(ROOM[0]! + 20);
+			await tab.run(`(delete ${CANVAS}.dataset.still, ${PLACE}.querySelector('[data-step=nearer]').click())`);
+			const near = middle(await look(tab));
+			expect(near[0], `${near} instead of ${start}`).toBeLessThan(start[0] - 5);
+			expect(near[0]).toBeGreaterThan(ROOM[0]! + 5);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		// Its picture is there on one half; each wave comes as far as the numbers say.
+		const foam = { sheet: { foam: { picture: 0, often: 0.2, rise: [0.5, 0.4, 0.2, 0], strong: 15 } } };
+		const shore = faces([{ strip: strip([...white.slice(8), ...white.slice(8).map((): Colour => [0, 0, 0])]), told: foam }, { strip: grey }]);
+		it('pushes it back as far as the numbers say, evenly between them', () => {
+			// From the last number at the beginning of a wave to the first at its end, and again.
+			expect([0, 1.25, 2.5, 3.75, 5].map((at) => risenAt(at, foam.sheet.foam))).toEqual([0, expect.closeTo(0.1), expect.closeTo(0.3), expect.closeTo(0.45), 0]);
+		});
+		it('has foam that comes and goes', { timeout: PATIENCE }, async () => expect(await changes(shore, false, 30)).toBeGreaterThan(300));
+		it('has foam that stands still for who wants it calm', { timeout: PATIENCE }, async () => expect(await changes(shore, true, 3)).toBe(0));
+		const eddies = faces([{ strip: strip(white.map((_, i): Colour => (i % 4 < 2 ? [255, 255, 255] : [0, 0, 0]))), told: { own: { kind: 'eddies', uv: [0], pictures: { eddies: 0 }, values: { first: [0.02, 0.02, 0.3], second: [0.8, 0.5, 0.02] } } } }, { strip: grey }]);
+		it('has eddies that turn', { timeout: PATIENCE }, async () => expect(await changes(eddies, false, 30)).toBeGreaterThan(300));
+		it('mixes a pattern and a plain colour on an oblique face, as the numbers say', { timeout: PATIENCE }, async () => {
+			const linear = (n: number) => (n <= 0.04045 * 255 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4);
+			const screen = (n: number) => Math.round(255 * (n <= 0.0031308 ? n * 12.92 : 1.055 * n ** (1 / 2.4) - 0.055));
+			const pattern: Colour = [200, 100, 50];
+			const level: Colour = [0.05, 0.3, 0.6];
+			const looks: Point = [0, Math.SQRT1_2, Math.SQRT1_2];
+			// Seen from above, the face lies at the sixth column of the sheet, which is the only one with this colour.
+			const sheet = strip(white.map((none, i) => (i === 5 ? pattern : none)));
+			const own = { kind: 'mixed', pictures: { sheet: 0 }, values: { place: [0, 0, 5.5 / 16 - 0.2, 1], wide: 1, level } };
+			const same = strip([pattern.map((n, i) => screen(linear(n) + (level[i]! - linear(n)) * Math.SQRT1_2)) as Colour]);
+			const made = faces([{ strip: sheet, told: { own }, looks }, { strip: same, looks }]);
+			const tab = await visit(made);
+			const picture = await look(tab);
+			const [least, most] = made.change.models![0]!.box!;
+			const on = eye(picture, least.map((n, i) => (n + most[i]!) / 2) as Point, Math.hypot(...least.map((n, i) => most[i]! - n)) / 2);
+			const [mixed, plain] = [-0.3, 0.2].map((x) => {
+				const [across, down] = on(x, 0.2, 0.2);
+				return rgb(picture, Math.floor(across), Math.floor(down));
+			}) as [Colour, Colour];
+			for (const [i, n] of plain.entries()) expect(Math.abs(mixed[i]! - n), `${mixed} instead of ${plain}`).toBeLessThanOrEqual(2);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
 	});
 
 	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {
