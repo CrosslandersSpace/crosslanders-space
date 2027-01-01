@@ -15,5 +15,5 @@
 <!-- The book takes the part out of it. For who comes here without the book, it is all there is to read. -->
 <main lang={text.language}>
 	<h1>{name}</h1>
-	<Whole {...data.whole} address={data.address} {page} />
+	<Whole {...data.whole} address={data.address} where={data.where} stars={data.stars} {page} />
 </main>

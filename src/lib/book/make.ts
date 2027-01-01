@@ -99,7 +99,7 @@ function openingOf({ opening: o }: OfferedIn): BookOpening | undefined {
 	return who === undefined ? 'other' : { friend: o.level, who };
 }
 const needs = ({ opening: o }: BookSeller) => (o === undefined ? 0 : typeof o === 'string' ? 1000 : 'friend' in o ? o.friend : o.home);
-const sellersOf = (item: WebItem, kind: OfferedIn['kind']): BookSeller[] => {
+export const sellersOf = (item: Pick<WebItem, 'offeredIn' | 'seenInGame'>, kind: OfferedIn['kind']): BookSeller[] => {
 	const all = (item.offeredIn ?? []).filter((o) => o.kind === kind).map((o): BookSeller => {
 		const [who, thing, opening] = [refOf(o.at, 'character'), refOf(o.at, 'item'), openingOf(o)];
 		return { ...(who !== undefined && { who }), ...(thing !== undefined && { thing }), ...(o.machine && { machine: true as const }), ...(o.turns && { turns: true as const }), ...(opening && { opening }) };
@@ -113,7 +113,7 @@ const sellersOf = (item: WebItem, kind: OfferedIn['kind']): BookSeller[] => {
 	// One line for each seller, with what is the least that one needs there.
 	return [...by.values()].map((same) => same.reduce((a, b) => (needs(b) < needs(a) ? b : a)));
 };
-const levelsOf = (item: WebItem): BookLevel[] => (item.atLevels ?? []).flatMap((l: AtLevel): BookLevel[] => {
+export const levelsOf = (item: Pick<WebItem, 'atLevels'>): BookLevel[] => (item.atLevels ?? []).flatMap((l: AtLevel): BookLevel[] => {
 	const [who, of] = [l.with && refOf(l.with, 'character'), refOf(l.of, 'progression')];
 	const whose = l.home ? { home: true as const } : who !== undefined ? { who } : of !== undefined ? { of } : null;
 	return whose ? [{ level: l.level, ...(l.how === 'given' && { gives: true as const }), ...whose }] : [];

@@ -211,7 +211,7 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.close();
 	});
 
-	it('widens to all about the thing, which has an address, and goes from one thing to the next', { timeout: PATIENCE }, async () => {
+	it('changes to the details of the thing, which have an address, and goes from one thing to the next', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book/decor');
 		const path = 'location.pathname';
 		const wide = (id: string) => `document.querySelector('.broad [data-part=all]:not([hidden]) [data-whole-of="${id}"]') && ${path} === '/en/book/decor/${id}'`;
@@ -221,14 +221,18 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await press(tab, '[data-part=widen]');
 		await tab.until(wide('11'));
 		expect(await tab.run(`[document.querySelector('[data-part=widen]').textContent.trim(), document.title.startsWith(document.querySelector('[data-part=facts] h2').textContent)]`)).toEqual([w.narrow, true]);
-		// The list stays beside it, and its next thing is one press away.
+		// It is a view of its own: nothing of the list or of the short facts is seen, and each kind of information has its place.
+		expect(await tab.run(`[...document.querySelectorAll('[data-whole-of="11"] [data-group]')].map((p) => p.dataset.group)`)).toEqual(['basic', 'get', 'use', 'leave', 'near']);
+		expect(await tab.run(`(() => { const r = document.querySelector('main').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + r.height / 2)?.closest('[data-part=look]'); })()`)).toBe(true);
+		expect(await tab.run(`['[data-part=facts] dl', '.bar', '.top [data-part=filter]', '.top .make'].filter((s) => document.querySelector(s)?.offsetHeight > 0)`)).toEqual([]);
+		// The next thing of the list is one press away.
 		await press(tab, '[data-part=after]');
 		await tab.until(wide('12'));
 		await tab.key('ArrowLeft');
 		await tab.until(wide('11'));
-		await press(tab, `${card('12')} .open`);
+		await press(tab, '[data-part=after]');
 		await tab.until(wide('12'));
-		// Folded it is the quick view again, with the address of the list.
+		// Changed back it is the quick view again, with the address of the list.
 		await press(tab, '[data-part=widen]');
 		await tab.until(`${path} === '/en/book/decor' && !document.querySelector('.broad') && !document.querySelector('[data-part=look]').hidden`);
 		await press(tab, '[data-part=widen]');
@@ -239,6 +243,11 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.until(wide('12'));
 		await tab.key('Escape');
 		await tab.until(`${path} === '/en/book/decor' && document.querySelector('[data-part=look]').hidden`);
+		// What is searched for stands in the list.
+		await tab.open(`${site.origin}/en/book/decor/12`);
+		await tab.until(wide('12'));
+		await tab.run(`(() => { const s = document.querySelector('[data-part=search]'); s.value = 'vase'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+		await tab.until(`!document.querySelector('.broad') && document.querySelector('[data-part=look]').hidden && document.querySelector('main [data-id]')`);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});

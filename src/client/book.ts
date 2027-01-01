@@ -560,6 +560,8 @@ search.addEventListener('input', () => {
 	clearTimeout(waiting);
 	waiting = window.setTimeout(() => {
 		chosen.q = search.value;
+		// What is found stands in the list, which lies behind the details.
+		if (root.classList.contains('broad')) looking.close();
 		changed();
 	}, 150);
 });

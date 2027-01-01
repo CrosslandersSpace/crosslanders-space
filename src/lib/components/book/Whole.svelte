@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { Tile } from '../../book/tile.ts';
+	import { waysOf } from '../../book/ways.ts';
+	import type { BookLevel, BookSeller } from '../../book/make.ts';
+	import type { BookPlace } from '../../contracts/book.ts';
 	import { bookWords } from '../../book/words.ts';
 	import { quantityText } from '../../display.ts';
 	import type { Acquisition, Quantity, Target } from '../../contracts/web.ts';
@@ -11,7 +14,7 @@
 	import { setGivers } from '../../givers.ts';
 	import { NEED_GOALS } from '../../contracts/item-needs.ts';
 	import { giftsWith, hasAllWays, isKnown } from '../../item-brief.ts';
-	import { factTitle, itemFacts, openOf, type FactKey } from '../../item-facts.ts';
+	import { factTitle, isStandIn, itemFacts, openOf, type FactKey } from '../../item-facts.ts';
 	import { pageContext, type PageContext } from '../../page-context.ts';
 	import { setPictures } from '../../pictured.ts';
 	import type { Picture } from '../../server/assets/shown.ts';
@@ -48,7 +51,7 @@
 	 * All about a thing at once, beside its picture and what is short to say of it: pictures and numbers in cards. What is open
 	 * or where something is from stands closed at the end.
 	 */
-	let { content, goes, dialogues, small, faces, address, page }: { content: ItemContent; goes: Goes | null; dialogues: string[]; small: Record<string, Picture>; faces: Record<string, Picture>; /** Its page in the book. null: the book has no place for it. */ address: string | null; page: PageContext } = $props();
+	let { content, goes, dialogues, small, faces, address, where = [], stars = 0, page }: { content: ItemContent; goes: Goes | null; dialogues: string[]; small: Record<string, Picture>; faces: Record<string, Picture>; /** Its page in the book. null: the book has no place for it. */ address: string | null; /** Where it can stand. */ where?: BookPlace[]; /** How rare it is, as the game draws it. */ stars?: number; page: PageContext } = $props();
 	const doubts = collectDoubts();
 	flatten();
 	setPictures(() => small);
@@ -70,25 +73,32 @@
 	const times = (quantity: Quantity) => (quantity.state === 'given' && quantity.value !== 1 ? quantityText(quantity, m) : '');
 	/** So many tiles take the whole width, below the others. */
 	const LONG = 24;
-	/** More rows than this may go on in the next column. */
-	const FEW = 6;
+	/** So many ways to make it stand open. */
+	const MADE = 6;
 	/* svelte-ignore state_referenced_locally */
 	const { words, lang } = bookWords(page.locale);
 	const useTitles: Partial<Record<string, string>> = { craft: words.madeOfIt, buy: words.boughtWithIt };
 
 	// ——— How to get it ———
-	/** From people: a level that one has reached, a quest that one has done, and what a level opens. */
-	const GIVEN: readonly string[] = ['level_reward', 'quest_reward', 'level_unlock'];
 	const isRecipe = (r: Acquisition) => r.gives === 'recipe';
-	const ways = item.acquisition.flatMap((group) => {
+	const { buy, made, benches, recipe, levels } = waysOf(item);
+	const others = item.acquisition.flatMap((group) => {
 		for (const words of openOf(group.rows, m)) doubts.put(words, [m.method[group.kind]]);
-		// A price without a seller stands among what is short to say, and so does what it is made of.
-		const known = group.rows.filter((r) => isKnown(r) && (r.via.state === 'resolved' || r.level !== null || !!r.holders?.length) && !(r.via.state === 'resolved' && r.via.ref.type === 'recipe' && group.kind === 'craft'));
-		return ([[false, m.method[group.kind]], [true, m.item.recipe]] as const).flatMap(([recipe, title]) => {
-			const rows = known.filter((r) => isRecipe(r) === recipe);
-			return rows.length > 0 ? [{ group, title, rows }] : [];
-		});
+		const known = group.rows.filter((r) => !isRecipe(r) && isKnown(r) && (r.via.state === 'resolved' || r.level !== null || !!r.holders?.length));
+		return group.kind === 'buy' || group.kind === 'craft' || known.length === 0 ? [] : [{ group, title: m.method[group.kind], rows: known }];
 	});
+	/** By these it can be had, and nothing says yet from whom or for what. */
+	const unknown = item.acquisition.filter((g) => {
+		const own = g.rows.filter((r) => !isRecipe(r) && !isStandIn(r, item.kind));
+		return own.length > 0 && !(g.kind === 'buy' ? buy.length > 0 : g.kind === 'craft' ? made.length + benches.length > 0 : others.some((o) => o.group === g));
+	});
+	const character = (id: string): Target => ({ state: 'resolved', ref: { type: 'character', id } });
+	const nameOfThe = (id: string) => page.nameOf({ type: 'character', id }) ?? `#${id}`;
+	const noteOf = ({ who, opening: o, turns }: BookSeller) => [
+		...(o === undefined ? [] : typeof o === 'string' ? [words.opens[o]] : 'home' in o ? [words.opens.home.replace('{n}', String(o.home))] : [(o.who === who ? words.opens.friend : words.opens.with.replace('{who}', nameOfThe(o.who))).replace('{n}', String(o.friend))]),
+		...(turns ? [words.turns] : [])
+	];
+	const levelOf = (l: BookLevel) => ('home' in l ? words.levelOf.home : 'who' in l ? words.levelOf.who.replace('{who}', nameOfThe(l.who)) : words.levelOf.of.replace('{who}', page.nameOf({ type: 'progression', id: l.of }) ?? `#${l.of}`)).replace('{n}', String(l.level));
 
 	// ——— What it is for ———
 	const isTile = (l: ItemLink) => l.target?.state === 'resolved' && !l.choice && !l.tags && !l.colours && l.level === undefined && !l.list && l.published === undefined && l.entries === undefined;
@@ -98,6 +108,7 @@
 	const amountOf = (l: ItemLink) => (l.quantity === undefined ? '' : `×${l.quantity}`);
 	const linkTiles = (claims: Claim<ItemLink[]>[] | null | undefined, said: Tile[] = []) =>
 		[...Map.groupBy((claims ?? []).flatMap((c) => c.value ?? []).filter((l) => isTile(l) || isAny(l)), (l) => l.kind)].map(([kind, all]) => ({
+			kind,
 			title: m.itemLinks.kind[kind],
 			any: [...new Map(all.filter(isAny).map((l) => [JSON.stringify(l), { labels: l.tags!.filter((t) => t.role !== 'no'), amount: amountOf(l) }])).values()],
 			// What the list of things that are made of it has already is not said again.
@@ -120,7 +131,8 @@
 	const sold = [...new Map(item.sell.map((slots) => [JSON.stringify(slots), slots])).values()];
 
 	// ——— What it is ———
-	const classes = [...Map.groupBy(item.classification, (c) => c.kind)].flatMap(([kind, all]) => {
+	/** The words that the game shows stand below the name already. */
+	const classes = [...Map.groupBy(item.classification.filter((c) => c.kind !== 'shown_term'), (c) => c.kind)].flatMap(([kind, all]) => {
 		const labels = all.map((c) => c.label).filter((l) => { const word = page.labelOf(l); return 'text' in word && !word.nameless; });
 		return labels.length > 0 ? [{ kind, labels }] : [];
 	});
@@ -142,74 +154,138 @@
 	<PageLinks paging={group.paging} label={title} hrefOf={(n) => `${here}?list=${group.key}&page=${n}#${group.key}`} {m} />
 {/snippet}
 {#snippet linked({ title, tiles, any }: ReturnType<typeof linkTiles>[number])}
-	<section>
-		<h2>{title}</h2>
-		<Tiles {tiles} {page} />
-		{#each any as { labels, amount }, i (i)}<p><Labels {labels} conditions {page} /> <b>{amount}</b></p>{/each}
-	</section>
+	<div class="line">
+		<h3>{title}</h3>
+		<div><Tiles {tiles} {page} />{#each any as { labels, amount }, i (i)}<p><Labels {labels} conditions {page} /> <b>{amount}</b></p>{/each}</div>
+	</div>
+{/snippet}
+{#snippet madeOf(row: Acquisition, i: number)}
+	<li><div class="who"><span {lang}>{words.materials}{made.length > 1 ? ` ${i + 1}` : ''}</span>{#if times(row.quantity)}<b>{times(row.quantity)}</b>{/if}</div><Slots slots={row.costs ?? []} pictured {page} /></li>
+{/snippet}
+{#snippet sellerOf(seller: BookSeller, nameless: string)}
+	{#if seller.who !== undefined}<Giver who={character(seller.who) as Extract<Target, { state: 'resolved' }>} face={faces[seller.who] ?? null} {page} />
+	{:else if seller.thing !== undefined}<TargetLink target={{ state: 'resolved', ref: { type: 'item', id: seller.thing } }} {page} />
+	{:else}<span {lang}>{nameless}</span>{/if}
+	{#each noteOf(seller) as note (note)}<small class="note" {lang}>{note}</small>{/each}
 {/snippet}
 {#snippet heading(group: RelationGroup<string, unknown>, title: string)}<h3 id={group.key}>{title}</h3>{/snippet}
 
-<div class="whole" data-whole-of={item.id} data-address={address} lang={page.locale}>
+<div class="details" data-whole-of={item.id} data-address={address} lang={page.locale}>
 	{#if about}<div class="said"><RecordText of={item} field={about} {page} /></div>{/if}
-	<div class="parts">
-		{#if item.openedBy?.length}<section><OpenedBy fold claims={item.openedBy} {page} /></section>{/if}
-		{#each ways as { group, title, rows } (title + group.key)}
-			<section id={title === m.item.recipe ? undefined : group.key} class={{ flows: rows.length > FEW }}>
-				<h2>{title}</h2>
-				{#if GIVEN.includes(group.kind)}
-					<GivenWays {rows} {page}>{#snippet after(a)}{#if a.costs?.length}<Slots slots={a.costs} pictured {page} />{/if}{/snippet}</GivenWays>
-				{:else}
+	<section class="part basic" data-group="basic">
+		<h2 class="raw" {lang}>{words.titles.basic}</h2>
+		<dl class="facts-of">
+			{#each classes as { kind, labels } (kind)}<div><dt>{m.search.kinds[kind]}</dt><dd>{#if kind === 'rarity' && stars > 0}<span class="stars" aria-hidden="true">{'★'.repeat(stars)}</span> {/if}<Labels {labels} {page} /></dd></div>{/each}
+			{#if where.length > 0}<div {lang}><dt>{words.where}</dt><dd>{where.map((p) => words.places[p]).join(m.search.between)}</dd></div>{/if}
+			{#each short as { key, short: pieces } (key)}<div><dt>{factTitle(key as Exclude<FactKey, 'way-none'>, m)}</dt><dd><Pieces {pieces} {small} more="#part-all" {page} /></dd></div>{/each}
+		</dl>
+	</section>
+	<div class="columns">
+		<section class="part" data-group="get">
+			<h2 {lang}>{words.titles.get}</h2>
+			{#if item.openedBy?.length}<div class="line wide"><OpenedBy fold claims={item.openedBy} {page} /></div>{/if}
+			{#if buy.length > 0}
+				<div class="line" id="buy">
+					<h3>{m.method.buy}</h3>
 					<ul class="offers">
-						{#each rows as row, i (i)}
+						{#each buy as { row, seller, costs }, i (i)}
+							<li>
+								<div class="who">
+									{#each row?.holders ?? [] as { target }, h (h)}<TargetLink {target} {page} />{/each}
+									{#if seller}{@render sellerOf(seller, words.machine)}
+									{:else if row?.via.state === 'resolved'}{#if row.via.ref.type === 'character'}<Giver who={row.via} face={faces[row.via.ref.id] ?? null} {page} />{:else}<ViaLink via={row.via} level={row.level} {page} />{/if}
+									{:else if !row?.holders?.length}<span {lang}>{words.price}</span>{/if}
+									{#if row && row.level !== null}<small>{m.level} {row.level}</small>{/if}
+									{#if row && times(row.quantity)}<b>{times(row.quantity)}</b>{/if}
+								</div>
+								{#if costs?.length}<Slots slots={costs} pictured {page} />{/if}
+							</li>
+						{/each}
+					</ul>
+					{#each item.acquisition.filter((g) => g.kind === 'buy') as group (group.key)}{@render pages(group, m.method.buy)}{/each}
+				</div>
+			{/if}
+			{#if made.length + benches.length > 0}
+				<div class="line">
+					<h3>{m.method.craft}</h3>
+					<ul class="offers">
+						{#each made.slice(0, MADE) as row, i (i)}{@render madeOf(row, i)}{/each}
+						{#if made.length > MADE}
+							<li class="others"><details><summary {lang}>{words.see.replace('{n}', String(made.length - MADE))}</summary><ul class="offers">{#each made.slice(MADE) as row, i (i)}{@render madeOf(row, i + MADE)}{/each}</ul></details></li>
+						{/if}
+						{#if made.length > 1}<li class="others open" {lang}>{words.madeApart}</li>{/if}
+						{#each benches as bench, i (i)}<li><div class="who">{@render sellerOf(bench, words.bench)}</div></li>{/each}
+					</ul>
+				</div>
+			{/if}
+			{#if recipe.length > 0}
+				<div class="line">
+					<h3>{m.item.recipe}</h3>
+					<ul class="offers">
+						{#each recipe as row, i (i)}
 							<li>
 								<div class="who">
 									{#each row.holders ?? [] as { target }, h (h)}<TargetLink {target} {page} />{/each}
-									{#if row.via.state === 'resolved'}
-										{#if row.via.ref.type === 'character'}<Giver who={row.via} face={faces[row.via.ref.id] ?? null} {page} />{:else}<ViaLink via={row.via} level={row.level} {page} />{/if}
-									{/if}
+									{#if row.via.state === 'resolved'}{#if row.via.ref.type === 'character'}<Giver who={row.via} face={faces[row.via.ref.id] ?? null} {page} />{:else}<ViaLink via={row.via} level={row.level} {page} />{/if}
+									{:else if !row.holders?.length}<span {lang}>{words.price}</span>{/if}
 									{#if row.level !== null}<small>{m.level} {row.level}</small>{/if}
-									{#if times(row.quantity)}<b>{times(row.quantity)}</b>{/if}
 								</div>
 								{#if row.costs?.length}<Slots slots={row.costs} pictured {page} />{/if}
 							</li>
 						{/each}
 					</ul>
-				{/if}
-				{#if title !== m.item.recipe}{@render pages(group, title)}{/if}
-			</section>
-		{/each}
-		{#each linkTiles(sources) as g (g.title)}{@render linked(g)}{/each}
-		{#if linksLeft(sources).length > 0}<section class="lines"><ItemLinkList claims={linksLeft(sources)} {page} /></section>{/if}
-		{#if goes?.set && goesPage}<section class={{ long: goes.set.things.length > LONG }}><h2>{m.screen.sameSet}</h2><Tiles tiles={asTarget(goes.set.things)} page={goesPage} /></section>{/if}
-		{#each uses as { group, tiles } (group.key)}
-			<section id={group.key} class={{ long: tiles.length > LONG }}><h2 lang={useTitles[group.kind] ? lang : undefined}>{useTitles[group.kind] ?? m.use[group.kind]} <small><Digits text={String(group.total)} {page} /></small></h2><Tiles {tiles} {page} />{@render pages(group, m.use[group.kind])}</section>
-		{/each}
-		{#each gifts as { group, title, tiles } (title)}<section><h2>{title}</h2><Tiles {tiles} {page} />{@render pages(group, title)}</section>{/each}
-		{#if goes && goesPage}{#each goes.takers as { kind, total, things } (kind)}<section class={{ long: things.length > LONG }}><h2>{m.screen.takers}: {m.item.kinds[kind]} <small>{total}</small></h2><Tiles tiles={asTarget(things)} page={goesPage} /></section>{/each}{/if}
-		{#each linkTiles(moreUses, uses.flatMap((u) => u.tiles)) as g (g.title)}{@render linked(g)}{/each}
-		{#if linksLeft(moreUses).length > 0}<section class="lines"><ItemLinkList claims={linksLeft(moreUses)} {page} /></section>{/if}
-		{#if sold.length > 0}<section><h2>{m.sell}</h2>{#each sold as slots, i (i)}<Slots {slots} pictured {page} />{/each}{#if item.sellMenu}<SellMenu menu={item.sellMenu} {page} />{/if}</section>{/if}
-		{#each taken as { group, title, tiles } (group.key)}<section id={group.key} class={{ long: tiles.length > LONG }}><h2>{title} <small>{group.total}</small></h2><Tiles {tiles} {page} />{@render pages(group, title)}</section>{/each}
-		{#each needs as { title, slots }, i (i)}<section><h2>{title}</h2><Slots {slots} pictured {page} /></section>{/each}
-		{#if item.plant}<section class="lines"><PlantLikes {item} choices={[]} {small} {page} /></section>
-		{:else if item.likedBy}<section><h2>{m.plants.likedBy}</h2><Tiles tiles={item.likedBy.examples.map((target) => ({ target }))} {page} />{#if item.likedBy.total > item.likedBy.examples.length}<small>{m.screen.andOthers}</small>{/if}</section>{/if}
-		{#if firstDyes.length > 0}<section><h2>{m.details.first}</h2><Tiles tiles={firstDyes} {page} /></section>{/if}
-		{#if item.instrument?.value}<section><h2>{m.songs.prefers}</h2><ol>{#each item.instrument.value.parts as part, i (i)}<li>{m.songs.part[part]}</li>{/each}</ol></section>{/if}
-		{#if item.systems}<section class="lines"><ItemSystems systems={item.systems} just={['house', 'building', 'harvestSource', 'offering', 'mount', 'emote']} seen={item} waysListed={hasAllWays(item)} giftsBelow={giftsWith(item)} {page} /></section>{/if}
-		{#if item.song}<section class="lines"><SongFine {item} {page} /></section>{/if}
-		<section class="lines">
-			<h2>{m.screen.tabs.about}</h2>
-			<dl>
-				{#each classes as { kind, labels } (kind)}<div><dt>{m.search.kinds[kind]}</dt><dd><Labels {labels} {page} /></dd></div>{/each}
-				{#each short as { key, short: pieces } (key)}<div><dt>{factTitle(key as Exclude<FactKey, 'way-none'>, m)}</dt><dd><Pieces {pieces} {small} more="#part-all" {page} /></dd></div>{/each}
-			</dl>
-			{#each item.said ?? [] as label, i (i)}<p><GameText word={page.labelOf(label)} {page} /></p>{/each}
-			{#if item.sellMenu && sold.length === 0}<SellMenu menu={item.sellMenu} {page} />{/if}
-			<ItemTexts {item} description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />
+				</div>
+			{/if}
+			{#if levels.length > 0}
+				<div class="line" {lang}>
+					<h3>{words.atLevel}</h3>
+					<ul class="offers">{#each levels as l, i (i)}<li><span>{levelOf(l)}</span><small>{l.gives ? words.levelOf.gets : words.levelOf.opened}</small></li>{/each}</ul>
+				</div>
+			{/if}
+			{#each others as { group, title, rows } (group.key)}
+				<div class="line" id={group.key}>
+					<h3>{title}</h3>
+					<div><GivenWays {rows} {page}>{#snippet after(a)}{#if a.costs?.length}<Slots slots={a.costs} pictured {page} />{/if}{/snippet}</GivenWays>{@render pages(group, title)}</div>
+				</div>
+			{/each}
+			{#each unknown as group (group.key)}<div class="line"><h3>{m.method[group.kind]}</h3><p class="open" {lang}>{words.unknownWay}</p></div>{/each}
+			{#each linkTiles(sources) as g (g.title)}{@render linked(g)}{/each}
+			{#if linksLeft(sources).length > 0}<div class="line wide lines"><ItemLinkList claims={linksLeft(sources)} {page} /></div>{/if}
 		</section>
-		<section class="lines"><Backlinks fold entity={naming} {pages} {heading} {dialogues} {page} /></section>
+		<section class="part" data-group="use">
+			<h2 {lang}>{words.titles.use}</h2>
+			{#each uses as { group, tiles } (group.key)}
+				<div class={['line', { long: tiles.length > LONG }]} id={group.key}><h3 lang={useTitles[group.kind] ? lang : undefined}>{useTitles[group.kind] ?? m.use[group.kind]} <small><Digits text={String(group.total)} {page} /></small></h3><div><Tiles {tiles} {page} />{@render pages(group, m.use[group.kind])}</div></div>
+			{/each}
+			{#each gifts as { group, title, tiles } (title)}<div class="line"><h3>{title}</h3><div><Tiles {tiles} {page} />{@render pages(group, title)}</div></div>{/each}
+			{#if goes && goesPage}{#each goes.takers as { kind, total, things } (kind)}<div class={['line', { long: things.length > LONG }]}><h3>{m.screen.takers}: {m.item.kinds[kind]} <small>{total}</small></h3><Tiles tiles={asTarget(things)} page={goesPage} /></div>{/each}{/if}
+			{#each linkTiles(moreUses, uses.flatMap((u) => u.tiles)).filter((g) => g.kind !== 'recycle_for') as g (g.title)}{@render linked(g)}{/each}
+			{#each taken as { group, title, tiles } (group.key)}<div class={['line', { long: tiles.length > LONG }]} id={group.key}><h3>{title} <small>{group.total}</small></h3><div><Tiles {tiles} {page} />{@render pages(group, title)}</div></div>{/each}
+			{#if linksLeft(moreUses).length > 0}<div class="line wide lines"><ItemLinkList claims={linksLeft(moreUses)} {page} /></div>{/if}
+			{#if item.plant}<div class="line wide lines"><PlantLikes {item} choices={[]} {small} {page} /></div>
+			{:else if item.likedBy}<div class="line"><h3>{m.plants.likedBy}</h3><div><Tiles tiles={item.likedBy.examples.map((target) => ({ target }))} {page} />{#if item.likedBy.total > item.likedBy.examples.length}<small>{m.screen.andOthers}</small>{/if}</div></div>{/if}
+			{#if item.instrument?.value}<div class="line"><h3>{m.songs.prefers}</h3><ol>{#each item.instrument.value.parts as part, i (i)}<li>{m.songs.part[part]}</li>{/each}</ol></div>{/if}
+			{#if item.systems}<div class="line wide lines"><ItemSystems systems={item.systems} just={['house', 'building', 'harvestSource', 'offering', 'mount', 'emote']} seen={item} waysListed={hasAllWays(item)} giftsBelow={giftsWith(item)} {page} /></div>{/if}
+			{#if item.song}<div class="line wide lines"><SongFine {item} {page} /></div>{/if}
+		</section>
+		<section class="part" data-group="leave">
+			<h2 {lang}>{words.titles.leave}</h2>
+			{#if sold.length > 0}<div class="line"><h3>{m.sell}</h3><div>{#each sold as slots, i (i)}<Slots {slots} pictured {page} />{/each}{#if item.sellMenu}<SellMenu menu={item.sellMenu} {page} />{/if}</div></div>
+			{:else if item.sellMenu}<div class="line wide"><SellMenu menu={item.sellMenu} {page} /></div>{/if}
+			{#each linkTiles(moreUses).filter((g) => g.kind === 'recycle_for') as g (g.title)}{@render linked(g)}{/each}
+			{#each needs as { title, slots }, i (i)}<div class="line"><h3>{title}</h3><Slots {slots} pictured {page} /></div>{/each}
+		</section>
 	</div>
+	<section class="part" data-group="near">
+		<h2 {lang}>{words.titles.near}</h2>
+		{#if goes?.set && goesPage}<div class="line"><h3>{m.screen.sameSet}</h3><Tiles tiles={asTarget(goes.set.things)} page={goesPage} /></div>{/if}
+		{#if firstDyes.length > 0}<div class="line"><h3>{m.details.first}</h3><Tiles tiles={firstDyes} {page} /></div>{/if}
+		<div class="line wide lines"><Backlinks fold entity={naming} {pages} {heading} {dialogues} {page} /></div>
+		<div class="line wide lines">
+			{#each item.said ?? [] as label, i (i)}<p><GameText word={page.labelOf(label)} {page} /></p>{/each}
+			<ItemTexts {item} description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />
+		</div>
+	</section>
 	<AboutPage {page}>
 		<!-- The long forms, each with how sure it is and where that is from. -->
 		<div id="part-all" class="lines">
@@ -225,7 +301,7 @@
 </div>
 
 <style>
-	.whole {
+	.details {
 		font-weight: 400;
 		line-height: 1.45;
 	}
@@ -237,49 +313,91 @@
 	.said :global(p) {
 		margin: 0;
 	}
-	/* As many beside each other as there is room for; what belongs together stays together as far as it can. */
-	.parts {
-		columns: 21rem;
-		column-gap: 1rem;
-	}
-	.parts > section {
+	/* Each kind of information has its place, the same for every thing. */
+	.part {
 		margin-bottom: 1rem;
-		padding: 0.7rem 1rem 0.6rem;
+		padding: 0.9rem 1.2rem 1rem;
 		border-radius: 1.2rem;
-		-webkit-box-decoration-break: clone;
-		box-decoration-break: clone;
 		background: var(--card, var(--button));
 	}
-	.parts > section:not(.flows) {
-		break-inside: avoid;
+	.columns {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+		gap: 1rem;
+		align-items: start;
+		margin-bottom: 1rem;
 	}
-	.parts > .long {
-		column-span: all;
-		margin-top: 1rem;
+	.columns > .part {
+		margin: 0;
 	}
-	/* A part that has nothing to say of this thing. */
-	.parts > section:not(:has(*)) {
+	/* So many things take the whole width, below the others. */
+	.columns > .part:has(> .long) {
+		grid-column: 1 / -1;
+		order: 1;
+	}
+	.line.wide > :global(*:last-child) {
+		margin-bottom: 0;
+	}
+	/* A line, or a whole place, that has nothing to say of this thing. */
+	.line:not(:has(*)),
+	.line.wide:not(:has(:global(:is(a, p, li, dd, h2, h3, button)))),
+	.part:not(:has(> .line > *)):not(.basic) {
 		display: none;
 	}
-	.whole :global(h2) {
-		break-after: avoid;
-		margin: 0 0 0.3rem;
-		font-size: 1.15rem;
+	.part > :global(h2) {
+		margin: 0 0 0.5rem;
+		font-size: 1.25rem;
 	}
-	.whole :global(h2 small) {
-		font-size: 0.875rem;
+	.line {
+		display: grid;
+		grid-template-columns: 7.5rem minmax(0, 1fr);
+		gap: 0.3rem 1rem;
+		padding: 0.6rem 0;
+		border-top: 2px solid var(--page, var(--button));
+	}
+	.line.wide,
+	.line.long {
+		display: block;
+	}
+	.line > h3 {
+		margin: 0.35rem 0 0;
+		font-size: 1rem;
+	}
+	.line :global(h3 small) {
 		font-weight: 400;
 		color: var(--quiet);
 	}
-	.whole :global(:is(h3, .flat .flat h2)) {
-		margin: 0.6rem 0 0.2rem;
-		font-size: 0.9375rem;
-	}
-	.lines :global(.flat + .flat) {
-		margin-top: 0.8rem;
+	.lines :global(:is(h2, h3)) {
+		margin: 0.4rem 0 0.2rem;
+		font-size: 1rem;
 	}
 	.lines :global(p) {
 		margin: 0.2rem 0;
+	}
+	.facts-of {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+		gap: 0.7rem 1.2rem;
+		margin: 0;
+	}
+	dt {
+		font-size: 0.875rem;
+		color: var(--quiet);
+	}
+	.open {
+		margin: 0.35rem 0 0;
+		color: var(--quiet);
+	}
+	.stars {
+		color: #b36b00;
+	}
+	.line :global(ul) {
+		margin-block: 0;
+	}
+	.note {
+		padding: 0.1rem 0.6rem;
+		border-radius: 1rem;
+		background: var(--card, var(--button));
 	}
 	.offers {
 		display: grid;
@@ -298,32 +416,38 @@
 		border-radius: 0.8rem;
 		background: var(--page, var(--button));
 	}
+	.offers > .others {
+		display: block;
+		margin: 0;
+		padding-inline: 0;
+		background: none;
+	}
+	summary {
+		min-height: 2.75rem;
+		align-content: center;
+		cursor: pointer;
+	}
 	.who {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.2rem 0.6rem;
 	}
-	.parts :global(li),
-	dl div {
-		break-inside: avoid;
-	}
-	dl {
-		display: grid;
-		gap: 0.2rem;
-		margin: 0 0 0.4rem;
-	}
-	dl div {
-		display: grid;
-		grid-template-columns: 7rem minmax(0, 1fr);
-	}
-	dt {
-		color: var(--quiet);
-	}
 	dd {
 		margin: 0;
 	}
-	.whole :global(a) {
+	@media (max-width: 45rem) {
+		.part {
+			padding: 0.8rem 0.8rem 0.6rem;
+		}
+		.line {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.facts-of {
+			grid-template-columns: 1fr 1fr;
+		}
+	}
+	.details :global(a) {
 		overflow-wrap: anywhere;
 	}
 </style>

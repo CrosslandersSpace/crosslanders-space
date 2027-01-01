@@ -21,6 +21,6 @@ export const load: PageServerLoad = async ({ params: { locale, kind, id }, local
 		...(await readRelease(locals.data)),
 		locale,
 		list,
-		opened: own && whole ? { ...whole, address: thingPath(locale, own), picture: (await readPictures(locals.assets, [own.id], 1024))[own.id] ?? null } : null
+		opened: own && whole ? { ...whole, address: thingPath(locale, own), where: own.where ?? [], stars: own.stars ?? 0, picture: (await readPictures(locals.assets, [own.id], 1024))[own.id] ?? null } : null
 	};
 };

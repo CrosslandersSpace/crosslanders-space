@@ -316,41 +316,44 @@
 	.all:focus {
 		outline: 0;
 	}
-	/* All that there is about a thing takes the place of the sections, and most of the list: the next thing is one press away. */
+	/* The details are a view of their own: this one thing and nothing of the list. The list waits behind it, at its place. */
 	.broad .onward {
 		display: flex;
 	}
-	.broad nav {
+	.broad .bar,
+	.broad .top :global(:is([data-part='filter'], .views, .make, .count)) {
 		display: none;
-	}
-	.book.broad {
-		grid-template-columns: 19.5rem minmax(0, 1fr);
-	}
-	.broad main {
-		grid-column: 1;
 	}
 	.broad .look-side,
 	.broad.making .look-side {
-		grid-column: 2;
-		grid-template: minmax(9rem, 1fr) auto / 20rem minmax(0, 1fr);
-		column-gap: 1.4rem;
-		width: auto;
-	}
-	.broad.making .look-side {
+		position: relative;
+		z-index: 20;
 		left: 0;
+		grid-column: 1 / -1;
+		grid-template: auto minmax(0, 1fr) / 25rem minmax(0, 1fr);
+		column-gap: 1.6rem;
+		width: auto;
+		height: auto;
+		padding: 1rem 1.2rem 0 1.6rem;
+		border: 0;
 	}
-	/* What stands in lines is a picture and a name there: all else is beside it. */
-	.broad main :global(:is(.way, .purse)) {
-		grid-template-columns: minmax(0, 1fr);
-		padding-right: 0.4rem;
+	.broad .stage {
+		height: min(26rem, 46dvh);
 	}
-	.broad main :global(:is(.way > :not(.open), .purse > .cell)) {
+	/* What the quick view says in short stands in the parts beside it. */
+	.broad .facts {
+		max-height: none;
+	}
+	.broad .facts :global(:is(dl, h2 + p)) {
 		display: none;
+	}
+	.broad .facts :global(h2) {
+		font-size: 1.7rem;
 	}
 	.broad .all {
 		grid-row: 1 / -1;
 		grid-column: 2;
-		padding-top: 3.2rem;
+		padding-top: 3.4rem;
 	}
 	.shut {
 		position: absolute;
@@ -2041,7 +2044,7 @@
 	.plain .bar .group {
 		margin-right: auto;
 	}
-	.book:global(.alone):not(:global(.broad)) {
+	.book:global(.alone) {
 		grid-template-columns: 0 minmax(0, 1fr) auto;
 	}
 	main {
@@ -2151,13 +2154,11 @@
 			border-radius: 1.4rem 1.4rem 0 0;
 			box-shadow: 0 0 0 100vh var(--shadow);
 		}
-		.book.broad,
-		.book.broad:global(.alone) {
-			grid-template-columns: minmax(0, 1fr);
-		}
 		/* One long sheet, with the buttons always at hand. */
 		.broad .look-side,
 		.broad.making .look-side {
+			position: fixed;
+			z-index: 40;
 			display: block;
 			overflow: hidden auto;
 			height: 100dvh;
