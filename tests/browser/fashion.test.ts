@@ -5,7 +5,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { lightOn, lit, OWN } from '../../src/viewer/light.ts';
-import { GRADES, SEASON } from '../../src/lib/season.ts';
+import { GRADES, seasonAt } from '../../src/lib/season.ts';
 import { fashionEn as f } from '../../src/lib/messages-fashion.ts';
 import { readLook } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
@@ -155,7 +155,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		expect(glowing.day).toBeGreaterThan(plain.day + 15);
 		expect(glowing.dark).toBeGreaterThan(plain.day * 0.7);
 		// In the light of the moon, as the numbers say.
-		const mean = (light: ReturnType<typeof lightOn>, night: boolean) => lit([90 / 255, 120 / 255, 60 / 255], light, GRADES[SEASON], night).reduce((sum, c) => sum + (c * 255) / 3, 0);
+		const mean = (light: ReturnType<typeof lightOn>, night: boolean) => lit([90 / 255, 120 / 255, 60 / 255], light, GRADES[seasonAt(Date.now())], night).reduce((sum, c) => sum + (c * 255) / 3, 0);
 		expect(mean(lightOn({ night: true, own: OWN }), true)).toBeLessThan(mean(lightOn({ own: OWN }), false) * 0.9);
 		expect(Math.abs(plain.dark - mean(lightOn({ night: true, own: OWN }), true))).toBeLessThan(12);
 	});

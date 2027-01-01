@@ -27,6 +27,7 @@ import { listen, loginFor, NATIVE, openDatabase, type TestDatabase } from '../fi
 import { withGuidance } from '../fixtures/guidance.ts';
 import { fixture, withPackage, withValues } from '../fixtures/package.ts';
 import { openPooler, type Pooler } from '../fixtures/pooler.ts';
+import { seasonAt } from '../../src/lib/season.ts';
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -185,7 +186,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const response = await fetch(origin + path, { redirect: 'manual' });
 		const html = await response.text();
 		expect(response.status, `${path}\n${log.slice(-2000)}`).toBe(status);
-		expect(html, path).toMatch(new RegExp(`<html lang="${language}"( data-fills)?>`));
+		expect(html, path).toMatch(new RegExp(`<html lang="${language}" data-season="${seasonAt(Date.now())}"( data-fills)?>`));
 		expect(Object.fromEntries(response.headers), path).toMatchObject({
 			'content-type': expect.stringMatching(/^text\/html/),
 			...HEADERS,
@@ -383,7 +384,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'content-security-policy': policyOf('/de/search?q=a'), 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
 		const html = await page.text();
 		expect(html).toContain(REFUSED.de.text(LIMITS.searches.period));
-		expect(html).toContain('<html lang="de">');
+		expect(html).toContain(`<html lang="de" data-season="${seasonAt(Date.now())}">`);
 		await next();
 		expect((await by(ben, '/de/search?q=a')).status).toBe(200);
 		// It is no failure, and nothing says who it was.

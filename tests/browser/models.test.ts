@@ -2,7 +2,7 @@
  * The 3D view in a real browser, with the invented model of the sample data (`npm run build`).
  * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
  */
-import { GRADES, SEASON, SEASON_NAMES } from '../../src/lib/season.ts';
+import { GRADES, SEASON_NAMES, seasonAt, type SeasonName } from '../../src/lib/season.ts';
 import { readdir, readFile } from 'node:fs/promises';
 import { brotliCompressSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -414,14 +414,15 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const light = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 		const coded = (c: number) => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 		const [one, two, other] = [[0.2, 0.3, 0.05], [0.05, 0.1, 0.4], [0.5, 0.05, 0.05]] as const;
-		/** What is of the season of the site, and everything else. */
-		const year = (now: readonly number[]) => Object.fromEntries(SEASON_NAMES.map((name) => [name, name === SEASON ? now : other]));
+		/** What is of the season of the page, and everything else. */
+		const year = (now: readonly number[]) => Object.fromEntries(SEASON_NAMES.map((name) => [name, name === seasonAt(Date.now()) ? now : other]));
 		const table = { seasons: GRADES, colours: { c1: year(one), c2: year(two) } };
-		const area = async (extras: object, seasons?: string) => {
+		const area = async (extras: object, seasons?: string, page?: SeasonName) => {
 			const { bytes, box } = model([{ least: [-1, 0, -0.1], most: [1, 2, 0.1], material: 0, colour: 0, mark: 0 }], [strip([[...wall]])], 1, extras, { sheet: strip([[51, 102, 0]]), width: 1, told: true });
 			const shown: Shown = { id: '2', name: 'Wall', models: [{ path: '/invented/wall', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null, ...(seasons && { seasons }) };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/wall': Buffer.from(bytes).toString('base64'), '/invented/year': btoa(JSON.stringify(table)) };
 			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
+			if (page) await tab.run(`document.documentElement.dataset.season = '${page}'`);
 			await show(tab);
 			const picture = await look(tab);
 			expect(tab.complaints).toEqual([]);
@@ -429,7 +430,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const all = Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width)));
 			/** Of a linear colour. */
 			return (colour: readonly number[]) => {
-				const wanted = lit(colour.map((c) => coded(c) / 255) as [number, number, number]).map((c) => c * 255);
+				const wanted = lit(colour.map((c) => coded(c) / 255) as [number, number, number], undefined, GRADES[page ?? seasonAt(Date.now())]).map((c) => c * 255);
 				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 3)).length / all.length;
 			};
 		};
@@ -443,6 +444,10 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			})
 		)('%s', { timeout: PATIENCE }, async (_, { extras, colour }) => {
 			expect((await area(extras, '/invented/year'))(colour)).toBeGreaterThan(0.05);
+		});
+		it('are those of the season that the page says, whatever day it is', { timeout: PATIENCE }, async () => {
+			const another = SEASON_NAMES.find((name) => GRADES[name] !== GRADES[seasonAt(Date.now())])!;
+			expect((await area({ season: { colour: 'c1' } }, '/invented/year', another))(other.map((c, i) => c * own[i]!))).toBeGreaterThan(0.05);
 		});
 		it('stay those of the file without a table', { timeout: PATIENCE }, async () => {
 			expect((await area({ season: { colour: 'c1' } }))(own)).toBeGreaterThan(0.05);

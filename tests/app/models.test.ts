@@ -17,7 +17,9 @@ import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, re
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { coloursIn, GRADES, inSeason, isSeasonTable, SEASON, SEASON_NAMES, type SeasonName } from '../../src/lib/season.ts';
+import { type Calendar, CALENDAR, coloursIn, GRADES, inSeason, isSeasonTable, problemOfCalendar, SEASON_NAMES, seasonAt, type SeasonName } from '../../src/lib/season.ts';
+import { forPage } from '../../src/lib/server/assets/season.ts';
+import { packed, unpacked } from '../../src/lib/test-site/pictures.ts';
 import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, NIGHT, OWN, reaches, shiningAt, spreads, STRONG, wavingAt } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
@@ -612,8 +614,43 @@ describe('the folder of the makers', () => {
 describe('the seasons', () => {
 	const year = (make: (name: SeasonName) => unknown) => Object.fromEntries(SEASON_NAMES.map((name) => [name, make(name)]));
 	const table = { seasons: GRADES, colours: { c1: year(() => [0.1, 0.2, 0.3]) } };
-	it('are six, and the site has one of them', () => {
-		expect([SEASON_NAMES.length, SEASON_NAMES.includes(SEASON)]).toEqual([6, true]);
+	/** Invented days. */
+	const days: Calendar = [{ from: '2001-02-03', season: 'summer' }, { from: '2001-04-05', season: 'autumn' }, { from: '2002-01-01', season: 'summer' }];
+	it('come one after another, each from the first moment of its day', () => {
+		const at = (time: string) => seasonAt(Date.parse(time), days);
+		expect(['2001-02-03T00:00:00Z', '2001-04-04T23:59:59.999Z', '2001-04-05T00:00:00Z', '2001-12-31T23:59:59Z', '2002-01-01T00:00:00Z'].map(at)).toEqual(['summer', 'summer', 'autumn', 'autumn', 'summer']);
+		// The last one goes on, and nothing is before the first.
+		expect(['2031-01-01T00:00:00Z', '1999-01-01T00:00:00Z'].map(at)).toEqual(['summer', 'summer']);
+	});
+	it('have a calendar that is refused if it is empty, in another order, or has a day or a season that is none', () => {
+		expect([problemOfCalendar(CALENDAR), problemOfCalendar(days)]).toEqual([null, null]);
+		const day = (from: string, season = 'summer') => ({ from, season }) as Calendar[number];
+		expect([[], [day('2001-04-05'), day('2001-02-03')], [day('2001-02-03'), day('2001-02-03')], [day('2001-02-30')], [day('3 February 2001')], [day('2001-02-03', 'monsoon')]].map(problemOfCalendar)).toEqual([
+			'the calendar is empty', '2001-02-03 does not come after 2001-04-05', '2001-02-03 does not come after 2001-02-03', '2001-02-30 is no day', '3 February 2001 is no day', 'monsoon is no season'
+		]);
+		expect(() => seasonAt(0, [day('2001-02-03', 'monsoon')])).toThrow('monsoon');
+	});
+	describe('on a page', () => {
+		const picture = (n: string, width: number, season?: SeasonName, id = '2') => ({ about: { type: 'item', id }, use: 'picture', media: 'image/webp', file: n.repeat(64), bytes: 5, width, height: width, ...(season && { season }) });
+		const { index } = indexOf([picture('a', 256, 'summer'), picture('b', 256, 'autumn'), picture('c', 256), picture('d', 256, undefined, '1')] as never, () => []);
+		const source = (only: SeasonName | null = null): AssetSource => ({ sample: true, index: async () => ({ ...index, only }), file: async () => null });
+		const shown = async (time: string, only?: SeasonName) => {
+			const { season, assets } = await forPage(source(only), Date.parse(time), days);
+			const found = await readPictures(assets, ['1', '2'], 256);
+			return [season, ...['1', '2'].map((id) => found[id]!.path.at(-6))];
+		};
+		it('the lists take the pictures of the season that the page says, on either side of a change', async () => {
+			expect(await shown('2001-04-04T23:59:59Z')).toEqual(['summer', 'd', 'a']);
+			expect(await shown('2001-04-05T00:00:00Z')).toEqual(['autumn', 'd', 'b']);
+			expect(await shown('2002-01-01T00:00:00Z')).toEqual(['summer', 'd', 'a']);
+		});
+		it('a site that was made for one season keeps it', async () => {
+			expect((await shown('2001-04-04T00:00:00Z', 'autumn'))[0]).toBe('autumn');
+		});
+		it('pictures of several seasons come through the file of the test site', () => {
+			const plain = (all: typeof index.pictures) => Object.values(all).flat().map((p) => [p.about.id, p.file, p.season]);
+			expect(plain(unpacked(packed(index.pictures)))).toEqual(plain(index.pictures));
+		});
 	});
 	it('have a table that is refused with one missing, one unknown, another grade or a colour that is none', () => {
 		expect(isSeasonTable(table)).toBe(true);
@@ -635,8 +672,8 @@ describe('the seasons', () => {
 		const picture = { about: line.about, use: 'picture', file: FILE, media: 'image/webp', bytes: 9, width: 256, height: 256 };
 		expect([all, picture, ...SEASON_NAMES.map((season) => ({ ...picture, season }))].map(problemOfLine)).toEqual(Array(8).fill(null));
 		expect([{ ...all, about: line.about }, { ...all, media: 'image/webp' }, { ...picture, season: 'monsoon' }, { ...picture, seasons: 6 }, { ...line, season: 'winter' }].map(problemOfLine)).toEqual(['about', 'media', 'season', 'seasons', 'season']);
-		const { index } = indexOf([all, { ...picture, season: SEASON }] as never, () => []);
-		expect([index.season, index.pictures['item|2']![0]]).toEqual([FILE, picture]);
+		const { index } = indexOf([all, { ...picture, season: 'winter' }] as never, () => []);
+		expect([index.season, index.pictures['item|2']![0]]).toEqual([FILE, { ...picture, season: 'winter' }]);
 	});
 	it('take their own pictures, and of a form without one those that are for all', () => {
 		const all = [['a', 'spring'], ['a', 'winter'], ['a', undefined], ['b', undefined], ['c', 'spring'], ['d', 'winter'], ['d', 'winter']] as [string, SeasonName | undefined][];
@@ -652,7 +689,7 @@ describe('the seasons', () => {
 		const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 		const text = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 		const WEBP = (n: number) => Uint8Array.from([...new TextEncoder().encode('RIFF0000WEBP'), n]);
-		async function read(files: { line: object; bytes: Uint8Array; ending: string }[]) {
+		async function read(files: { line: object; bytes: Uint8Array; ending: string }[], only?: SeasonName) {
 			const root = await mkdtemp(join(tmpdir(), 'space-seasons-'));
 			try {
 				await writeFile(join(root, 'assets.jsonl'), files.map(({ line: l, bytes }) => JSON.stringify({ ...l, file: hash(bytes), bytes: bytes.length })).join('\n'));
@@ -660,7 +697,7 @@ describe('the seasons', () => {
 					await mkdir(join(root, 'files', hash(bytes).slice(0, 2)), { recursive: true });
 					await writeFile(join(root, 'files', hash(bytes).slice(0, 2), `${hash(bytes)}.${ending}`), bytes);
 				}
-				return await readAssets([root], sample);
+				return await readAssets([root], sample, only);
 			} finally {
 				await rm(root, { recursive: true, force: true });
 			}
@@ -677,12 +714,18 @@ describe('the seasons', () => {
 			expect((await read([colours({ ...table, seasons: { spring: GRADES.spring } })])).problems).toEqual([expect.stringMatching(/not a file for season$/)]);
 		});
 		it('the pictures of other seasons are not among the files', async () => {
-			const other = SEASON_NAMES.find((name) => name !== SEASON)!;
-			const found = await read([picture(1, other), picture(2, SEASON), picture(3)]);
+			const found = await read([picture(1, 'summer'), picture(2, 'autumn'), picture(3)], 'autumn');
+			expect(found.index.only).toBe('autumn');
 			expect([found.problems, found.files.length, found.index.pictures['item|2']!.map((p) => p.file)]).toEqual([[], 1, [hash(WEBP(2))]]);
-			const without = await read([picture(1, other), picture(3)]);
+			const without = await read([picture(1, 'summer'), picture(3)], 'autumn');
 			expect([without.problems, without.index.pictures['item|2']!.map((p) => p.file)]).toEqual([[], [hash(WEBP(3))]]);
-			expect((await read([picture(1, other)])).problems).toEqual(['no picture for this season: 1, the first item 2, 1']);
+			expect((await read([picture(1, 'summer')], 'autumn')).problems).toEqual(['no picture for autumn: 1, the first item 2, 1']);
+		});
+		it('all pictures are there for a site that changes with the calendar', async () => {
+			const found = await read([picture(1, 'summer'), picture(2, 'autumn'), picture(3)]);
+			expect([found.problems, found.files.length, found.index.only, found.index.pictures['item|2']!.map((p) => p.season)]).toEqual([[], 3, null, ['summer', 'autumn', undefined]]);
+			const now = CALENDAR[0]!.season;
+			expect((await read([picture(1, SEASON_NAMES.find((name) => name !== now))])).problems).toEqual([`no picture for ${now}: 1, the first item 2, 1`]);
 		});
 	});
 });
