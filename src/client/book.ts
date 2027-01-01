@@ -657,9 +657,9 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 	];
 	const facts = [
 		...(row.buy ? [fact(w.buy, costsShown(row.buy))] : []),
-		...(row.craft ? [fact(w.craft, costsShown(row.craft))] : []),
+		...(row.craft ? [fact(row.better ? w.better : w.craft, costsShown(row.craft))] : []),
 		...(row.learn ? [fact(w.recipe, costsShown(row.learn))] : []),
-		...(else_ || isOpen(row) ? [fact(w.way, else_ || w.unknownWay)] : []),
+		...(else_ || (isOpen(row) && !row.better) ? [fact(w.way, else_ || w.unknownWay)] : []),
 		...(row.shops ? [fact(w.shops, linesOf(row.shops.map((s) => sellerShown(s, w.machine))))] : []),
 		...(row.benches ? [fact(w.benches, linesOf(row.benches.map((s) => sellerShown(s, w.bench))))] : []),
 		...(row.levels ? [fact(w.atLevel, linesOf(row.levels.map(levelShown)))] : []),

@@ -1,4 +1,4 @@
-import { FESTIVALS, type BookClass, type BookSource, type TilePicture } from '../contracts/book.ts';
+import { FESTIVALS, inUpgrade, type BookClass, type BookSource, type TilePicture } from '../contracts/book.ts';
 import type { Locale } from '../contracts/locales.ts';
 import type { AtLevel, OfferedIn } from '../contracts/offered.ts';
 import type { Acquisition, LabelRef, LabelRow, Slot, Target, TextRow, WebCollection, WebEntity, WebItem } from '../contracts/web.ts';
@@ -27,6 +27,8 @@ export type BookRow = Omit<BookClass, 'rank' | 'rarity'> & {
 	stars?: number;
 	buy?: BookPrice;
 	craft?: BookPrice;
+	/** It is a tool that got better: what it asks for is the price of that. */
+	better?: true;
 	/** What its recipe costs. */
 	learn?: BookPrice;
 	/** The recipe that makes it. */
@@ -54,6 +56,8 @@ export type BookFile = {
 	faces: BookSource['faces'];
 	tiles: BookSource['tiles'];
 	samples?: BookSource['samples'];
+	upgrades?: BookSource['upgrades'];
+	makings?: BookSource['makings'];
 	/** The label of each style and size: the game has its own words for them. */
 	styles: Record<string, number>;
 	sizes: Record<string, number>;
@@ -165,6 +169,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 	const library = source.library && libraryOf(entities, source.library, new Set(there.map((c) => c.id)));
 	const asked = new Map<string, number[]>();
 	for (const [id, grade] of slotsOf(library)) if (grade !== undefined) asked.set(id, [...(asked.get(id) ?? []), grade].sort((a, b) => a - b));
+	const better = new Set((source.upgrades ?? []).flatMap((u) => inUpgrade(u).filter((id) => id !== u.tool)));
 	const rows = there
 		.map((c, at) => ({ c, at }))
 		.sort((a, b) => (a.c.rank ?? 0) - (b.c.rank ?? 0) || a.at - b.at)
@@ -173,7 +178,9 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			// It has done its work.
 			delete c.rank;
 			delete c.rarity;
-			const item = items.get(c.id)!;
+			const making = source.makings?.[c.id];
+			const whole = items.get(c.id)!;
+			const item = making === 'never' ? { ...whole, acquisition: whole.acquisition.filter((a) => a.method !== 'craft') } : whole;
 			const [style, size, set, grade] = ([c.kind === 'fashion' ? 'clothing_style' : 'decor_style', 'decor_size', 'series', 'rarity'] as const).map((kind) => labelOf(item, kind));
 			if (c.style && style !== undefined) styles![c.style] ??= style;
 			if (c.size && size !== undefined) sizes![c.size] ??= size;
@@ -183,13 +190,13 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			const offers = item.acquisition.filter((a) => a.method === 'buy');
 			const buy = priceOf(offers.filter((a) => a.gives !== 'recipe' && !isStandIn(a, item.kind)));
 			const learn = priceOf(offers.filter((a) => a.gives === 'recipe'));
-			const craft = priceOf(item.acquisition.filter((a) => a.method === 'craft'));
+			const craft = making === 'each' ? undefined : priceOf(item.acquisition.filter((a) => a.method === 'craft'));
 			const things = item.acquisition.filter((a) => a.gives !== 'recipe' && !isStandIn(a, item.kind));
 			const other: NonNullable<BookRow['other']> = [...new Set(item.acquisition.flatMap((a) => (a.method in OTHER ? [OTHER[a.method as keyof typeof OTHER]] : [])))];
 			if (!buy && things.some((a) => a.method === 'buy')) other.push('shop');
-			if (!craft && things.some((a) => a.method === 'craft')) other.push('make');
+			if (!craft && !better.has(c.id) && things.some((a) => a.method === 'craft')) other.push('make');
 			const [shops, benches, levels] = [sellersOf(item, 'shop'), sellersOf(item, 'bench'), levelsOf(item)];
-			const also = alsoIn(things, [buy, craft]);
+			const also = alsoIn(things.filter((a) => making !== 'each' || a.method !== 'craft'), [buy, craft]);
 			const learnAlso = alsoIn(item.acquisition.filter((a) => a.gives === 'recipe'), [learn]);
 			const quests = c.kind === 'quests' || c.kind === 'currencies' ? [...new Set(item.uses.flatMap(({ use, target }) => (use === 'quest' && target.state === 'resolved' && target.ref.type === 'quest' ? [target.ref.id] : [])))] : [];
 			if (of !== undefined && !first.has(of)) first.set(of, c.id);
@@ -202,6 +209,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 				...(asked.has(c.id) ? { grades: asked.get(c.id)! } : { ...(grade !== undefined && { grade }), ...(all.rarity !== undefined && { stars: all.rarity - 1 }) }),
 				...(buy && { buy }),
 				...(craft && { craft }),
+				...(better.has(c.id) && { better: true as const }),
 				...(learn && { learn }),
 				...(makes.has(c.id) && { recipe: makes.get(c.id)! }),
 				...(also.length > 0 && { also }),
@@ -215,7 +223,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			};
 		});
 	const faces = Object.fromEntries(Object.entries(source.faces).filter(([, id]) => items.has(id)));
-	return { rows, faces, tiles: source.tiles, ...(source.samples && { samples: source.samples }), styles: styles!, sizes: sizes!, festivals: festivals!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label), ...(library && library.length > 0 && { library }) };
+	return { rows, faces, tiles: source.tiles, ...(source.samples && { samples: source.samples }), ...(source.upgrades && { upgrades: source.upgrades }), ...(source.makings && { makings: source.makings }), styles: styles!, sizes: sizes!, festivals: festivals!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label), ...(library && library.length > 0 && { library }) };
 }
 /** Every thing that the book shows: those of the lists, and what they are paid with. */
 export const thingsIn = ({ rows, library }: Pick<BookFile, 'rows' | 'library'>): Set<string> =>

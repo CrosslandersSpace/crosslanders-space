@@ -51,6 +51,7 @@ describe('the file of the classes', () => {
 		expect(bookProblems(source(items, { samples: { things: ['9'], 'rooms.roofs': ['2'], seats: ['2'] } }))).toEqual(['samples things', 'samples rooms.roofs', 'samples seats']);
 	});
 	it('is refused with a face or a picture that is not there', () => {
+		expect(bookProblems(source([chair, { id: '3', kind: 'tools' }], { upgrades: [{ tool: '3', grades: [{ use: 0 }, { use: 5 }], lines: [['3']] }, { tool: '2', grades: [{ use: 0 }], lines: [] }, { tool: '3', grades: [{ use: -1 }], lines: [] }], makings: { 3: 'never', 9: 'each' } }))).toEqual(['upgrade 2', 'upgrade 3', 'making 9']);
 		expect(bookProblems(source([chair], { faces: { seats: '9', tops: '2' }, tiles: { decor: [{ file: '../a.webp', high: 1, left: 1, low: 1 }] } }))).toEqual(['face seats', 'face tops', 'tile decor']);
 	});
 });
@@ -61,6 +62,13 @@ const offer = (over: Partial<Acquisition>): Acquisition => ({ ...thing.acquisiti
 const item = (id: string, acquisition: Acquisition[]): WebItem => ({ ...thing, id, acquisition });
 
 describe('the rows of the book', () => {
+	it('have no stand-in as what a tool is made of, and name the price of a better tool as that', () => {
+		const tool = (id: string): BookClass => ({ id, kind: 'tools' });
+		const craft = (id: string, n: number) => item(id, [offer({ method: 'craft', costs: costs('1', n) })]);
+		const { rows } = bookOf([craft('2', 1), craft('3', 2), craft('4', 3), craft('5', 4)], source(['2', '3', '4', '5'].map(tool), { upgrades: [{ tool: '2', grades: [{ use: 0 }, { id: '3', use: 5 }], lines: [['4']] }], makings: { 2: 'never', 5: 'each' } }));
+		expect(rows.map((r) => [r.id, r.craft?.costs[0]?.amount, r.better, r.other])).toEqual([['2', undefined, undefined, undefined], ['3', 2, true, undefined], ['4', 3, true, undefined], ['5', undefined, undefined, ['make']]]);
+		expect(rows.flatMap((r) => r.also ?? [])).toEqual([]);
+	});
 	it('say what a thing costs, what its recipe costs, and that there are other prices', () => {
 		const made = bookOf([item('2', [offer({}), offer({ costs: costs('1', 7) }), offer({ gives: 'recipe', costs: costs('1', 20) }), offer({ method: 'craft', costs: costs('3', 2) })])], source([chair]));
 		expect(made.rows[0]).toMatchObject({ buy: { costs: [{ id: '1', amount: 5 }], others: true }, learn: { costs: [{ id: '1', amount: 20 }] }, craft: { costs: [{ id: '3', amount: 2 }] } });

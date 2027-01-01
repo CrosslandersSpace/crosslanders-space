@@ -3,7 +3,7 @@
 	import type { Tile } from '../../book/tile.ts';
 	import { waysOf } from '../../book/ways.ts';
 	import type { BookLevel, BookSeller } from '../../book/make.ts';
-	import type { BookPlace } from '../../contracts/book.ts';
+	import type { BookPlace, Making } from '../../contracts/book.ts';
 	import { bookWords } from '../../book/words.ts';
 	import { quantityText } from '../../display.ts';
 	import type { Acquisition, Quantity, Target } from '../../contracts/web.ts';
@@ -18,6 +18,7 @@
 	import { pageContext, type PageContext } from '../../page-context.ts';
 	import { setPictures } from '../../pictured.ts';
 	import type { Picture } from '../../server/assets/shown.ts';
+	import type { Better } from '../../server/book-whole.ts';
 	import type { Goes } from '../../server/read-model/goes.ts';
 	import type { ItemContent, RelationGroup } from '../../server/read-model/read.ts';
 	import AboutPage from '../AboutPage.svelte';
@@ -51,7 +52,7 @@
 	 * All about a thing at once, beside its picture and what is short to say of it: pictures and numbers in cards. What is open
 	 * or where something is from stands closed at the end.
 	 */
-	let { content, goes, dialogues, small, faces, address, where = [], stars = 0, page }: { content: ItemContent; goes: Goes | null; dialogues: string[]; small: Record<string, Picture>; faces: Record<string, Picture>; /** Its page in the book. null: the book has no place for it. */ address: string | null; /** Where it can stand. */ where?: BookPlace[]; /** How rare it is, as the game draws it. */ stars?: number; page: PageContext } = $props();
+	let { content, goes, better = null, making = null, dialogues, small, faces, address, where = [], stars = 0, page }: { content: ItemContent; goes: Goes | null; /** Of a tool. */ better?: Better | null; making?: Making | null; dialogues: string[]; small: Record<string, Picture>; faces: Record<string, Picture>; /** Its page in the book. null: the book has no place for it. */ address: string | null; /** Where it can stand. */ where?: BookPlace[]; /** How rare it is, as the game draws it. */ stars?: number; page: PageContext } = $props();
 	const doubts = collectDoubts();
 	flatten();
 	setPictures(() => small);
@@ -81,7 +82,19 @@
 
 	// ——— How to get it ———
 	const isRecipe = (r: Acquisition) => r.gives === 'recipe';
-	const { buy, made, benches, recipe, levels } = waysOf(item);
+	const ways = waysOf(item);
+	const { buy, recipe, levels } = ways;
+	/** A tool is not made: it gets better. */
+	/* svelte-ignore state_referenced_locally */
+	const isMade = !better && making !== 'never';
+	/* svelte-ignore state_referenced_locally */
+	const made = isMade && making !== 'each' ? ways.made : [];
+	const benches = isMade ? ways.benches : [];
+	/** One way at the station of a festival, and one at all others. */
+	const byStation = made.some((r) => r.ownStation) && made.length === 2;
+	/* svelte-ignore state_referenced_locally */
+	const betterPage = better && pageContext(page.locale, m, better.texts);
+	const isHere = (target: Target | undefined) => target?.state === 'resolved' && target.ref.id === item.id;
 	const others = item.acquisition.flatMap((group) => {
 		for (const words of openOf(group.rows, m)) doubts.put(words, [m.method[group.kind]]);
 		const known = group.rows.filter((r) => !isRecipe(r) && isKnown(r) && (r.via.state === 'resolved' || r.level !== null || !!r.holders?.length));
@@ -90,7 +103,7 @@
 	/** By these it can be had, and nothing says yet from whom or for what. */
 	const unknown = item.acquisition.filter((g) => {
 		const own = g.rows.filter((r) => !isRecipe(r) && !isStandIn(r, item.kind));
-		return own.length > 0 && !(g.kind === 'buy' ? buy.length > 0 : g.kind === 'craft' ? made.length + benches.length > 0 : others.some((o) => o.group === g));
+		return own.length > 0 && !(g.kind === 'craft' && (!isMade || making === 'each')) && !(g.kind === 'buy' ? buy.length > 0 : g.kind === 'craft' ? made.length + benches.length > 0 : others.some((o) => o.group === g));
 	});
 	const character = (id: string): Target => ({ state: 'resolved', ref: { type: 'character', id } });
 	const nameOfThe = (id: string) => page.nameOf({ type: 'character', id }) ?? `#${id}`;
@@ -112,7 +125,8 @@
 			title: m.itemLinks.kind[kind],
 			any: [...new Map(all.filter(isAny).map((l) => [JSON.stringify(l), { labels: l.tags!.filter((t) => t.role !== 'no'), amount: amountOf(l) }])).values()],
 			// What the list of things that are made of it has already is not said again.
-			tiles: eachOnce(all.filter(isTile).map((l): Tile => ({ target: l.target!, amount: amountOf(l) }))).filter((t) => !said.some((o) => nameOf(o.target) === nameOf(t.target) && o.amount === t.amount))
+			// That a thing is for itself says nothing.
+			tiles: eachOnce(all.filter((l) => isTile(l) && !isHere(l.target)).map((l): Tile => ({ target: l.target!, amount: amountOf(l) }))).filter((t) => !said.some((o) => nameOf(o.target) === nameOf(t.target) && o.amount === t.amount))
 		})).filter((g) => g.tiles.length + g.any.length > 0);
 	const linksLeft = (claims: Claim<ItemLink[]>[] | null | undefined) => (claims ?? []).flatMap((c) => { const value = (c.value ?? []).filter((l) => !isTile(l) && !isAny(l)); return value.length > 0 ? [{ ...c, value } as Claim<ItemLink[]>] : []; });
 	function eachOnce(tiles: Tile[]): Tile[] {
@@ -160,7 +174,7 @@
 	</div>
 {/snippet}
 {#snippet madeOf(row: Acquisition, i: number)}
-	<li><div class="who"><span {lang}>{words.materials}{made.length > 1 ? ` ${i + 1}` : ''}</span>{#if times(row.quantity)}<b>{times(row.quantity)}</b>{/if}</div><Slots slots={row.costs ?? []} pictured {page} /></li>
+	<li><div class="who"><span {lang}>{byStation ? words.stations[row.ownStation ? 'own' : 'other'] : `${words.materials}${made.length > 1 ? ` ${i + 1}` : ''}`}</span>{#if times(row.quantity)}<b>{times(row.quantity)}</b>{/if}</div><Slots slots={row.costs ?? []} pictured {page} /></li>
 {/snippet}
 {#snippet sellerOf(seller: BookSeller, nameless: string)}
 	{#if seller.who !== undefined}<Giver who={character(seller.who) as Extract<Target, { state: 'resolved' }>} face={faces[seller.who] ?? null} {page} />
@@ -205,6 +219,30 @@
 					{#each item.acquisition.filter((g) => g.kind === 'buy') as group (group.key)}{@render pages(group, m.method.buy)}{/each}
 				</div>
 			{/if}
+			{#if better && betterPage}
+				<div class="line" data-better>
+					<h3 {lang}>{words.better}</h3>
+					<div>
+						<ol class="ladder">
+							{#each better.grades as { target, use }, i (i)}
+								<li class={{ here: isHere(target) }} aria-current={isHere(target) ? 'true' : undefined}>
+									{#if target}<TargetLink {target} page={betterPage} />{:else}<span {lang}>{words.gradeNames[i]}</span>{/if}
+									{#if use > 0}<small {lang}>{words.byUse.replace('{n}', String(use))}</small>{/if}
+								</li>
+							{/each}
+						</ol>
+						{#if better.lines.length > 0}<p {lang}>{words.thenLines.replace('{grade}', words.gradeNames[better.grades.length - 1] ?? '').replace('{n}', String(better.lines[0]!.length))}</p>{/if}
+						{#each better.lines as steps, l (l)}
+							<ol class="offers">
+								{#each steps as { target, costs }, i (i)}
+									<li class={{ here: isHere(target) }} aria-current={isHere(target) ? 'true' : undefined}><div class="who"><TargetLink {target} page={betterPage} /></div><Slots slots={costs} pictured page={betterPage} /></li>
+								{/each}
+							</ol>
+						{/each}
+					</div>
+				</div>
+			{/if}
+			{#if making === 'each'}<div class="line"><h3>{m.method.craft}</h3><p class="open" {lang}>{words.eachMade}</p></div>{/if}
 			{#if made.length + benches.length > 0}
 				<div class="line">
 					<h3>{m.method.craft}</h3>
@@ -213,7 +251,7 @@
 						{#if made.length > MADE}
 							<li class="others"><details><summary {lang}>{words.see.replace('{n}', String(made.length - MADE))}</summary><ul class="offers">{#each made.slice(MADE) as row, i (i)}{@render madeOf(row, i + MADE)}{/each}</ul></details></li>
 						{/if}
-						{#if made.length > 1}<li class="others open" {lang}>{words.madeApart}</li>{/if}
+						{#if made.length > 1 && !byStation}<li class="others open" {lang}>{words.madeApart}</li>{/if}
 						{#each benches as bench, i (i)}<li><div class="who">{@render sellerOf(bench, words.bench)}</div></li>{/each}
 					</ul>
 				</div>
@@ -415,6 +453,31 @@
 		padding: 0.3rem 0.6rem;
 		border-radius: 0.8rem;
 		background: var(--page, var(--button));
+	}
+	.ladder {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+		list-style-type: '';
+	}
+	.ladder > li {
+		display: grid;
+		align-content: center;
+		padding: 0.4rem 0.6rem;
+		border-radius: 0.8rem;
+		background: var(--page, var(--button));
+	}
+	.ladder ~ p {
+		margin: 0.7rem 0 0.3rem;
+	}
+	.offers + .offers {
+		margin-top: 0.8rem;
+	}
+	.offers > .here,
+	.ladder > .here {
+		outline: 2px solid currentColor;
 	}
 	.offers > .others {
 		display: block;

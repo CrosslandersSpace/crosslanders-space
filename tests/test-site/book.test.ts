@@ -43,8 +43,11 @@ const BOOK: BookSource = {
 		{ id: '9033', kind: 'music', in: [['songs']] },
 		{ id: '9034', kind: 'quests', in: [['others']] },
 		{ id: '9035', kind: 'tools' },
+		{ id: '9037', kind: 'tools', line: '9037' },
 		{ id: '9036', kind: 'supplies', in: [['boosts', 'axe']] }
 	],
+	upgrades: [{ tool: '9035', grades: [{ use: 0 }, { use: 40 }], lines: [['9037']] }],
+	makings: { 9035: 'never', 9030: 'each' },
 	samples: { things: ['11', '9021'] },
 	/** A fish in seven grades in two sets, and a gift that the library takes as it is. */
 	library: { shelves: ['63', '66'], grades: { 61: [0, 1, 2], 64: [3, 4, 5, 6], 67: [null] } },
@@ -77,7 +80,7 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		const f = fixture();
 		withDetails(f);
 		const [pebble] = f.datasets.items as Record<string, unknown>[];
-		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat'], [9024, 'Red dye'], [9025, 'Blue dye'], [9026, 'Carp'], [9027, 'Basket'], [9028, 'Ore'], [9029, 'Fine ore'], [9030, 'Clay'], [9031, 'Coupon'], [9032, 'Bard'], [9033, 'Tune'], [9034, 'Lost key'], [9035, 'Camera'], [9036, 'Made-up tonic']] as const) {
+		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat'], [9024, 'Red dye'], [9025, 'Blue dye'], [9026, 'Carp'], [9027, 'Basket'], [9028, 'Ore'], [9029, 'Fine ore'], [9030, 'Clay'], [9031, 'Coupon'], [9032, 'Bard'], [9033, 'Tune'], [9034, 'Lost key'], [9035, 'Camera'], [9036, 'Made-up tonic'], [9037, 'Better camera']] as const) {
 			(f.datasets.items as unknown[]).push({ ...pebble, id, config_names: [`int_${id}`] });
 			for (const locale of ['en', 'ja']) (f.datasets[`localization/${locale}`] as unknown[]).push({ dataset: 'items', id, field: 'name', key: `IntKey_9${id}`, text: name });
 		}
@@ -252,6 +255,20 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.close();
 	});
 
+	it('shows how a tool gets better in place of what it is made of', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/tools/9037');
+		const line = `document.querySelector('[data-whole-of="9037"] [data-better]')`;
+		await tab.until(line);
+		const said = await tab.run(`${line}.textContent.replace(/\\s+/g, ' ')`);
+		for (const words of [w.better, w.gradeNames[0]!, w.byUse.replace('{n}', '40'), w.thenLines.replace('{grade}', w.gradeNames[1]!).replace('{n}', '1')]) expect(said).toContain(words);
+		// The step that the page is about is marked.
+		expect(await tab.run(`[...${line}.querySelectorAll('[aria-current]')].length`)).toBe(1);
+		await tab.open(`${site.origin}/en/book/materials/9030`);
+		await tab.until(`document.querySelector('[data-whole-of="9030"]')?.textContent.includes(${JSON.stringify(w.eachMade)})`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it.each([WIDE, PHONE])('opens the page of a thing at once, and its cross leads to the list, at $width', { timeout: PATIENCE }, async (size) => {
 		const tab = await visit('/en/book/decor/11', size);
 		await tab.until(`document.querySelector('.broad [data-whole-of="11"]') && document.querySelector('[data-part=stage] [data-look-of="11"]')`);
@@ -280,7 +297,7 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 
 	it('has a list for every kind, with its things and without a mark on what is used up', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book');
-		for (const [kind, ids, marks] of [['tools', ['9035'], 0], ['materials', ['9028', '9029', '9030'], 0], ['currencies', ['9031'], 0], ['supplies', ['9036'], 0], ['dyes', ['9024', '9025'], 2], ['emotes', ['9032'], 1], ['music', ['9033'], 1], ['gifts', ['9027'], 1], ['quests', ['9034'], 0]] as const) {
+		for (const [kind, ids, marks] of [['tools', ['9035', '9037'], 0], ['materials', ['9028', '9029', '9030'], 0], ['currencies', ['9031'], 0], ['supplies', ['9036'], 0], ['dyes', ['9024', '9025'], 2], ['emotes', ['9032'], 1], ['music', ['9033'], 1], ['gifts', ['9027'], 1], ['quests', ['9034'], 0]] as const) {
 			await tab.open(`${site.origin}/en/book/${kind}`);
 			await tab.until(`document.querySelector('[data-part=list] [data-id]')`);
 			expect(await shown(tab), kind).toEqual([...ids]);

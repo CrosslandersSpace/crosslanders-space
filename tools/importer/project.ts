@@ -660,6 +660,7 @@ export function project(
 						})
 					}),
 					...(a.gives === 'recipe' && { gives: a.gives }),
+					...(a.method === 'craft' && a.station != null && { ownStation: true as const }),
 					...(a.price_for === 'shops_without_own_price' && { anyShop: true as const }),
 					...(a.price_for === 'shops_without_own_price' && a.gives !== 'recipe' && unsoldKind && { noShopOfKind: true as const }),
 					...(a.shop_reason != null && { shopReason: a.shop_reason }),

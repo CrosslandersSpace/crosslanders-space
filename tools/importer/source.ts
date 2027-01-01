@@ -154,7 +154,7 @@ const items = object({
 			price_for: optional(nullable(oneOf(['named_shop', 'shops_without_own_price']))),
 			shop_reason: optional(nullable(oneOf(SHOP_REASONS))),
 			quantity_in_client: inClient,
-			station: ignored
+			station: optional(nullable(key))
 		})
 	),
 	sell: list(object({ item: ignored, option: count, costs: list(cost) })),

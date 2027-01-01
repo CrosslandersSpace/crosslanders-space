@@ -160,6 +160,8 @@ export type Acquisition = {
 	holders?: Holder[];
 	/** The price buys the recipe that makes the item, not the item. Absent: the item, or the export does not tell them apart. */
 	gives?: 'recipe';
+	/** Only of making: it asks for this at a station of its own, one of a festival. Absent: everywhere else it is made. */
+	ownStation?: true;
 	/** The price is the one of all shops without their own. That any shop sells it is not said. */
 	anyShop?: true;
 	/** Only with `anyShop`, and never of a recipe: no shop of the release is known to sell any thing of the same kind and, where it has one, of the same tier. Not that none does. */

@@ -25,6 +25,16 @@ const itemOf = ({ projection }: Awaited<ReturnType<typeof load>>, id = '11') => 
 const to = (type: string, id: string) => ({ state: 'resolved', ref: { type, id } });
 const opened = (kind: string, more: Row = {}) => ({ goods: [good(11, { opened_by: { kind, ...more } })] });
 
+it('keeps that a thing is made at a station of its own, and not its name', async () => {
+	const result = await load([reading('int_shop', { goods: [good(12)] })], (f) => {
+		const [stone] = f.datasets.items as { id: number; acquisition: Row[] }[];
+		const way = (method: string, station: string | null) => ({ method, via_kind: null, via: null, via_id: null, match: null, level: null, quantity: null, reward_table: null, station, costs: [] });
+		stone!.acquisition = [way('craft', 'int_festival_bench'), way('craft', null), way('buy', 'int_trader')];
+	});
+	expect(result.report.status).toBe('accepted');
+	expect(itemOf(result).acquisition.map((a) => a.ownStation)).toEqual([true, undefined, undefined]);
+	expect(JSON.stringify(result.projection)).not.toMatch(/int_/);
+});
 describe('what was read in shops', () => {
 	it('stands at the thing, with who sells it and whether it changes', async () => {
 		const result = await load([reading('int_shop', { goods: [good(12), good(11, { rotates: true })] })]);
