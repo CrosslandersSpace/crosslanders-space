@@ -10,7 +10,8 @@ import type { Shown } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { click, eye, look, openItem, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
-import { lightOn, lit, reaches, SEASON } from '../../src/viewer/light.ts';
+import { BLOOM, lightOn, lit, reaches } from '../../src/viewer/light.ts';
+import { GRADES, SEASON } from '../../src/lib/season.ts';
 import { risenAt, type Sheet } from '../../src/viewer/sheets.ts';
 
 const PATIENCE = 120_000;
@@ -142,9 +143,10 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		// On the upper side of the plate. What spreads over the picture is a little more light, nearly the same in all these points.
 		const spots = ([[0, 0], [0.15, 0], [0.25, 0.1], [0.35, 0], [0.4, 0.2], [-0.4, 0.3]] as const).map(([x, z]) => ({ here: at(x, 0.05, z), falls: light.strength * reaches(Math.hypot(x, 0.25, z), light) }));
 		const night = lightOn({ night: true });
-		const grey = ((120 / 255 + 0.055) / 1.055) ** 2.4;
-		const off = (more: number) => Math.max(...spots.flatMap(({ here, falls }) => lit([120 / 255, 120 / 255, 120 / 255], night.map((n) => n + falls + more / grey) as Colour, SEASON, true).map((c, i) => Math.abs(c * 255 - here[i]!))));
-		const least = Math.min(...Array.from({ length: 41 }, (_, i) => off(i / 400)));
+		// It has the colour of what it comes from: the moonlight and about half of the lamp, each channel as much of it as the bells take.
+		const spread = night.map((n, c) => (n + light.strength / 2) * BLOOM.bells.reduce((sum, { strong }) => sum + strong[c as 0 | 1 | 2], 0));
+		const off = (more: number) => Math.max(...spots.flatMap(({ here, falls }) => lit([120 / 255, 120 / 255, 120 / 255], night.map((n, c) => n + falls + more * spread[c]!) as Colour, GRADES[SEASON], true).map((c, i) => Math.abs(c * 255 - here[i]!))));
+		const least = Math.min(...Array.from({ length: 41 }, (_, i) => off(i / 40)));
 		expect(least, JSON.stringify(spots)).toBeLessThan(6);
 		expect(spots[0]!.here[1]).toBeGreaterThan(spots.at(-1)!.here[1] + 20);
 		// Beside the plate there is at most what spreads, so nothing that is as bright as the plate near by.

@@ -17,7 +17,8 @@ import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, re
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, shiningAt, spreads, STRONG, wavingAt } from '../../src/viewer/light.ts';
+import { coloursIn, GRADES, inSeason, isSeasonTable, SEASON, SEASON_NAMES, type SeasonName } from '../../src/lib/season.ts';
+import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, NIGHT, OWN, reaches, shiningAt, spreads, STRONG, wavingAt } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
 import { tooMuch } from '../../tools/test-site/build.ts';
@@ -608,6 +609,84 @@ describe('the folder of the makers', () => {
 	});
 });
 
+describe('the seasons', () => {
+	const year = (make: (name: SeasonName) => unknown) => Object.fromEntries(SEASON_NAMES.map((name) => [name, make(name)]));
+	const table = { seasons: GRADES, colours: { c1: year(() => [0.1, 0.2, 0.3]) } };
+	it('are six, and the site has one of them', () => {
+		expect([SEASON_NAMES.length, SEASON_NAMES.includes(SEASON)]).toEqual([6, true]);
+	});
+	it('have a table that is refused with one missing, one unknown, another grade or a colour that is none', () => {
+		expect(isSeasonTable(table)).toBe(true);
+		const { spring, ...others } = table.colours.c1;
+		expect(spring).toBeDefined();
+		for (const wrong of [
+			{ ...table, seasons: undefined },
+			{ ...table, seasons: { ...GRADES, monsoon: GRADES.spring } },
+			{ ...table, seasons: { ...GRADES, winter: GRADES.spring } },
+			{ ...table, colours: { c1: others } },
+			{ ...table, colours: { c1: { ...others, monsoon: [0, 0, 0] } } },
+			{ ...table, colours: { c1: year(() => [0, 0]) } },
+			{ ...table, colours: { c1: year(() => [0, -1, 0]) } },
+			{ ...table, colours: { 'A long Name': table.colours.c1 } }
+		]) expect(isSeasonTable(wrong), JSON.stringify(wrong).slice(0, 200)).toBe(false);
+	});
+	it('have lines: one for the table, and a picture can be of one of them', () => {
+		const all = { about: { type: 'season', id: 'all' }, use: 'season', file: FILE, media: 'application/json', bytes: 9 };
+		const picture = { about: line.about, use: 'picture', file: FILE, media: 'image/webp', bytes: 9, width: 256, height: 256 };
+		expect([all, picture, ...SEASON_NAMES.map((season) => ({ ...picture, season }))].map(problemOfLine)).toEqual(Array(8).fill(null));
+		expect([{ ...all, about: line.about }, { ...all, media: 'image/webp' }, { ...picture, season: 'monsoon' }, { ...picture, seasons: 6 }, { ...line, season: 'winter' }].map(problemOfLine)).toEqual(['about', 'media', 'season', 'seasons', 'season']);
+		const { index } = indexOf([all, { ...picture, season: SEASON }] as never, () => []);
+		expect([index.season, index.pictures['item|2']![0]]).toEqual([FILE, picture]);
+	});
+	it('take their own pictures, and of a form without one those that are for all', () => {
+		const all = [['a', 'spring'], ['a', 'winter'], ['a', undefined], ['b', undefined], ['c', 'spring'], ['d', 'winter'], ['d', 'winter']] as [string, SeasonName | undefined][];
+		const take = (now: SeasonName) => { const { kept, lost } = inSeason(all, ([form]) => form, ([, season]) => season, now); return [kept.map(([form, season]) => `${form} ${season ?? 'all'}`), lost]; };
+		expect(take('winter')).toEqual([['a winter', 'b all', 'd winter', 'd winter'], ['c']]);
+		expect(take('spring')).toEqual([['a spring', 'b all', 'c spring'], ['d']]);
+		expect(take('summer')).toEqual([['a all', 'b all'], ['c', 'd']]);
+	});
+	it('name the colours that a material asks for', () => {
+		expect([coloursIn({ colour: 'c1' }), coloursIn({ colours: ['c1', 'c2', 'c3'], weights: 4 }), coloursIn({ cliffs: ['c4'], grass: ['c5'] })]).toEqual([['c1'], ['c1', 'c2', 'c3'], ['c4', 'c5']]);
+	});
+	describe('in the folder of the makers', () => {
+		const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+		const text = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+		const WEBP = (n: number) => Uint8Array.from([...new TextEncoder().encode('RIFF0000WEBP'), n]);
+		async function read(files: { line: object; bytes: Uint8Array; ending: string }[]) {
+			const root = await mkdtemp(join(tmpdir(), 'space-seasons-'));
+			try {
+				await writeFile(join(root, 'assets.jsonl'), files.map(({ line: l, bytes }) => JSON.stringify({ ...l, file: hash(bytes), bytes: bytes.length })).join('\n'));
+				for (const { bytes, ending } of files) {
+					await mkdir(join(root, 'files', hash(bytes).slice(0, 2)), { recursive: true });
+					await writeFile(join(root, 'files', hash(bytes).slice(0, 2), `${hash(bytes)}.${ending}`), bytes);
+				}
+				return await readAssets([root], sample);
+			} finally {
+				await rm(root, { recursive: true, force: true });
+			}
+		}
+		const leaf = (season: object) => { const made = model([{ least: [0, 0, 0], most: [1, 1, 1], material: 0, colour: 0 }], [strip([[1, 2, 3]])], 1, { season }, { sheet: strip([[1, 1, 1]]), width: 1, told: true }); return { line: { ...line, triangles: made.triangles, box: made.box, dye: [] }, bytes: made.bytes, ending: 'glb' }; };
+		const colours = (content: unknown) => ({ line: { about: { type: 'season', id: 'all' }, use: 'season', media: 'application/json' }, bytes: text(content), ending: 'json' });
+		const picture = (n: number, season?: string) => ({ line: { about: line.about, use: 'picture', media: 'image/webp', width: 256, height: 256, ...(season && { season }) }, bytes: WEBP(n), ending: 'webp' });
+		it('a model is refused that asks for a colour which the table does not have', async () => {
+			expect((await read([leaf({ colour: 'c1' }), colours(table)])).problems).toEqual([]);
+			expect((await read([leaf({ colours: ['c1', 'c1', 'c7'], weights: 1 }), colours(table)])).problems).toEqual([expect.stringMatching(/^colours of the seasons: 1 are missing, the first c7 of /)]);
+			expect((await read([leaf({ colour: 'c1' })])).problems).toHaveLength(1);
+		});
+		it('a table that is none is refused', async () => {
+			expect((await read([colours({ ...table, seasons: { spring: GRADES.spring } })])).problems).toEqual([expect.stringMatching(/not a file for season$/)]);
+		});
+		it('the pictures of other seasons are not among the files', async () => {
+			const other = SEASON_NAMES.find((name) => name !== SEASON)!;
+			const found = await read([picture(1, other), picture(2, SEASON), picture(3)]);
+			expect([found.problems, found.files.length, found.index.pictures['item|2']!.map((p) => p.file)]).toEqual([[], 1, [hash(WEBP(2))]]);
+			const without = await read([picture(1, other), picture(3)]);
+			expect([without.problems, without.index.pictures['item|2']!.map((p) => p.file)]).toEqual([[], [hash(WEBP(3))]]);
+			expect((await read([picture(1, other)])).problems).toEqual(['no picture for this season: 1, the first item 2, 1']);
+		});
+	});
+});
+
 describe('fewer files', () => {
 	const picture = (id: string, n: string, width: number, variant?: number) => ({ about: { type: 'item', id }, use: 'picture', media: 'image/webp', file: n.repeat(64), bytes: 5, width, height: width, ...(variant && { variant }) });
 	const shape = (id: string, variant?: number) => ({ ...line, about: { type: 'item', id }, ...(variant && { variant }) });
@@ -675,7 +754,7 @@ describe('pictures of a thing in several forms', () => {
 describe('the light of the 3D view', () => {
 	/** Colours of dyes, and what the running game showed of them in its menus, in winter. The measured tone was fitted to furniture in the sun; the worn things below were not part of that. The read one is fitted to none of them. */
 	type Colour = [number, number, number];
-	const read = (dye: Colour, drawn: Colour, how: Parameters<typeof lightOn>[0] = {}) => lit(dye.map((c) => c / 255) as Colour, lightOn({ ...how, season: SEASONS.winter }), SEASONS.winter).map((c, i) => Math.abs(c - drawn[i]! / 255));
+	const read = (dye: Colour, drawn: Colour, how: Parameters<typeof lightOn>[0] = {}) => lit(dye.map((c) => c / 255) as Colour, lightOn(how), GRADES.winter).map((c, i) => Math.abs(c - drawn[i]! / 255));
 	const away = (dye: Colour, drawn: Colour, ...how: [Colour?, number?]) => measured(dye.map((c) => c / 255) as Colour, ...how).map((c, i) => Math.abs(c - drawn[i]! / 255));
 	it.each<[Colour, Colour]>([
 		[[87, 27, 33], [128, 12, 33]],
@@ -735,16 +814,16 @@ describe('the light of the 3D view', () => {
 		expect(all.at(-1)).toBeLessThan(1);
 	});
 	it('gets brighter without a step in every season, but for less than one can see where the grades of dark and middle colours meet', () => {
-		for (const [name, season] of Object.entries(SEASONS)) for (const sunny of [true, false]) {
-			const all = Array.from({ length: 256 }, (_, i) => lit([i / 255, i / 255, i / 255], lightOn({ sunny, season }), season));
+		for (const [name, season] of Object.entries(GRADES)) for (const sunny of [true, false]) {
+			const all = Array.from({ length: 256 }, (_, i) => lit([i / 255, i / 255, i / 255], lightOn({ sunny }), season));
 			for (let i = 1; i < all.length; i++) for (const c of [0, 1, 2]) expect(all[i]![c]! - all[i - 1]![c]!, `${name} ${i}`).toSatisfy((d: number) => d > -0.001 && d < 0.05);
 		}
 	});
 	it('has the moon in the place of the sun by night, and nothing of the light and the grade of the preview', () => {
-		const shown = (light: Colour) => lit([0.6, 0.6, 0.6], light, SEASONS.spring, true);
+		const shown = (light: Colour) => lit([0.6, 0.6, 0.6], light, GRADES.spring, true);
 		const [moon, shade] = [lightOn({ night: true }), lightOn({ night: true, sunny: false })] as [Colour, Colour];
-		expect(shade).toEqual(SEASONS.spring.night.horizon);
-		for (const c of [0, 1, 2] as const) expect(moon[c] - shade[c]).toBeCloseTo(SEASONS.spring.night.sun[c]);
+		expect(shade).toEqual(NIGHT.horizon);
+		for (const c of [0, 1, 2] as const) expect(moon[c] - shade[c]).toBeCloseTo(NIGHT.sun[c]);
 		// Blue, and darker than by day, in the shade much more so.
 		for (const light of [moon, shade]) expect(shown(light)).toEqual(shown(light).toSorted((a, b) => a - b));
 		const day = [lit([0.6, 0.6, 0.6]), lit([0.6, 0.6, 0.6], lightOn({ sunny: false }))] as const;
@@ -753,7 +832,7 @@ describe('the light of the 3D view', () => {
 		expect(mean(shown(shade))).toBeLessThan(mean(day[1]));
 		expect(mean(shown(moon)) - mean(shown(shade))).toBeGreaterThan(0.2);
 		const dark = [0.05, 0.05, 0.05] as Colour;
-		expect(lit(dark, [1, 1, 1], SEASONS.spring, true)[1]).toBeLessThan(lit(dark, [1, 1, 1])[1]);
+		expect(lit(dark, [1, 1, 1], GRADES.spring, true)[1]).toBeLessThan(lit(dark, [1, 1, 1], GRADES.spring)[1]);
 	});
 	it('spreads the more of a light the brighter it is, at most all of it, and only a part of that over the picture', () => {
 		expect(spreads([0, 0, 0])).toEqual([0, 0, 0]);
