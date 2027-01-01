@@ -3,6 +3,8 @@ import {
 	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
+import { flowingOf, flowOf } from './flowing.ts';
+import { movementOf, movingOf } from './moving.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
@@ -75,6 +77,8 @@ const times = (by: number, c: Three): Three => [c[0] * by, c[1] * by, c[2] * by]
 const NOON = { sky: [0.460653, 0.689799, 1], horizon: [0.134289, 0.111898, 0.171875], ground: [0.252772, 0.364583, 0.053609], sun: times(1.7, [0.901042, 0.833525, 0.680474]) } as const;
 /** From dusk to dawn, in the world: the moon is in the place of the sun and as strong as it. */
 const NIGHT = { sky: [0.129117, 0.374633, 0.627604], horizon: [0.053738, 0.214011, 0.491319], ground: [0.152808, 0.403358, 0.512153], sun: times(1.7, [0.266152, 0.590553, 0.675347]) } as const;
+/** How bright the colour of the moon is without the strength of its light: what some leaves shine by. */
+const MOONLIT = (0.2126 * NIGHT.sun[0] + 0.7152 * NIGHT.sun[1] + 0.0722 * NIGHT.sun[2]) / 1.7;
 const ONE: Three = [1, 1, 1];
 export const SEASONS = {
 	spring: { ...NOON, saturation: times(1.05, [1.15, 1.1498, 1.1498]), gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]), night: NIGHT },
@@ -234,6 +238,23 @@ export type Painted = {
 	up: boolean;
 };
 const PAINTS = 2;
+/**
+ * Light of its own (glTF `extras`), read from the game. `shines`: a linear colour in the place of all light around it, that
+ * goes evenly up to `more` above itself and back, `often` times a second. `moon`: by night it gives so many times the
+ * brightness of the moon's colour of its own colour, besides the moonlight itself.
+ */
+export type OwnLight = { shines?: { rgb: Three; more: number; often: number }; moon?: number };
+const ownLightOf = ({ shines, moon = 0 }: OwnLight) => ({
+	shinesIn: { value: new Vector4(...(shines?.rgb ?? [0, 0, 0]), shines ? 1 : 0) },
+	shinesMore: { value: new Vector2(shines?.more ?? 0, shines?.often ?? 0) },
+	moonlit: { value: moon }
+});
+/** What a light of its own that comes and goes is at a moment, in parts of its least. The same as in `BODY` below. */
+export const shiningAt = (seconds: number, { more, often }: { more: number; often: number }): number => 1 + more * (0.5 + 0.5 * Math.sin(2 * Math.PI * often * seconds));
+/** What a light is at a moment whose brightness comes and goes in `waves`, in parts of its middle. */
+export const wavingAt = (seconds: number, waves: [much: number, often: number][] = []): number => waves.reduce((all, [much, often]) => all * (1 + much * Math.sin(often * seconds)), 1);
+/** Whether something of this material changes with time. */
+export const isStirring = (material: Material): boolean => movingOf(material) !== undefined || flowingOf(material) !== undefined || ((material.userData as OwnLight).shines?.more ?? 0) > 0;
 /** The parts of a program that lay it over the colour. The numbers are uniforms, so that few programs are needed. */
 function paintingOf(painted: Painted | undefined) {
 	const { layers = [], ink = null, up = false } = painted ?? {};
@@ -325,6 +346,10 @@ uniform float glossTimes[${PARTS_MOST}];
 uniform vec2 givenOff;
 uniform vec4 edge;
 uniform vec4 mirrored;
+uniform float seconds;
+uniform vec4 shinesIn;
+uniform vec2 shinesMore;
+uniform float moonlit;
 /** 0 below the edge, 1 above it; between them only as much as one point of the picture is wide. */
 float past(float edge, float value) {
 	float wide = clamp(fwidth(value), 0.0001, 0.1);
@@ -495,6 +520,8 @@ vec3 toSun = sunAbove ? upwards : normal;
 	#ifdef USE_EMISSIVEMAP
 		given += 2.0 * mix(colour + 0.2, mirrored.rgb, mirrored.a) * around(reflect(-toEye, outer)) * (asRead ? ${byTime('ground')} : ${vec(AROUND.ground)}) * of.x;
 	#endif
+	if (shinesIn.a > 0.0) given = shinesIn.rgb * (1.0 + shinesMore.x * (0.5 + 0.5 * sin(${n(2 * Math.PI)} * shinesMore.y * seconds)));
+	else if (night > 0.0) given += colour * moonlit * ${n(MOONLIT)};
 	float alpha = diffuseColor.a;
 	// What glows by itself: the game makes all light but that of the sun so many times as strong.
 	float shining = 1.0;
@@ -651,6 +678,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		spreadHere: { value: null as WebGLRenderTarget['texture'] | null },
 		isSpread: { value: false },
 		asRead: { value: who === 'thing' },
+		seconds: { value: 0 },
+		stirs: { value: false },
 		lampOn: { value: 0 },
 		lampAt: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
 		lampColour: { value: Array.from({ length: LAMPS }, () => new Color()) },
@@ -674,9 +703,11 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
 		if (!glosses.has(material)) glosses.set(material, glossOf(material.userData.gloss));
 		const over = paintingOf(material.userData.painted);
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), over.uniforms);
-		shader.vertexShader = shader.vertexShader.replace('void main() {', `${over.vertex.head}\nvoid main() {\n${over.vertex.body}`);
-		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\n${over.head}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}\n${over.body}`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
+		const moved = movementOf(movingOf(material));
+		const flow = flowOf(flowingOf(material), vec(times(1 / 1.7, SEASON.sun)));
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), ownLightOf(material.userData), over.uniforms, moved.uniforms, flow.uniforms);
+		shader.vertexShader = shader.vertexShader.replace('void main() {', `${over.vertex.head}\n${moved.head}\n${flow.vertex.head}\nvoid main() {\n${over.vertex.body}\n${flow.vertex.body}`).replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${moved.body}`);
+		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\n${over.head}\n${flow.head}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}\n${over.body}\n${flow.body}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${flow.normal}`).replace('#include <opaque_fragment>', BODY.replace('if (phase == 6)', `${flow.light}\n\tif (phase == 6)`)).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
 	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });
@@ -774,7 +805,7 @@ void main() {
 		ready.add(material);
 		material.onBeforeCompile = (shader) => patch(shader, material);
 		// Materials with other pictures over their colour have another program.
-		material.customProgramCacheKey = () => paintingOf(material.userData.painted).key;
+		material.customProgramCacheKey = () => `${paintingOf(material.userData.painted).key} ${movementOf(movingOf(material)).key} ${flowOf(flowingOf(material), '').key}`;
 		material.needsUpdate = true;
 	};
 	/**
@@ -994,6 +1025,11 @@ void main() {
 		/** From the next drawing on: the moon instead of the sun. */
 		night(dark: boolean): void {
 			night = dark;
+		},
+		/** From the next drawing on: what moves by itself is where it is after so many seconds. null: at rest. */
+		moment(seconds: number | null): void {
+			uniforms.stirs.value = seconds !== null;
+			uniforms.seconds.value = seconds ?? 0;
 		},
 		/** From the next drawing on, by day and by night alike. null: none, and what glows with them is off. */
 		lamps(to: Lamps | null): void {

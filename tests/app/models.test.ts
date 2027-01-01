@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
-import { parted } from '../../src/viewer/turning.ts';
+import { rippled, swayed } from '../../src/viewer/moving.ts';
+import { parted, swungAt } from '../../src/viewer/turning.ts';
 import { LIFT, NEAR, otherSide, readLook, START, START_BELOW, START_PERSON, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
 import { dyedShare, dyedSide, type Face } from '../../src/lib/models/side.ts';
 import { filesOf, wear } from '../../src/lib/models/outfit.ts';
@@ -15,7 +16,7 @@ import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, re
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, spreads, STRONG } from '../../src/viewer/light.ts';
+import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, shiningAt, spreads, STRONG, wavingAt } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
 import { tooMuch } from '../../tools/test-site/build.ts';
@@ -68,6 +69,14 @@ describe('the line of a file', () => {
 		expect([{ ...lamp, model: 'x' }, { ...lamp, switch: 1 }, { ...lamp, fade: -1 }, { ...lamp, glow: [{ material: 1 }] }, { ...lamp, lights: [{ ...lamp.lights[0], radius: 0 }] }, { ...lamp, flames: [{ kind: 'spark', at: [0, 0, 0] }] }].map(problemOfLine)).toEqual(['model', 'switch', 'fade', 'glow', 'lights', 'flames']);
 		expect([{ ...flame, kind: 'spark' }, { ...flame, noise: { ...picture, media: 'image/png' } }, { ...flame, bands: [] }, { ...flame, top: [-1, 0, 0] }, { ...flame, erode: null }, { ...flame, stands_on_point: false }, { ...flame, size: [0, 1] }].map(problemOfLine)).toEqual(['about', 'noise', 'bands', 'colour', 'noise', 'stands_on_point', 'size']);
 	});
+	it('of a lamp may say how its light comes and goes', () => {
+		const waves = [[0.5, 1], [0.2, 9]] as [number, number][];
+		const fire = { ...lamp, lights: [{ ...lamp.lights[0], waves }] };
+		expect(problemOfLine(fire)).toBeNull();
+		expect(indexOf([fire as never], () => []).index.lamps[FILE]!.lights[0]!.waves).toEqual(waves);
+		expect([[[2, 1]], [[0.5]], 'x'].map((wrong) => problemOfLine({ ...lamp, lights: [{ ...lamp.lights[0], waves: wrong }] }))).toEqual(['lights', 'lights', 'lights']);
+		expect([wavingAt(0, waves), wavingAt(7), wavingAt(Math.PI / 2, waves)]).toEqual([1, 1, expect.closeTo(1.5 * 1.2)]);
+	});
 	it('of a lamp is found by the file of its model, without the words of the makers', () => {
 		const { index } = indexOf([lamp as never, flame as never], () => []);
 		expect(index.lamps[FILE]!.lights).toEqual([{ at: [0, 1, 0], colour: [1, 0.9, 0.5], strength: 1, radius: 2.5, exponent: 1 }]);
@@ -80,6 +89,18 @@ describe('the line of a file', () => {
 		const { size, about, use, model, ...kept } = turning;
 		expect([size.length, about, use]).toEqual([3, line.about, 'turn']);
 		expect(indexOf([turning as never], () => []).index.turns).toEqual({ [model]: kept });
+	});
+	it('may say that parts swing as well, and is refused where that is no swing', () => {
+		const swing = { axis: [1, 0, 0], at: [0, 2, 0], arc: 0.2, often: 0.5, uneven: 0.03, inside: true, parts: [{ primitive: 0, triangles: [[0, 4]] }] };
+		expect(problemOfLine({ ...turning, swing })).toBeNull();
+		expect(indexOf([{ ...turning, swing } as never], () => []).index.turns[FILE]!.swing).toEqual(swing);
+		expect([{ axis: [0, 0, 0] }, { at: 1 }, { arc: 2 }, { often: -1 }, { uneven: '1' }, { inside: undefined }, { parts: [] }].map((change) => problemOfLine({ ...turning, swing: { ...swing, ...change } }))).toEqual(Array(7).fill('swing'));
+	});
+	it('swings to both sides, and begins in the middle', () => {
+		const swing = { arc: 0.2, often: 0.5 };
+		expect(swungAt(0, swing)).toBeCloseTo(0);
+		expect([Math.PI, 3 * Math.PI].map((t) => swungAt(t, swing))).toEqual([expect.closeTo(-0.2), expect.closeTo(0.2)]);
+		expect(swungAt(0, { ...swing, uneven: 0.1 })).toBeCloseTo(0.1 * Math.sin(0.4 * Math.PI ** 2));
 	});
 	it('of turning parts cuts the triangles in two, and none gets lost', () => {
 		const index = Array.from({ length: 30 }, (_, i) => i);
@@ -94,6 +115,32 @@ describe('the line of a file', () => {
 	it('leaves out what is not there for readers', () => {
 		const { index, leftOut } = indexOf([line as AssetLine], () => null);
 		expect([index, leftOut]).toEqual([NO_ASSETS, 1]);
+	});
+});
+
+describe('points that move by themselves', () => {
+	const sway = { along: [0, 0, -1] as [number, number, number], much: 0.1, often: 0.2, speed: 0.5 };
+	it('go along the wind alone, never farther than they may, and stand where they take no part', () => {
+		const at: [number, number, number] = [0.3, 1, -0.4];
+		const far = Array.from({ length: 200 }, (_, i) => swayed(at, 0.5, sway, i / 20));
+		expect(far.every(([x, y]) => x === at[0] && y === at[1])).toBe(true);
+		const way = far.map(([, , z]) => z - at[2]);
+		expect(Math.max(...way)).toBeCloseTo(0.05, 2);
+		expect(Math.min(...way)).toBeCloseTo(-0.05, 2);
+		expect(swayed(at, 0, sway, 3)).toEqual(at);
+	});
+	it('go in a wave: at the origin the numbers are those of the formula', () => {
+		const wave = 2 * Math.PI * (-0.5 - 0.5 * Math.sin(2 * Math.PI * 0.05));
+		expect(swayed([0, 0, 0], 1, sway, 1)[2]).toBeCloseTo(-0.1 * Math.sin(wave));
+	});
+	it('ripple along the thing, as far as the corner says', () => {
+		const ripple = { about: [0, 0, 1] as [number, number, number], often: 0.5, speed: 1 };
+		expect([0, 0.5, 1, 1.5].map((t) => rippled([0, 0, 0], 0.3, ripple, t))).toEqual([0, 0.3, 0, -0.3].map((n) => expect.closeTo(n)));
+		expect(rippled([5, 5, 1], 0.3, ripple, 0)).toBeCloseTo(0.3);
+	});
+	it('shine evenly up to the most and back', () => {
+		const seen = [0, 1, 2, 3].map((t) => shiningAt(t, { more: 0.4, often: 0.25 }));
+		expect(seen).toEqual([1.2, 1.4, 1.2, 1].map((n) => expect.closeTo(n)));
 	});
 });
 

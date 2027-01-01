@@ -12,7 +12,7 @@ import { openActing } from './acting.ts';
 import { openSamples, tintsOf } from './samples.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
-import { MOVING, openLight, type Quality, RESTING, SUN } from './light.ts';
+import { isStirring, MOVING, openLight, type Quality, RESTING, SUN, wavingAt } from './light.ts';
 import { openMarks } from './marks.ts';
 import { openTurner, type Turner } from './turning.ts';
 
@@ -117,6 +117,10 @@ export function openStage(canvas: HTMLCanvasElement) {
 	let going: Turner[] = [];
 	let gone = 0;
 	let last = 0;
+	/** Something of what is shown moves by itself, as in the wind. `blown`: seconds of that, `tired`: drawing is too slow for it. */
+	let stirring = false;
+	let blown = 0;
+	let tired = false;
 	/** How much of the lamp there is, on its way to on or off. */
 	let lit = 0;
 	/** The first thing with a lamp, and how high it hangs. */
@@ -276,25 +280,30 @@ export function openStage(canvas: HTMLCanvasElement) {
 		/** About a point of the screen, wherever it is seen from. */
 		const wide = (away / height) * 0.9;
 		light.night(room.dark);
-		light.lamps({ on: lit, lamps: (lamp?.of.lights ?? []).map(({ at, colour, strength, radius, exponent, gloss }) => ({ at: new Vector3(...at).setY(at[1] + lamp!.up), colour: new Color(...colour).multiplyScalar(strength), radius, exponent, ...(gloss !== undefined && { gloss }) })) });
+		const lights = lamp?.of.lights ?? [];
+		const since = !room.calm && lights.some(({ waves }) => waves) ? performance.now() / 1000 : null;
+		light.lamps({ on: lit, lamps: lights.map(({ at, colour, strength, radius, exponent, gloss, waves }) => ({ at: new Vector3(...at).setY(at[1] + lamp!.up), colour: new Color(...colour).multiplyScalar(strength * (since === null ? 1 : wavingAt(since, waves))), radius, exponent, ...(gloss !== undefined && { gloss }) })) });
 		const over = () => {
 			marks.draw(renderer, camera, wide);
 			flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
 		};
-		if (going.length > 0) {
+		if (going.length > 0 || stirring) {
 			const time = performance.now();
 			// After a pause it goes on where it was.
-			if (room.moving) gone += Math.min(time - last, 200) / 1000;
+			const since = Math.min(time - last, 200) / 1000;
 			last = time;
+			if (room.moving) gone += since;
+			if (!tired) blown += since;
 			for (const { turnTo } of going) turnTo(gone);
 		}
+		light.moment(room.calm ? null : blown);
 		setSun();
 		light.draw(camera, bounds, floorAt, MOVING);
 		over();
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
-		if ((room.moving && going.length > 0) || (!room.calm && lit > 0 && flames.any())) {
+		if ((room.moving && going.length > 0) || (!room.calm && ((lit > 0 && flames.any()) || (stirring && !tired)))) {
 			canvas.dataset.still = '';
 			flicker();
 			return;
@@ -317,7 +326,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 	let slow = 0;
 	let pace = TURNS;
 	function flicker(): void {
-		const pause = room.moving && going.length > 0 ? pace : FLICKER;
+		const pause = (room.moving && going.length > 0) || (stirring && !tired) ? pace : FLICKER;
 		later = window.setTimeout(() => {
 			frame = requestAnimationFrame(async () => {
 				const { top, bottom } = canvas.getBoundingClientRect();
@@ -332,7 +341,9 @@ export function openStage(canvas: HTMLCanvasElement) {
 				if (room.moving && going.length > 0) return;
 				slow = took > FLICKER / 2 ? slow + 1 : 0;
 				if (slow < 5 || room.calm) return;
-				room = { ...room, calm: true };
+				// What the wind moves stays where it is just now.
+				if (stirring && !tired) [tired, slow] = [true, 0];
+				else room = { ...room, calm: true };
 				draw();
 			});
 		}, pause);
@@ -435,6 +446,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			}
 		}
 		lamp = null;
+		stirring = false;
 		fills = false;
 		others = [];
 		worn = [];
@@ -540,7 +552,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 		if (mine !== asked) return look;
 		lamp = own ? { of: own, up } : null;
 		going = who ? [] : turning;
-		if (made !== from) gone = 0;
+		stirring = all.some(({ thing }) => [...thing.materials.values()].some(({ material }) => isStirring(material)));
+		if (made !== from) [gone, blown, tired, slow] = [0, 0, false, 0];
 		side = from.side ?? 0;
 		bounds.translate(new Vector3(0, up, 0));
 		alone.copy(bounds);

@@ -1,7 +1,9 @@
-import { type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, NoColorSpace, RepeatWrapping, type Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Colouring } from '../lib/models/outfit.ts';
 import type { Painted } from './light.ts';
+import { type Flowing, type Flows, flowingOf, picturesOf } from './flowing.ts';
+import { type Moves, type Moving, movingOf } from './moving.ts';
 
 /** A material of a file, by its number, with the picture and the colour that it came with. */
 export type Loadable = { material: MeshStandardMaterial; own: Texture | null; colour: Color };
@@ -23,7 +25,29 @@ type Told = {
 	/** `plain`: its numbers are not colours in sRGB. */
 	ink?: { texture: number; uv: [number, number]; paint: [number, number][]; steps: [number, number, number]; edge: number; line: [number, number, number]; under?: true; plain?: true };
 	up?: true;
+	moves?: Moves;
+	flows?: Flows;
 };
+/** What a part is in, in metres: its places are numbers of its own. */
+const gridOf = ({ matrixWorld: { elements: at } }: Mesh) => new Vector4(at[12], at[13], at[14], at[0]);
+async function flowingIn({ flows }: Told, part: Mesh, texture: (number: number) => Promise<Texture>): Promise<Flowing | null> {
+	if (!flows) return null;
+	const maps = await Promise.all(
+		picturesOf(flows).map(async ({ texture: number, isCoded }) => {
+			const map = await texture(number);
+			const colorSpace = isCoded ? SRGBColorSpace : NoColorSpace;
+			return map.colorSpace === colorSpace ? map : Object.assign(map, { colorSpace, needsUpdate: true });
+		})
+	);
+	return { flows, maps, grid: gridOf(part) };
+}
+/** How its points move, if the model says so. `part`: it has its places in numbers of its own, unless it is worn. */
+async function movingIn({ moves }: Told, part: Mesh, isWorn: boolean, texture: (number: number) => Promise<Texture>): Promise<Moving | null> {
+	if (!moves || !part.geometry.hasAttribute('_move')) return null;
+	const noise = 'glide' in moves ? await texture(moves.glide.noise) : null;
+	if (noise && noise.colorSpace !== SRGBColorSpace) Object.assign(noise, { colorSpace: SRGBColorSpace, needsUpdate: true });
+	return { moves, noise, grid: isWorn ? new Vector4(0, 0, 0, 1) : gridOf(part) };
+}
 async function paintedOf({ layers = [], ink, up }: Told, texture: (number: number) => Promise<Texture>): Promise<Painted | null> {
 	if (layers.length === 0 && !ink && !up) return null;
 	const seen = async (number: number, colour: boolean) => {
@@ -48,6 +72,8 @@ export function openFiles() {
 			const { scene: file, parser } = await new GLTFLoader().loadAsync(path);
 			const materials: Loaded['materials'] = new Map();
 			const primitives: Loaded['primitives'] = new Map();
+			const moving: Promise<void>[] = [];
+			const texture = (number: number) => parser.getDependency('texture', number) as Promise<Texture>;
 			const worn = new Group();
 			file.updateMatrixWorld(true);
 			file.traverse((part) => {
@@ -56,7 +82,12 @@ export function openFiles() {
 				const number = parser.associations.get(material)?.materials;
 				primitives.set(parser.associations.get(part)?.primitives ?? 0, part as Mesh);
 				if (number !== undefined) materials.set(number, { material, own: material.map, colour: material.color.clone() });
-				if (!skeleton || !part.geometry.hasAttribute('skinIndex')) return;
+				const isWorn = Boolean(skeleton) && part.geometry.hasAttribute('skinIndex');
+				moving.push(movingIn(material.userData, part as Mesh, isWorn, texture).then((moved) => void (moved && (material.userData.moving = moved))));
+				moving.push(flowingIn(material.userData, part as Mesh, texture).then((flowing) => void (flowing && (material.userData.flowing = flowing))));
+				// Its box is that of the points at rest.
+				if ((material.userData as Told).moves) part.frustumCulled = false;
+				if (!skeleton || !isWorn) return;
 				const moved = new SkinnedMesh(part.geometry, material);
 				moved.bind(skeleton, part.matrixWorld);
 				moved.frustumCulled = false;
@@ -66,10 +97,11 @@ export function openFiles() {
 			});
 			await Promise.all(
 				[...materials.values()].map(async ({ material }) => {
-					const painted = await paintedOf(material.userData, (number) => parser.getDependency('texture', number) as Promise<Texture>);
+					const painted = await paintedOf(material.userData, texture);
 					if (painted) material.userData.painted = painted;
 				})
 			);
+			await Promise.all(moving);
 			return { group: skeleton ? worn : file, materials, primitives };
 		});
 	const picture = ({ path, pattern }: Colouring) =>
@@ -91,6 +123,8 @@ export function openFiles() {
 			const painted = material.userData.painted as Painted | undefined;
 			for (const { map } of painted?.layers ?? []) map.dispose();
 			painted?.ink?.map.dispose();
+			movingOf(material)?.noise?.dispose();
+			for (const map of flowingOf(material)?.maps ?? []) map.dispose();
 			material.dispose();
 		}
 	};

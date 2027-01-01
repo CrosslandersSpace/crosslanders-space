@@ -116,14 +116,21 @@ export type Lamp = {
 	/** Seconds that this takes. */
 	fade: number | null;
 	glow: { material: number; slot: number; on: number; off: number }[];
-	/** In metres in the axes of the model: colour × strength × (1 − (distance / radius)²) ^ exponent. `gloss`: how strong the spot on what shines is, beside that; 1 if nothing is said. */
-	lights: { at: Point; colour: Point; strength: number; radius: number; exponent: number; gloss?: number }[];
+	/** In metres in the axes of the model: colour × strength × (1 − (distance / radius)²) ^ exponent. `gloss`: how strong the spot on what shines is, beside that; 1 if nothing is said. `waves`: how its brightness comes and goes, each a part of it and radians a second, one times the other. */
+	lights: { at: Point; colour: Point; strength: number; radius: number; exponent: number; gloss?: number; waves?: [much: number, often: number][] }[];
 	flames: { kind: FlameKind; at: Point }[];
 };
 /** It has no file: `model` is the one that it belongs to. */
 export type LampLine = Omit<Lamp, 'lights' | 'flames'> & Partial<Pick<Lamp, 'lights' | 'flames'>> & { about: EntityRef; use: 'light'; model: string };
 /** Parts of a model that go round `axis` through `at`, `speed` times a second. Triangles of a primitive: from the first number up to, but without, the second. */
-export type Turning = { axis: Point; at: Point; speed: number; parts: { primitive: number; triangles: [from: number, to: number][] }[] };
+export type Turning = { axis: Point; at: Point; speed: number; parts: Spans; swing?: Swinging };
+type Spans = { primitive: number; triangles: [from: number, to: number][] }[];
+/**
+ * Parts that swing to and fro about an axis of their own: `arc` is the farthest, in parts of a whole turn, `often` how fast the
+ * angle of the wave grows (radians a second), `uneven` a second, faster wave on top. What swings and goes round as well:
+ * `inside` says that the swing comes first and the turn after it.
+ */
+export type Swinging = { axis: Point; at: Point; arc: number; often: number; uneven?: number; inside: boolean; parts: Spans };
 /** It has no file either. */
 export type TurnLine = Turning & { about: EntityRef; use: 'turn'; model: string };
 type FlameFile = { file: string; media: 'image/webp'; bytes: number };
@@ -205,7 +212,7 @@ function problemOfLamp(l: Raw, about: Raw): string | null {
 	if (typeof l.switch !== 'boolean') return 'switch';
 	if (l.fade !== null && !isNumber(l.fade, 0, 10)) return 'fade';
 	if (!listOf(l.glow, (g) => isMaterial(g.material) && isMaterial(g.slot) && isNumber(g.on) && isNumber(g.off))) return 'glow';
-	if (l.lights !== undefined && !listOf(l.lights, (o) => isPoint(o.at) && isColour(o.colour) && isNumber(o.strength, 0, 100) && isNumber(o.radius, 0.01) && isNumber(o.exponent) && (o.gloss === undefined || isNumber(o.gloss, 0, 10)))) return 'lights';
+	if (l.lights !== undefined && !listOf(l.lights, (o) => isPoint(o.at) && isColour(o.colour) && isNumber(o.strength, 0, 100) && isNumber(o.radius, 0.01) && isNumber(o.exponent) && (o.gloss === undefined || isNumber(o.gloss, 0, 10)) && (o.waves === undefined || (Array.isArray(o.waves) && o.waves.length <= 8 && o.waves.every((w) => Array.isArray(w) && w.length === 2 && isNumber(w[0], 0, 1) && isNumber(w[1], 0, 100)))))) return 'lights';
 	return l.flames === undefined || listOf(l.flames, (f) => isKind(f.kind) && isPoint(f.at)) ? null : 'flames';
 }
 function problemOfTurning(l: Raw, about: Raw): string | null {
@@ -215,7 +222,10 @@ function problemOfTurning(l: Raw, about: Raw): string | null {
 	if (!isPoint(l.at)) return 'at';
 	if (!isNumber(l.speed, -10, 10) || l.speed === 0) return 'speed';
 	const isSpan = (s: unknown) => Array.isArray(s) && s.length === 2 && s.every(isMaterial) && s[0] < s[1];
-	return listOf(l.parts, (p) => isMaterial(p.primitive) && Array.isArray(p.triangles) && p.triangles.length > 0 && p.triangles.every(isSpan)) && (l.parts as Raw[]).length > 0 ? null : 'parts';
+	const isSpans = (parts: unknown) => listOf(parts, (p) => isMaterial(p.primitive) && Array.isArray(p.triangles) && p.triangles.length > 0 && p.triangles.every(isSpan)) && (parts as Raw[]).length > 0;
+	if (!isSpans(l.parts)) return 'parts';
+	const isSwing = (s: Raw) => isPoint(s.axis) && Math.hypot(...(s.axis as Point)) > 0.001 && isPoint(s.at) && isNumber(s.arc, 0, 1) && isNumber(s.often, 0, 100) && (s.uneven === undefined || isNumber(s.uneven, 0, 1)) && typeof s.inside === 'boolean' && isSpans(s.parts);
+	return l.swing === undefined || listOf([l.swing], isSwing) ? null : 'swing';
 }
 function problemOfMotion(l: Raw, about: Raw): string | null {
 	if (about.type !== 'item' || typeof about.id !== 'string') return 'about';
@@ -404,11 +414,11 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				switch: line.switch,
 				fade: line.fade,
 				glow: line.glow,
-				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent, gloss }) => ({ at, colour, strength, radius, exponent, ...(gloss !== undefined && { gloss }) })),
+				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent, gloss, waves }) => ({ at, colour, strength, radius, exponent, ...(gloss !== undefined && { gloss }), ...(waves && { waves }) })),
 				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
 			};
 		else if (line.use === 'motion') index.motions[line.about.id] = { file: line.file, bytes: line.bytes, skeleton: line.skeleton, roles: line.roles.map(({ at, turn }) => ({ at, turn })), box: line.box, view: line.view ?? null, lacks: line.lacks };
-		else if (line.use === 'turn') index.turns[line.model] = { axis: line.axis, at: line.at, speed: line.speed, parts: line.parts.map(({ primitive, triangles }) => ({ primitive, triangles })) };
+		else if (line.use === 'turn') index.turns[line.model] = { axis: line.axis, at: line.at, speed: line.speed, parts: line.parts.map(({ primitive, triangles }) => ({ primitive, triangles })), ...(line.swing && { swing: line.swing }) };
 		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null, ...(line.glow && { glow: line.glow }) });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);

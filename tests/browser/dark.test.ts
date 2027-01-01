@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Lamp, Point } from '../../src/lib/contracts/assets.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { model, strip } from '../../src/lib/models/make.ts';
+import { glb, model, strip } from '../../src/lib/models/make.ts';
 import type { Shown } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { click, eye, look, openItem, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
@@ -293,6 +293,56 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		expect(await moved()).toBe(0);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
+	});
+
+	it('moves the points that say so by themselves, and lets a light of its own come and go, but not for who wants it calm', { timeout: PATIENCE }, async () => {
+		const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }, { least: [-0.1, 0.1, -0.1], most: [0.1, 0.5, 0.1], material: 1, colour: 0 }], [strip([[120, 120, 120]]), strip([[200, 40, 40], ...Array.from({ length: 15 }, (_, i): [number, number, number] => (i % 2 ? [250, 200, 200] : [90, 20, 20]))])]);
+		const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] };
+		/** The same file, whose second material says something more, with one number for each of its corners. */
+		const telling = (extras: object) => {
+			const view = new DataView(made.bytes.buffer, made.bytes.byteOffset);
+			const long = view.getUint32(12, true);
+			const document = JSON.parse(new TextDecoder().decode(made.bytes.subarray(20, 20 + long)));
+			const data = made.bytes.subarray(28 + long);
+			const own = document.meshes[0].primitives[1];
+			const { count } = document.accessors[own.attributes.POSITION];
+			const all = new Uint8Array(data.length + count * 4);
+			all.set(data);
+			all.set(new Uint8Array(new Float32Array(count).fill(1).buffer), data.length);
+			own.attributes._MOVE = document.accessors.push({ bufferView: document.bufferViews.push({ buffer: 0, byteOffset: data.length, byteLength: count * 4 }) - 1, componentType: 5126, count, type: 'SCALAR' }) - 1;
+			// Its strip once more, which here goes on and on: for what flows.
+			const again = document.textures[document.materials[own.material].pbrMetallicRoughness.baseColorTexture.index];
+			document.textures[9] = { ...again, sampler: (document.samplers ??= []).push({ magFilter: 9728, minFilter: 9728, wrapS: 10497, wrapT: 10497 }) - 1 };
+			for (let i = 0; i < 9; i++) document.textures[i] ??= again;
+			document.materials[own.material].extras = { ...document.materials[own.material].extras, ...extras };
+			document.buffers[0].byteLength = all.length;
+			return glb(document, all);
+		};
+		const sway = { moves: { sway: { along: [0, 0, -1], much: 0.3, often: 0.2, speed: 1 } } };
+		const ripple = { moves: { ripple: { about: [0, 0, 1], often: 0.5, speed: 1 } } };
+		const shines = { shines: { rgb: [0.05, 0.1, 0.2], more: 3, often: 5 } };
+		const four = (...first: number[]) => [0, 1, 2, 3].map((i) => first[i] ?? 0);
+		const water = { flows: { water: { pictures: [9, 9, 9, 9], numbers: [four(1, 0.1, 0.1, 0.5), four(1, 1, 1, 1), four(1, 1, 50, 2), four(1, 1, 0.1, 2), four(5, 0.9, 0.1, 0.3), four(4, 0.5, 0.5), four(3, 3, 1, 1), four(0.1)], colours: [[0, 0.1, 0.1], [0.3, 0.5, 0.5], [0, 0.1, 0.3], [0.2, 0.5, 0.7]] } } };
+		const foam = { flows: { foam: { pictures: [9, 9, 9], speeds: [-3, -4] } } };
+		const fire = { flows: { fire: { pictures: [9, 9, 9], top: [1, 0.2, 0.1], bottom: [2, 2, 2], scale: 3, speed: 4 } } };
+		const changes = async (extras: object, calm: boolean) => {
+			const tab = await visit({ change, bytes: telling(extras) }, calm, 5);
+			const first = await look(tab);
+			let most = 0;
+			for (let i = 0; i < 4; i++) {
+				await tab.run('new Promise((done) => setTimeout(done, 500))');
+				const other = await look(tab);
+				most = Math.max(most, first.points.reduce((sum, value, k) => (Math.abs(value - other.points[k]!) > 15 ? sum + 1 : sum), 0));
+			}
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			return most;
+		};
+		expect(await changes({}, false)).toBe(0);
+		for (const extras of [sway, ripple, shines, water, fire]) expect(await changes(extras, false), JSON.stringify(extras).slice(0, 20)).toBeGreaterThan(300);
+		// The blocks have only one row of places for their pictures, so foam is only seen to be drawn.
+		await changes(foam, false);
+		expect(await changes({ ...sway, ...shines, ...water }, true)).toBe(0);
 	});
 
 	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {
