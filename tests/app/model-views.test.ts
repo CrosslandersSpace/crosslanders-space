@@ -23,6 +23,11 @@ it('names no size of a file on any button', () => {
 	for (const { models, boards, fashion } of Object.values(MESSAGES)) for (const words of [models.open, models.same, boards.outfit.open, fashion.open]) expect(words).not.toMatch(/\d ?[KM]?B\b|bytes/i);
 });
 it('says nothing of cells for what is worn, and has no button for what is not there', () => {
-	expect(viewsOf({ ...facts, worn: true, beside: null, lamp: null }, systems('confirmed_source', cells), m)).toEqual({ same: false, cells: false, lamp: null, size: '', sizeNote: '' });
+	expect(viewsOf({ ...facts, worn: true, beside: null, lamp: null }, systems('confirmed_source', cells), m)).toEqual({ same: false, cells: false, lamp: null, size: '', sizeNote: '', lacks: '' });
 	expect(viewsOf(facts, undefined, m)).toMatchObject({ cells: false, size: '', sizeNote: '' });
+});
+it('says of a movement what is missing, and nothing if all of it is there', () => {
+	const acting = (lacks: NonNullable<ModelFacts['acting']>['lacks']) => viewsOf({ ...facts, worn: true, beside: null, lamp: null, acting: { roles: 1, lacks } }, undefined, m).lacks;
+	expect(acting(['effects', 'sound'])).toBe('Still missing from this movement: effects, sound.');
+	expect(acting([])).toBe('');
 });

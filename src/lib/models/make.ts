@@ -46,7 +46,7 @@ export function strip(colours: [red: number, green: number, blue: number, alpha?
 	]);
 }
 
-function glb(document: object, data: Uint8Array): Uint8Array<ArrayBuffer> {
+export function glb(document: object, data: Uint8Array): Uint8Array<ArrayBuffer> {
 	const text = letters(JSON.stringify(document));
 	const json = join([text, new Uint8Array(-text.length & 3).fill(32)]);
 	return join([letters('glTF'), number(2, true), number(28 + json.length + data.length, true), number(json.length, true), letters('JSON'), json, number(data.length, true), letters('BIN\0'), data]);
