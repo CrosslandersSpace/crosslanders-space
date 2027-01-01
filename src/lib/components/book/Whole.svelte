@@ -198,7 +198,7 @@
 		<h2 class="raw" {lang}>{words.titles.basic}</h2>
 		<dl class="facts-of">
 			{#each classes as { kind, labels } (kind)}<div><dt>{m.search.kinds[kind]}</dt><dd>{#if kind === 'rarity' && stars > 0}<span class="stars" aria-hidden="true">{'★'.repeat(stars)}</span> {/if}<Labels {labels} {page} /></dd></div>{/each}
-			{#if where.length > 0}<div {lang}><dt>{words.where}</dt><dd>{where.map((p) => words.places[p]).join(m.search.between)}</dd></div>{/if}
+			{#if where.length > 0}<div {lang}><dt>{words.where}</dt><dd class="stands">{#each where as p (p)}<span><span class="sign" data-sign={p} aria-hidden="true"></span> {words.places[p]}</span>{/each}</dd></div>{/if}
 			{#each short as { key, short: pieces } (key)}<div><dt>{factTitle(key as Exclude<FactKey, 'way-none'>, m)}</dt><dd><Pieces {pieces} {small} more="#part-all" {page} /></dd></div>{/each}
 		</dl>
 	</section>{/if}
@@ -348,6 +348,11 @@
 </div>
 
 <style>
+	.stands {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem 0.8rem;
+	}
 	.details {
 		font-weight: 400;
 		line-height: 1.45;

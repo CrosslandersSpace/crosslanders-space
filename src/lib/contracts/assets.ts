@@ -105,6 +105,8 @@ export type WaystationLine = Omit<File, 'about'> & { about: { type: 'waystation'
 		| { use: 'scenery' | 'detail'; media: 'application/gzip' }
 		| { use: 'still'; media: 'image/webp'; width: number; height: number }
 	);
+/** A sign of the interface, as a mask: what of it is not clear is drawn in the colour of the words. */
+export type SignLine = Omit<File, 'about'> & { about: { type: 'sign'; id: string }; use: 'sign'; media: 'image/webp'; width: number; height: number };
 export const FLAMES = ['candle', 'fire'] as const;
 export type FlameKind = (typeof FLAMES)[number];
 /** How a model looks in the dark. `glow`: the column `slot` of the strip of a material is so many times as bright, on and off. */
@@ -162,7 +164,7 @@ export type MotionLine = File & {
 export type Sheet = { file: string; bytes: number; width: number; height: number };
 /** How the face of a head changes: for its `material` the sheet with all eyes, or mouths. The eyebrows are a model of their own: material 0 is the left one, 1 the right one. */
 export type FaceLine = { about: OfFigure; use: 'face'; model: string; eyes: Sheet & { material: number }; mouth: Sheet & { material: number }; brows: { file: string; bytes: number; left: Sheet; right: Sheet } };
-export type AnyLine = MotionLine | FaceLine | LampLine | TurnLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
+export type AnyLine = SignLine | MotionLine | FaceLine | LampLine | TurnLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
@@ -245,6 +247,13 @@ function problemOfFlame(l: Raw, about: Raw): string | null {
 	return Array.isArray(l.size) && l.size.length === 2 && l.size.every((n) => isNumber(n, 0.001, 100)) ? null : 'size';
 }
 
+function problemOfSign(l: Raw, about: Raw): string | null {
+	if (about.type !== 'sign' || !/^[a-z]{1,20}$/.test(String(about.id))) return 'about';
+	if (!isFile(l)) return 'file';
+	if (l.media !== 'image/webp') return 'media';
+	return isCount(l.width, 512) && isCount(l.height, 512) ? null : 'size';
+}
+
 export type BodyLine = Omit<ModelLine, 'about'> & { about: OfFigure };
 export const isOfWaystation = (line: AnyLine): line is WaystationLine => line.about.type === 'waystation';
 function problemOfWaystation(l: Raw, about: Raw): string | null {
@@ -279,6 +288,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'no_model') return typeof about.type === 'string' && typeof about.id === 'string' ? null : 'about';
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
 	if (l.use === 'scenery' || l.use === 'detail' || l.use === 'still') return problemOfWaystation(l, about);
+	if (l.use === 'sign') return problemOfSign(l, about);
 	if (l.use === 'motion') return problemOfMotion(l, about);
 	if (l.use === 'face') return problemOfFace(l, about);
 	if (l.use === 'light') return problemOfLamp(l, about);
@@ -341,19 +351,25 @@ export type AssetIndex = {
 	motions: Record<string, Motion>;
 	/** By the file of the head. */
 	faces: Record<string, FaceOfHead>;
+	/** The file of each sign of the interface. */
+	signs: Record<string, string>;
 };
 export type Motion = Pick<MotionLine, 'file' | 'bytes' | 'skeleton' | 'roles' | 'box' | 'lacks'> & { view: number | null };
 export type FaceOfHead = Pick<FaceLine, 'eyes' | 'mouth' | 'brows'>;
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
 		if (line.use === 'no_model') continue;
+		if (line.use === 'sign') {
+			index.signs[line.about.id] = line.file;
+			continue;
+		}
 		if (line.use === 'flame') {
 			const { shape, noise, bands, top, bottom, noise_scale, erode, speed, size } = line;
 			index.flames[line.kind] = { shape, noise, bands, top, bottom, noise_scale, erode, speed, size };

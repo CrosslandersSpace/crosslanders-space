@@ -4,7 +4,7 @@ import { START } from '../../src/lib/models/scene.ts';
 import type { Tab } from './browser.ts';
 
 /** What lies over the picture is no part of it. */
-const SIGNS = `document.querySelectorAll('[data-model] .steps, [data-model] .window [data-part=size]')`;
+const SIGNS = `document.querySelectorAll('[data-model] .steps, [data-model] .zooms, [data-model] .window [data-part=size]')`;
 const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
 export const look = async (tab: Tab, canvas = CANVAS): Promise<Picture> => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../../../../../lib/book/signs.css';
 	import { resolve } from '$app/paths';
 	import starter from '../../../../../client/book.ts?worker&url';
 	import { bookWords } from '../../../../../lib/book/words.ts';
@@ -49,10 +50,10 @@
 					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.500" /><path d="m15 15 6 6" /></svg>
 					<input type="search" name="q" data-part="search" placeholder={words.search} aria-label={words.search} autocomplete="off" enterkeyhint="search" />
 				</form>
-				{#if MORE.length + ABOVE.length > 0}<button type="button" class={['dark', { phone: MORE.length === 0 }]} data-part="filter" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{words.filter}<b data-part="badge" hidden></b></button>{/if}
+				{#if MORE.length + ABOVE.length > 0}<button type="button" class={['dark', { phone: MORE.length === 0 }]} data-part="filter" aria-haspopup="dialog" title={words.filter}><span class="sign" data-sign="filter"></span><span class="raw">{words.filter}</span><b data-part="badge" hidden></b></button>{/if}
 				{#if views}<div class="views" role="group" aria-label={words.view} data-filter="view"></div>{/if}
 				{#if sorted}
-					<button type="button" class="make" data-part="make" data-make aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h4v5H8zM15 8h1M15 12h1M8 16h8" /></svg>{isDecor ? words.making : words.fitting}</button>
+					<button type="button" class="make" data-part="make" data-make aria-pressed="false"><span class="sign" data-sign={isDecor ? 'pin' : 'wardrobe'}></span>{isDecor ? words.making : words.fitting}</button>
 				{/if}
 			{/snippet}
 		</BookHead>
@@ -71,7 +72,7 @@
 		<div class="doors">
 			<button type="button" class="onward" data-part="before" aria-label={words.before} title={words.before}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500" /></svg></button>
 			<button type="button" class="onward" data-part="after" aria-label={words.after} title={words.after}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4.500 7.500 7.500L9 19.500" /></svg></button>
-			<button type="button" class="widen" data-part="widen" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg><span>{words.widen}</span></button>
+			<button type="button" class="widen" data-part="widen" aria-expanded="false" title={words.widen}><span class="sign" data-sign="more"></span><span class="raw" data-part="widen-words">{words.widen}</span></button>
 			<button type="button" class="shut" data-part="close" aria-label={words.close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
 		</div>
 		<div class="stage" data-part="stage">{#if opened?.picture}<img class="soon" src={opened.picture.path} alt="" />{/if}</div>
@@ -122,7 +123,7 @@
 		--c5: #4fb0b8;
 		--side: 0px;
 		display: grid;
-		grid-template: auto minmax(0, 1fr) / 13.5rem minmax(0, 1fr) auto;
+		grid-template: auto minmax(0, 1fr) / 13.5rem minmax(0, 1fr) auto auto;
 		height: 100dvh;
 		overflow: hidden;
 		font-weight: 700;
@@ -244,12 +245,13 @@
 	}
 	/* Of a gesture there is much to see and little to read. */
 	.look-side.moving {
-		grid-template-rows: auto minmax(0, 64fr) minmax(0, 36fr);
+		grid-template-rows: auto minmax(0, 74fr) minmax(0, 26fr);
+		width: 32rem;
 	}
 	.board-side {
 		position: relative;
 		grid-row: 2;
-		grid-column: 3;
+		grid-column: 4;
 		display: flex;
 		flex-direction: column;
 		gap: 0.6rem;
@@ -350,7 +352,7 @@
 		grid-template-columns: clamp(25rem, 36vw, 32rem) minmax(0, 1fr);
 	}
 	.broad .moving .stage {
-		height: min(36rem, 62dvh);
+		height: min(48rem, 72dvh);
 	}
 	/* What the quick view says in short stands in the parts beside it. */
 	.broad .facts :global(:is(dl, h2 + p)) {
@@ -1185,7 +1187,7 @@
 		}
 		.only {
 			inset: auto auto 2.3rem 0.4rem;
-			font-size: 0.7rem;
+			padding: 0.15rem;
 			color: var(--ink);
 			background: var(--chosen);
 		}
@@ -1426,15 +1428,19 @@
 			color: var(--ink);
 			background: var(--paper);
 		}
-		.fit:has(> .dye-sheet) > :is(.outfits, .worn, .chosen-one, .foot) {
+		.fit:has(> .dye-sheet) {
+			display: block;
+			overflow: hidden auto;
+		}
+		.fit:has(> .dye-sheet) > :is(.outfits, .dressed, .foot) {
 			display: none;
 		}
 		.fit:has(> .dye-sheet) > .figure-place {
 			position: sticky;
 			z-index: 3;
 			top: 0;
-			flex: 0 0 17rem;
-			order: -1;
+			height: 17rem;
+			margin-bottom: 0.5rem;
 			box-shadow: 0 0.4rem 0 var(--ink);
 		}
 		.facts > .dye-sheet ~ * {
@@ -1701,8 +1707,21 @@
 			color: var(--ink);
 			background: var(--c);
 		}
+		:is(.worn, .cork) i .sign {
+			width: 0.95rem;
+			height: 0.95rem;
+		}
+		.small:has(> .sign) {
+			display: inline-grid;
+			place-items: center;
+			min-width: 2.75rem;
+			padding: 0.3rem;
+		}
+		.says + .says {
+			margin-inline-start: 0.5rem;
+		}
 		.board-side .small {
-			min-height: 2.3rem;
+			min-height: 2.5rem;
 			font-size: 0.85rem;
 			background: var(--lit);
 		}
@@ -1763,12 +1782,13 @@
 		}
 		.cork li > i {
 			position: absolute;
-			top: 3.5rem;
+			top: 3.4rem;
 			right: 0.2rem;
-			padding: 0.05rem 0.45rem;
-			border-radius: 0.6rem;
-			font-size: 0.7rem;
-			font-style: normal;
+			display: grid;
+			place-items: center;
+			width: 1.4rem;
+			height: 1.4rem;
+			border-radius: 50%;
 			color: var(--on-dark);
 			background: var(--ink);
 			pointer-events: none;
@@ -1812,8 +1832,18 @@
 			flex-basis: 100%;
 		}
 		.needs summary {
-			padding: 0.5rem 0.9rem;
+			display: flex;
+			align-items: center;
+			gap: 0.4rem;
+			width: max-content;
+			min-width: 2.75rem;
+			min-height: 2.5rem;
+			padding: 0 0.7rem;
+			list-style: none;
 			cursor: pointer;
+		}
+		.needs summary[data-n]::after {
+			content: attr(data-n);
 		}
 		.needs dl,
 		.needs p {
@@ -1842,6 +1872,10 @@
 			padding: 1rem 0.5rem;
 		}
 		.question .wide {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.6rem;
 			min-height: 3.4rem;
 			color: var(--ink);
 			background: var(--paper);
@@ -1935,26 +1969,30 @@
 		.figure-choices button[aria-pressed='true'] {
 			box-shadow: 0 0 0 3px var(--ink);
 		}
-		/* All that is worn is in one row, however much it is. */
+		/* All that is worn is in one line beside the figure, however much it is. */
 		.worn {
 			display: flex;
-			flex: none;
-			gap: 0.45rem;
+			flex-direction: column;
+			gap: 0.4rem;
+			width: 3.4rem;
+			height: 100%;
 			margin: 0;
-			padding: 0.2rem 0.2rem 0.4rem;
+			padding: 0.2rem 0;
 			list-style: none;
 		}
 		.worn li {
 			flex: 0 1 3.4rem;
-			min-width: 0;
+			min-height: 0;
 		}
 		.worn .none {
 			flex: 1;
+			padding: 0.5rem;
+			writing-mode: vertical-rl;
 		}
 		.worn button {
 			position: relative;
 			width: 100%;
-			aspect-ratio: 1;
+			height: 100%;
 			padding: 0.2rem;
 			border: 0;
 			border-radius: 0.8rem;
@@ -1970,12 +2008,13 @@
 		}
 		.worn i {
 			position: absolute;
-			right: -0.3rem;
-			bottom: -0.4rem;
-			padding: 0.05rem 0.45rem;
-			border-radius: 0.6rem;
-			font-size: 0.7rem;
-			font-style: normal;
+			right: -0.2rem;
+			bottom: -0.2rem;
+			display: grid;
+			place-items: center;
+			width: 1.3rem;
+			height: 1.3rem;
+			border-radius: 50%;
 			color: var(--on-dark);
 			background: var(--go);
 		}
@@ -1983,16 +2022,31 @@
 			background: var(--own);
 		}
 		.chosen-one {
+			position: absolute;
+			z-index: 4;
+			right: calc(100% + 0.3rem);
+			display: grid;
+			gap: 0.5rem;
+			width: max-content;
+			max-width: 12rem;
+			max-height: 100%;
+			overflow: auto;
+			padding: 0.6rem 0.7rem;
+			border-radius: 1rem;
+			color: var(--ink);
+			background: var(--paper);
+			box-shadow: 0 0.2rem 0.9rem var(--shadow), 0 0 0 2px var(--star);
+		}
+		.chosen-one p,
+		.chosen-one .swatches {
+			margin: 0;
+		}
+		.chosen-one .line {
 			display: flex;
-			flex: none;
-			flex-wrap: wrap;
-			align-items: center;
 			gap: 0.4rem;
 		}
-		.chosen-one p {
-			flex: 1;
-			min-width: 8rem;
-			margin: 0;
+		.board-side .chosen-one .small {
+			background: var(--card);
 		}
 		.chosen-one small {
 			display: block;
@@ -2000,13 +2054,31 @@
 			opacity: 0.85;
 		}
 		.fit .foot {
-			flex: none;
+			flex-wrap: nowrap;
+			align-items: center;
 			margin: 0;
 		}
-		.fit .foot > .needs {
-			flex-basis: 100%;
+		/* What it lists opens over the figure, which keeps its size. */
+		.fit .needs {
+			position: relative;
+			flex: none;
+			order: 1;
 		}
-		.fit .line {
+		.fit .needs > div {
+			position: absolute;
+			z-index: 5;
+			right: 0;
+			bottom: calc(100% + 0.4rem);
+			width: min(24rem, 80vw);
+			max-height: 55dvh;
+			overflow: auto;
+			padding-top: 0.7rem;
+			border-radius: 1rem;
+			color: var(--ink);
+			background: var(--paper);
+			box-shadow: 0 0.2rem 0.9rem var(--shadow);
+		}
+		.fit .foot .line {
 			display: flex;
 			flex: 1;
 			flex-wrap: wrap;
@@ -2014,7 +2086,7 @@
 			gap: 0.4rem;
 			margin: 0;
 		}
-		.fit .line input {
+		.fit .foot .line input {
 			flex: 1;
 			min-width: 6rem;
 			height: 2.5rem;
@@ -2054,20 +2126,19 @@
 		width: auto;
 		padding-right: 0.5rem;
 	}
-	/* What one looks at lies on the boards while both are open. */
-	.making .look-side {
-		position: absolute;
-		z-index: 20;
-		right: 0;
-		bottom: 0;
-		height: calc(100dvh - 8.6rem);
-		box-shadow: -0.5rem 0 1rem var(--shadow);
+	/* The figure is what one wants to see. */
+	.fashion:global(:not(.folded)) .board-side {
+		width: 34rem;
+	}
+	/* There one goes back to the figure, not to the quick view. */
+	.fashion.making .widen {
+		display: none;
 	}
 	.plain .bar .group {
 		margin-right: auto;
 	}
 	.book:global(.alone) {
-		grid-template-columns: 0 minmax(0, 1fr) auto;
+		grid-template-columns: 0 minmax(0, 1fr) auto auto;
 	}
 	main {
 		grid-row: 2;
@@ -2083,7 +2154,7 @@
 			padding: 0.5rem 0.8rem;
 		}
 		.book {
-			grid-template-columns: 12.3rem minmax(0, 1fr) auto;
+			grid-template-columns: 12.3rem minmax(0, 1fr) auto auto;
 			font-size: 0.9rem;
 		}
 		.look-side {
@@ -2092,8 +2163,8 @@
 		.board-side {
 			width: 24rem;
 		}
-		.making .look-side {
-			height: calc(100dvh - 7.3rem);
+		.fashion:global(:not(.folded)) .board-side {
+			width: 27rem;
 		}
 		.book :global {
 			nav button {
@@ -2165,8 +2236,7 @@
 			grid-column: 1;
 			padding: 0.6rem 0.65rem 1.5rem;
 		}
-		.look-side,
-		.making .look-side {
+		.look-side {
 			position: fixed;
 			z-index: 40;
 			inset: auto 0 0;
@@ -2175,6 +2245,9 @@
 			border: 0;
 			border-radius: 1.4rem 1.4rem 0 0;
 			box-shadow: 0 0 0 100vh var(--shadow);
+		}
+		.look-side.moving {
+			width: auto;
 		}
 		/* One long sheet, with the buttons always at hand. */
 		.broad .look-side,
@@ -2204,7 +2277,7 @@
 			position: fixed;
 			z-index: 30;
 			inset: 3.5rem 0 0;
-			width: auto;
+			width: auto !important;
 			padding: 3rem 0.65rem 0.65rem;
 			border-radius: 1.4rem 1.4rem 0 0;
 		}

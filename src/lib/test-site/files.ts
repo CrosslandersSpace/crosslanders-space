@@ -56,6 +56,7 @@ export type FileName = 'book' | `book-${Locale}` | NonNullable<ReturnType<typeof
 const ASSETS = {
 	'assets-place': ['waystation'],
 	'assets-pictures': ['pictures'],
+	'assets-signs': ['signs'],
 	'assets-models': ['models', 'lamps', 'poses', 'skins', 'fills'],
 	'assets-motions': ['motions', 'faces'],
 	'assets-dyes': ['dyes', 'markings', 'flames', 'turns'],

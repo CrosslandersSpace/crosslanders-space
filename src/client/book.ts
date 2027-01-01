@@ -17,6 +17,8 @@ import { openLibrary, pictureKey } from './book-finds.ts';
 import { openLook } from './book-look.ts';
 import { openSamples } from './book-samples.ts';
 import { element } from './page.ts';
+import { saying, signOf, useSigns } from './signs.ts';
+import { SIGNS, type Sign } from '../lib/book/signs.ts';
 
 /*
  * A list of the book. All of its things are in the page, so every choice shows at once. What is chosen stands in the
@@ -25,6 +27,7 @@ import { element } from './page.ts';
 const root = document.querySelector<HTMLElement>('[data-book]')!;
 const data = JSON.parse(root.querySelector('[data-part="data"]')!.textContent!) as BookData;
 const w = JSON.parse(root.querySelector('[data-part="words"]')!.textContent!) as BookWords;
+useSigns(root, data.signs);
 const part = <E extends HTMLElement = HTMLElement>(name: string) => root.querySelector<E>(`[data-part="${name}"]`)!;
 const language = document.documentElement.lang;
 const number = new Intl.NumberFormat(language);
@@ -178,7 +181,7 @@ function cardShown(card: Card): HTMLElement {
 	const name = cardName(card);
 	const isTitle = row.in?.[0]?.[0] === 'titles';
 	const open = element('button', { type: 'button', className: 'open' }, ...(isTitle ? [] : [pictureOf(row.id)]), named(name, 'b'));
-	open.addEventListener('click', () => look(row, same));
+	open.addEventListener('click', () => press(row, same));
 	const shown = element('li', { className: isTitle ? 'piece title' : 'piece' }, open);
 	shown.dataset.id = row.id;
 	if (same.length > 1 || row.grades) {
@@ -196,10 +199,15 @@ function cardShown(card: Card): HTMLElement {
 	if (row.stars) shown.append(starsOf(row));
 	if (row.limit) shown.append(limitOf(row.limit));
 	if (hearable.has(row.id)) shown.append(hearShown(row.id, name));
-	if (row.where?.length === 1) shown.append(element('i', { className: 'only', textContent: w.places[row.where[0]!] }));
+	if (row.where?.length === 1) shown.append(element('i', { className: 'only' }, saying(row.where[0]!, w.places[row.where[0]!])));
 	pinsOn(shown, same.map((r) => r.id), name[0], () => (same.length > 1 ? look(row, same) : boards?.put(row.id)));
 	return shown;
 }
+/** What is worn of these. Only while somebody tries things on. */
+const wornOf = (ids: string[]) => ids.filter((id) => (fitting?.countOn([id]) ?? 0) > 0);
+const wear = (id: string, ids: string[]) => (wornOf(ids).length > 0 ? fitting!.takeOff(wornOf(ids)) : boards?.put(id));
+/** With the figure beside the list a press puts the thing on or takes it off. Else it opens it. */
+const press = (row: BookRow, same: BookRow[]) => (fitting?.making() && !root.classList.contains('broad') ? wear(row.id, same.map((r) => r.id)) : look(row, same));
 /** The song is played by the one player of the page. */
 const hearable = new Set(data.hearable);
 function hearShown(id: string, [name, lang]: Word) {
@@ -244,11 +252,13 @@ function pinsOn(shown: HTMLElement, ids: string[], name: string, put: () => void
 	if (!sorted) return;
 	const button = element('button', { type: 'button', className: 'pin' });
 	if (!isDecor) {
-		const worn = () => ids.filter((id) => (fitting?.countOn([id]) ?? 0) > 0);
-		button.addEventListener('click', () => (worn().length > 0 ? fitting!.takeOff(worn()) : put()));
+		const open = shown.querySelector('.open')!;
+		button.addEventListener('click', () => wear(ids[0]!, ids));
 		shown.append(button);
 		paints.push(() => {
-			const isWorn = worn().length > 0;
+			const isWorn = wornOf(ids).length > 0;
+			if (fitting?.making()) open.setAttribute('aria-pressed', String(isWorn));
+			else open.removeAttribute('aria-pressed');
 			button.textContent = isWorn ? '−' : '+';
 			button.ariaLabel = `${isWorn ? w.takeOffIt : w.wear}: ${name}`;
 			shown.classList.toggle('pinned', isWorn);
@@ -278,7 +288,7 @@ function lineShown(card: Card): HTMLElement {
 	const { row, same } = card;
 	const name = cardName(card);
 	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 66), named(name, 'b'), ...(row.stars ? [starsOf(row)] : []), ...(row.limit ? [limitOf(row.limit)] : []));
-	open.addEventListener('click', () => look(row, same));
+	open.addEventListener('click', () => press(row, same));
 	const recipe = isMade ? [element('span', { className: 'cell recipe' }, element('small', { textContent: w.recipe }), ...(row.recipe && same.length === 1 ? [circle(recipeMark(row.recipe), name[0], true)] : []), costsShown(row.learn))] : [];
 	const first = !noted(row) ? element('i') : same.length > 1 ? element('i', { className: 'count' }) : circle(markFor(row), name[0]);
 	const line = element(
@@ -470,12 +480,15 @@ list.addEventListener('scroll', () => {
 // ——— The choices ———
 
 const eachOnce = <T>(all: T[], key: (one: T) => string) => [...new Map(all.map((one) => [key(one), one] as const).reverse()).values()].reverse();
-type Choice = { value: string; words: Word; face?: string | undefined };
+type Choice = { value: string; words: Word; face?: string | undefined; sign?: Sign | undefined };
+/** The two largest have none. */
+const signOfSize = (size: string) => SIGNS.find((s) => s === size);
+const VIEW_SIGNS = { pictures: 'pictures', ways: 'buy', sets: 'sets' } as const satisfies Record<(typeof VIEWS)[number], Sign>;
 const word = (text: string): Word => [text];
 function choicesOf(f: Filter): Choice[] {
 	const every = { value: '', words: word(w.all) };
 	const fromLabels = (labels: (number | undefined)[]) => [...new Set(labels)].flatMap((l) => { const words = labelOf(l); return words ? [{ value: String(l), words }] : []; });
-	if (f === 'view') return VIEWS.map((v) => ({ value: v, words: word(w.views[v]) }));
+	if (f === 'view') return VIEWS.map((v) => ({ value: v, words: word(w.views[v]), sign: VIEW_SIGNS[v] }));
 	if (f === 'own') return [every, { value: 'no', words: word(w.notYet) }, { value: 'yes', words: word(data.library ? w.given : data.kind === 'recipes' ? w.isLearned : w.have) }];
 	if (f === 'grade' && data.library) return [every, { value: '0', words: word(w.noStar) }, ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), words: word('★'.repeat(n)) })), { value: String(LUNKER_GRADE), words: word(w.lunker) }];
 	if (f === 'hue') {
@@ -483,7 +496,7 @@ function choicesOf(f: Filter): Choice[] {
 		return [every, ...COLOURS.filter((c) => present.has(c)).map((c) => ({ value: c, words: word(w.colours[c]) }))];
 	}
 	if (f === 'style') return [every, ...(sorted ? STYLES_OF[sorted] : []).flatMap((s) => { const words = labelOf(data.styles[s]); return words ? [{ value: s, words, face: data.faces[s] }] : []; })];
-	if (f === 'place') return [every, ...PLACES.map((p) => ({ value: p, words: word(w.places[p]) }))];
+	if (f === 'place') return [every, ...PLACES.map((p) => ({ value: p, words: word(w.places[p]), sign: p }))];
 	if (f === 'set') return [every, ...fromLabels(data.rows.map((r) => r.set)).sort((a, b) => byWord(a.words, b.words)), { value: 'none', words: word(w.noSet) }];
 	if (f === 'recipe') return [every, { value: 'yes', words: word(w.isLearned) }, { value: 'no', words: word(w.notYet) }, { value: 'none', words: word(w.noRecipe) }];
 	if (f === 'way') return [every, { value: 'buy', words: word(w.buy) }, { value: 'craft', words: word(w.craft) }, ...(['quest', 'reward', 'level'] as const).map((o) => ({ value: o, words: word(w.other[o]) })), { value: 'unknown', words: word(w.unknownWay) }].filter(({ value }) => value === '' || data.rows.some((r) => TESTS.way(r, value)));
@@ -492,7 +505,7 @@ function choicesOf(f: Filter): Choice[] {
 		for (const r of data.rows) for (const id of costsIn(r)) times.set(id, (times.get(id) ?? 0) + 1);
 		return [every, ...[...times].sort((a, b) => b[1] - a[1]).map(([id]) => ({ value: id, words: wordOf(id), face: id }))];
 	}
-	if (f === 'size') return [every, ...SIZES.flatMap((s) => { const words = labelOf(data.sizes[s]); return words ? [{ value: s, words }] : []; })];
+	if (f === 'size') return [every, ...SIZES.flatMap((s) => { const words = labelOf(data.sizes[s]); return words ? [{ value: s, words, sign: signOfSize(s) }] : []; })];
 	if (f === 'grade') return [every, ...fromLabels(data.grades)];
 	if (f === 'limit') {
 		const present = LIMITS.filter((l) => data.rows.some((r) => r.limit === l));
@@ -514,8 +527,9 @@ for (const place of root.querySelectorAll<HTMLElement>('[data-filter]')) {
 	const tells = f === 'view' ? choices.length > 1 : choices.length > 2 || (!!only && !data.rows.every((r) => TESTS[f](r, only.value)));
 	if (!tells) (place.closest<HTMLElement>('.choices > div') ?? place).hidden = true;
 	place.replaceChildren(
-		...choices.map(({ value, words, face }) => {
-			const button = element('button', { type: 'button' }, ...(face ? [pictureOf(face, 36)] : []), named(words));
+		...choices.map(({ value, words, face, sign }) => {
+			// Above the list the sign is enough. Behind the button the words say what it stands for.
+			const button = element('button', { type: 'button' }, ...(face ? [pictureOf(face, 36)] : []), ...(sign ? (place.closest('dialog') ? [signOf(sign), named(words)] : [saying(sign, words[0])]) : [named(words)]));
 			button.dataset.value = value;
 			if (f === 'hue' && value !== '') {
 				Object.assign(button, { className: 'hue', title: words[0], ariaLabel: words[0] });
@@ -664,8 +678,8 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		...(row.shops ? [fact(w.shops, linesOf(row.shops.map((s) => sellerShown(s, w.machine))))] : []),
 		...(row.benches ? [fact(w.benches, linesOf(row.benches.map((s) => sellerShown(s, w.bench))))] : []),
 		...(row.levels ? [fact(w.atLevel, linesOf(row.levels.map(levelShown)))] : []),
-		...(row.size && data.sizes[row.size] ? [fact(w.size, named(labelOf(data.sizes[row.size]) ?? ['–']))] : []),
-		...(row.where?.length ? [fact(w.where, row.where.map((p) => w.places[p]).join('・'))] : []),
+		...(row.size && data.sizes[row.size] ? [fact(w.size, signOfSize(row.size) ? saying(signOfSize(row.size)!, labelOf(data.sizes[row.size])?.[0] ?? '–') : named(labelOf(data.sizes[row.size]) ?? ['–']))] : []),
+		...(row.where?.length ? [fact(w.where, ...row.where.map((p) => saying(p, w.places[p])))] : []),
 		...(uses.length > 0 ? [fact(w.uses, element('span', { className: 'uses' }, ...uses))] : []),
 		...(row.quests && data.names.quests ? [fact(w.forQuest, element('span', { className: 'asks' }, ...row.quests.flatMap((q) => (data.names.quests![q] ? [named(data.names.quests![q])] : []))))] : [])
 	];
@@ -838,7 +852,7 @@ const openBoards = async () => {
 };
 const openFitting = async () => {
 	await reading;
-	return (fitting = await openOutfits(root, { ...shared, dyes: dyes!, dyeWords: readDyes, look: lookAt }));
+	return (fitting = await openOutfits(root, { ...shared, dyes: dyes!, dyeWords: readDyes, whole: (id) => { looking.widen(); lookAt(id); }, shut: () => root.classList.contains('broad') || looking.close(), formsOf: (id) => { const of = byId.get(id)?.of; return of ? data.rows.filter((r) => r.of === of).map((r) => r.id) : [id]; } }));
 };
 if (sorted)
 	void (isDecor ? openBoards() : openFitting())

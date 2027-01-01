@@ -7,6 +7,7 @@ import { missingShown, type Priced } from './book-missing.ts';
 import type { DyedPictures } from './dyed-pictures.ts';
 import type { Dyeing } from './dyeing.ts';
 import { element } from './page.ts';
+import { saying, signed, signOf } from './signs.ts';
 import { whenLetGo } from './still.ts';
 
 /*
@@ -142,7 +143,7 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 		less.ariaLabel = `${w.takeOff}: ${name}`;
 		const more = buttonFor('+', 'step', () => change(board, pinned(id, dye)));
 		more.ariaLabel = `${w.put}: ${name}`;
-		return element('li', { className: page.hasIt(id) ? '' : 'lacks' }, open, ...(page.hasIt(id) ? [] : [element('i', { textContent: w.notYet })]), element('span', { className: 'steps' }, less, element('b', { textContent: String(own.length) }), more));
+		return element('li', { className: page.hasIt(id) ? '' : 'lacks' }, open, ...(page.hasIt(id) ? [] : [element('i', { title: w.notYet }, signOf('lacks'), element('span', { className: 'raw', textContent: w.notYet }))]), element('span', { className: 'steps' }, less, element('b', { textContent: String(own.length) }), more));
 	}
 	const missing = (board: Board) =>
 		missingShown(page, [...kindsOn(board)].filter((id) => !page.hasIt(id)).map((id) => ({ id, times: board.pieces.filter((p) => p.id === id).length })), [...new Set(board.pieces.flatMap((p) => dyeOf(p) ?? []))]);
@@ -161,24 +162,29 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 		}
 		const last = removing === board.key
 			? element('p', { className: 'sure' }, w.sure, buttonFor(w.yes, 'small', () => { removing = null; write(store.remove(board.key)); }), buttonFor(w.no, 'small', () => { removing = null; show(); }))
-			: buttonFor(w.remove, 'small', () => { removing = board.key; show(); });
+			: signed(buttonFor('', 'small', () => { removing = board.key; show(); }), 'bin', w.remove);
 		const shown = element(
 			'section',
 			{ className: isHere ? 'board here' : 'board' },
-			element('header', {}, element('i', { className: 'dot' }), name, isHere ? element('em', { textContent: w.here }) : buttonFor(w.choose, 'small', () => choose(board))),
-			element('p', { className: 'counted' }, `${board.place ? w.places[board.place] : w.undecided}　${fill(w.counted, { n: kinds.length, m: kinds.filter(page.hasIt).length })}`),
+			element('header', {}, element('i', { className: 'dot' }), ...(board.place ? [saying(board.place, w.places[board.place])] : []), name, isHere ? element('em', {}, saying('pin', w.here)) : signed(buttonFor('', 'small', () => choose(board)), 'pin', w.choose)),
+			element('p', { className: 'counted' }, fill(w.counted, { n: kinds.length, m: kinds.filter(page.hasIt).length })),
 			kinds.length > 0 ? element('ul', { className: 'cork' }, ...pinsOn(board).map((own) => pinShown(board, own))) : element('p', { className: 'cork empty', textContent: w.empty }),
 			element('div', { className: 'foot' }, ...(needs ? [needs] : []), last)
 		);
 		shown.dataset.colour = String(at % COLOURS);
 		return shown;
 	}
+	const newShown = () => {
+		const button = buttonFor('+', 'new', () => { asking = { then: null }; show(); });
+		button.ariaLabel = button.title = w.newBoard;
+		return button;
+	};
 	const question = () =>
 		element(
 			'section',
 			{ className: 'question' },
 			element('h2', { textContent: w.whereTo }),
-			...PLACES.map((p) => buttonFor(w.places[p], 'wide', () => begin(p))),
+			...PLACES.map((p) => { const button = buttonFor(w.places[p], 'wide', () => begin(p)); button.prepend(signOf(p)); return button; }),
 			buttonFor(w.undecided, 'wide', () => begin(undefined)),
 			...(boards.length > 0 ? [buttonFor(w.no, 'small', () => { asking = null; show(); })] : [])
 		);
@@ -208,7 +214,7 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 			return;
 		}
 		const all = element('div', { className: 'boards' }, ...(asking ? [question()] : boards.map(boardShown)));
-		side.replaceChildren(toggle, all, ...(asking ? [] : [buttonFor(`+ ${w.newBoard}`, 'new', () => { asking = { then: null }; show(); })]));
+		side.replaceChildren(toggle, all, ...(asking ? [] : [newShown()]));
 		all.scrollTop = top;
 	}
 

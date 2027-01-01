@@ -12,6 +12,7 @@ import { missingShown, type Priced } from './book-missing.ts';
 import { dyeingOf, type Dyeing } from './dyeing.ts';
 import { isEasy } from './easy.ts';
 import { element, find } from './page.ts';
+import { signed, signOf } from './signs.ts';
 import { loadPieces } from './pieces.ts';
 import { whenLetGo } from './still.ts';
 import { openViewer } from './viewer.ts';
@@ -30,7 +31,12 @@ type Page = Priced & {
 	dyes: Dyes;
 	/** All names of dyes. */
 	dyeWords(): Promise<Record<string, Word>>;
-	look(id: string): void;
+	/** Opens all there is about it. The way back leads here. */
+	whole(id: string): void;
+	/** Nothing else lies beside the list while somebody tries things on. */
+	shut(): void;
+	/** The same in other colours and forms, with itself. */
+	formsOf(id: string): string[];
 	repaint(): void;
 	tell(words: string): void;
 	hasIt(id: string): boolean;
@@ -71,6 +77,8 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 	let worn: Worn[] = [];
 	let past: Worn[][] = [];
 	let chosen: string | null = null;
+	/** What was put on last, which is what one wants to dye. */
+	let last: string | null = null;
 	/** An outfit that came with the address. It is the reader's own only when they say so. */
 	let guest = false;
 	let removing = false;
@@ -232,11 +240,9 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 	}
 	dye.addEventListener('click', () => {
 		if (page.dyes.close()) return showTools();
-		const id = chosen !== null && placesOf(chosen).length > 0 ? chosen : worn.find((one) => placesOf(one.id).length > 0)?.id;
-		if (id === undefined) return;
-		chosen = id;
-		showWorn();
-		void openColours(id).then(showTools);
+		const takes = worn.filter((one) => placesOf(one.id).length > 0).map((one) => one.id);
+		const id = [chosen, last, takes[0]].find((one) => one && takes.includes(one));
+		if (id) void openColours(id).then(showTools);
 	});
 
 	// ——— What is shown ———
@@ -247,8 +253,8 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 		dye.setAttribute('aria-expanded', String(root.classList.contains('dyeing')));
 	}
 	undo.addEventListener('click', () => {
-		const last = past.pop();
-		if (last) change(last, false);
+		const before = past.pop();
+		if (before) change(before, false);
 		page.dyes.paint();
 	});
 	const list = find(side, 'worn');
@@ -258,7 +264,7 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 		list.replaceChildren(
 			...worn.map(({ id }) => {
 				const has = page.hasIt(id);
-				const button = element('button', { type: 'button', title: nameOf(id), ariaLabel: `${nameOf(id)}: ${has ? w.has : w.notYet}` }, page.pictureOf(id, 52), element('i', { className: has ? 'has' : '', textContent: has ? w.has : w.notYet }));
+				const button = element('button', { type: 'button', title: nameOf(id), ariaLabel: `${nameOf(id)}: ${has ? w.has : w.notYet}` }, page.pictureOf(id, 52), element('i', { className: has ? 'has' : '' }, signOf(has ? 'check' : 'lacks'), element('span', { className: 'raw', textContent: has ? w.has : w.notYet })));
 				button.dataset.id = id;
 				button.setAttribute('aria-pressed', String(id === chosen));
 				button.addEventListener('click', () => {
@@ -278,13 +284,36 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 		one.hidden = chosen === null;
 		if (chosen === null) return;
 		const id = chosen;
+		const forms = page.formsOf(id);
 		const colours = Object.values(worn.find((w) => w.id === id)!.dyes);
 		one.replaceChildren(
 			element('p', {}, element('b', { textContent: nameOf(id) }), ...colours.map((c) => element('small', { textContent: page.dyeName(c)?.[0] ?? '…' })), ...(coversOf(id) || !wardrobe ? [] : [element('small', { textContent: w.noModel })])),
-			buttonFor(w.more, 'small', () => page.look(id)),
-			buttonFor(w.takeOffIt, 'small', () => change(takeOff(worn, id)))
+			...(forms.length > 1 ? [element('div', { className: 'swatches', ariaLabel: w.forms }, ...forms.map((form) => {
+				const button = element('button', { type: 'button', title: nameOf(form), ariaLabel: nameOf(form) }, page.pictureOf(form, 48));
+				button.dataset.id = form;
+				button.setAttribute('aria-current', String(form === id));
+				button.addEventListener('click', () => {
+					if (form === id) return;
+					chosen = last = form;
+					change(worn.map((w) => (w.id === id ? { id: form, dyes: {} } : w)));
+				});
+				return button;
+			}))] : []),
+			element('div', { className: 'line' },
+				signed(buttonFor('', 'small', () => page.whole(id)), 'more', w.widen),
+				...(placesOf(id).length > 0 && !stage.hidden ? [signed(buttonFor('', 'small', () => void openColours(id).then(showTools)), 'dye', w.dyeing)] : []),
+				signed(buttonFor('', 'small', () => change(takeOff(worn, id))), 'close', w.takeOffIt))
 		);
+		// Beside the thing, as far as there is room for it.
+		const at = list.querySelector<HTMLElement>(`[data-id="${id}"]`)!.offsetTop;
+		one.style.top = `${Math.max(0, Math.min(at, one.parentElement!.clientHeight - one.offsetHeight))}px`;
 	}
+	// It lies beside the figure, and goes as soon as one turns to that.
+	stage.addEventListener('pointerdown', () => {
+		if (chosen === null) return;
+		chosen = null;
+		showWorn();
+	});
 	const tabs = find(side, 'outfits');
 	const foot = find(side, 'foot');
 	let isOpen = false;
@@ -296,30 +325,27 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 			needs.open = isOpen;
 			needs.addEventListener('toggle', () => (isOpen = needs.open));
 		}
-		const share = buttonFor(w.share, 'small', () => {
+		const share = signed(buttonFor('', 'small', () => {
 			const address = `${location.origin}${location.pathname}${HASH}${writeLook({ ...view, things: toThings(worn) })}`;
 			void (navigator.clipboard?.writeText(address) ?? Promise.reject(new Error('none'))).then(() => page.tell(w.copied), () => prompt(w.share, address));
-		});
+		}), 'share', w.share);
 		const name = board && element('input', { value: board.name, maxLength: MAX_NAME, ariaLabel: w.nameOfOutfit, autocomplete: 'off' });
 		name?.addEventListener('change', () => write(() => store.change(board!.key, rename(name.value))));
 		name?.addEventListener('keydown', (event) => event.key === 'Enter' && !event.isComposing && name.blur());
 		// A new line under the hands of who writes in it would take their words away.
 		if (foot.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
-		const last = !board
+		const end = !board
 			? []
 			: removing
 				? [element('p', { className: 'sure' }, w.sure, buttonFor(w.yes, 'small', () => { removing = false; past = []; write(() => store.remove(board.key)); }), buttonFor(w.no, 'small', () => { removing = false; showFoot(); }))]
 				: [removal()];
 		foot.replaceChildren(
 			...(needs ? [needs] : []),
-			element('div', { className: 'line' }, ...(name ? [name, element('small', { className: 'saved', textContent: writing > 0 ? '…' : w.saved })] : []), ...(guest ? [buttonFor(w.keepIt, 'wide', () => { create(worn); history.replaceState(null, '', location.pathname + location.search); showAll(); })] : []), ...(worn.length > 0 ? [share] : []), ...last)
+			element('div', { className: 'line' }, ...(name ? [name, savedShown()] : []), ...(guest ? [buttonFor(w.keepIt, 'wide', () => { create(worn); history.replaceState(null, '', location.pathname + location.search); showAll(); })] : []), ...(worn.length > 0 ? [share] : []), ...end)
 		);
 	}
-	function removal() {
-		const button = buttonFor('×', 'small', () => { removing = true; showFoot(); });
-		button.ariaLabel = button.title = w.removeOutfit;
-		return button;
-	}
+	const savedShown = () => element('small', { className: 'saved', title: writing > 0 ? '' : w.saved }, ...(writing > 0 ? ['…'] : [signOf('check'), element('span', { className: 'raw', textContent: w.saved })]));
+	const removal = () => signed(buttonFor('', 'small', () => { removing = true; showFoot(); }), 'bin', w.removeOutfit);
 	const toggle = buttonFor('', 'fold', () => fold(!left.folded));
 	const folded = element('div', { className: 'tabs' });
 	side.prepend(toggle, folded);
@@ -384,8 +410,10 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 		}));
 	const make = (on: boolean) => {
 		left.making = on;
-		if (on) void load();
-		else page.dyes.close();
+		if (on) {
+			page.shut();
+			void load();
+		} else page.dyes.close();
 		keep();
 		showAll();
 	};
@@ -434,7 +462,8 @@ export async function openOutfits(root: HTMLElement, page: Page): Promise<Outfit
 		named,
 		put(id, to = null, dyeing?: Dyeing) {
 			void load().then(() => {
-				chosen = id;
+				last = id;
+				chosen = page.formsOf(id).length > 1 ? id : null;
 				const after = worn.some((one) => one.id === id) ? worn : putOn(worn, id, coversOf);
 				const off = worn.filter((one) => !after.some((a) => a.id === one.id));
 				change(dyeing ? dyed(after, id, dyeing.place, to) : after);

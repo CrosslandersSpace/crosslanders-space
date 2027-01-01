@@ -15,7 +15,8 @@ import { buildSite } from '../../tools/test-site/build.ts';
 import { serve } from '../../tools/test-site/serve.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { noFirst, withDetails } from '../fixtures/details.ts';
-import { becomes, openDyes, press } from '../fixtures/hand.ts';
+import { look, rgb } from '../fixtures/drawn.ts';
+import { becomes, press } from '../fixtures/hand.ts';
 import { fixture, withPackage } from '../fixtures/package.ts';
 import { claim } from '../fixtures/systems.ts';
 
@@ -198,20 +199,44 @@ describe.runIf(process.env.TEST_BROWSER)('the fitting room', () => {
 		await tab.close();
 	});
 
-	it('gives the figure back after a thing was looked at beside it, and wears it from there in a colour', { timeout: PATIENCE }, async () => {
+	it('wears what is pressed, with nothing opening beside the figure, and comes back to it from the details of a piece', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book/fashion?fit');
 		await isDrawn(tab);
-		await press(tab, `[data-part=list] [data-id="${OVERALL}"] .open`);
-		await tab.until(`!document.querySelector('[data-part=look]').hidden`);
-		await openDyes(tab);
-		await tab.until(`document.querySelector('.dye-cards [data-dye="${RED}"] canvas[data-drawn]')`);
-		await press(tab, `.dye-cards [data-dye="${RED}"] .open`);
-		await press(tab, '[data-part=facts] .pinning');
-		await becomes(tab, `document.querySelector('[data-part=facts] .pinning').textContent`, `− ${w.takeOffIt}`);
+		const open = (id: string) => `[data-part=list] [data-id="${id}"] .open`;
+		const beside = `!document.querySelector('[data-part=look]').hidden`;
+		await press(tab, open(OVERALL));
+		await becomes(tab, figure, `${OVERALL}.0`);
+		await press(tab, open(SHOES));
+		await becomes(tab, figure, `${OVERALL}.0_${SHOES}.0`);
+		await press(tab, open(SHOES));
+		await becomes(tab, figure, `${OVERALL}.0`);
+		expect(await tab.run(beside)).toBe(false);
+		await press(tab, `.worn [data-id="${OVERALL}"]`);
+		await press(tab, `.chosen-one [title=${JSON.stringify(w.widen)}]`);
+		await tab.until(`${beside} && document.querySelector('.book').classList.contains('broad')`);
 		await press(tab, '[data-part=close]');
+		await tab.until(`!(${beside})`);
 		await isDrawn(tab);
-		await becomes(tab, figure, `${OVERALL}.0:item.${RED}`);
+		await becomes(tab, figure, `${OVERALL}.0`);
 		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('shows the figure as high as its place, whole, from every side', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/fashion?fit');
+		await isDrawn(tab);
+		const canvas = `${PLACE}.querySelector('canvas')`;
+		for (const turns of [0, 6]) {
+			if (turns > 0) await tab.run(`(delete ${canvas}.dataset.still, Array.from({ length: ${turns} }, () => ${PLACE}.querySelector('[data-step=right]').click()))`);
+			const picture = await look(tab, canvas);
+			const { width, height } = picture;
+			// Down the middle, where nothing lies over it. The paper is at the top.
+			const paper = rgb(picture, width >> 1, 0);
+			const rows = Array.from({ length: height }, (_, y) => y).filter((y) => rgb(picture, width >> 1, y).some((c, i) => Math.abs(c - paper[i]!) > 40));
+			expect((rows.at(-1)! - rows[0]!) / height).toBeGreaterThan(0.75);
+			expect(rows[0]).toBeGreaterThan(0);
+			expect(rows.at(-1)).toBeLessThan(height - 1);
+		}
 		await tab.close();
 	});
 

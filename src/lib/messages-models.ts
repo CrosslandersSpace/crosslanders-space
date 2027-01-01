@@ -15,7 +15,7 @@ export const modelsEn = {
 	picture: (name: string) => `3D model: ${name}`,
 	/** A dye is shown on some thing. */
 	shownOn: (name: string) => `On: ${name}`,
-	how: 'Drag sideways to turn. Two fingers, or the wheel after a click on the picture, bring it closer. With the keyboard: arrow keys, + and −, 0 for the beginning.',
+	how: 'Drag sideways to turn. Two fingers, or the wheel after a click on the picture, bring it closer. The right button, or two fingers, move it. A double click brings it closer, and back again. With the keyboard: arrow keys, + and −, 0 for the beginning.',
 	controls: 'View',
 	left: 'Turn left',
 	right: 'Turn right',
@@ -122,7 +122,7 @@ export const modelsJa: ModelMessages = {
 	ready: '3Dで表示しました。',
 	picture: (name) => `3Dモデル: ${name}`,
 	shownOn: (name) => `例：${name}`,
-	how: '横になぞると回ります。2本の指、または画像をクリックした後のホイールで拡大・縮小します。キーボードでは矢印キー、＋と−、0で最初の向きに戻ります。',
+	how: '横になぞると回ります。2本の指、または画像をクリックした後のホイールで拡大・縮小します。右ボタン、または2本の指で引くと位置が動きます。ダブルクリックで近づき、もう一度で戻ります。キーボードでは矢印キー、＋と−、0で最初の向きに戻ります。',
 	controls: '見え方',
 	left: '左へ回す',
 	right: '右へ回す',

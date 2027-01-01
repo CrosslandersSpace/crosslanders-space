@@ -4,6 +4,7 @@ import { TOO_LONG } from '../client/bring.ts';
 import { avatarOf, figureIn, keepFigure, keptFigure } from '../client/figure.ts';
 import type { Dyeing, DyesOf } from '../client/dyeing.ts';
 import { tell } from '../client/told.ts';
+import { type Shift, shifted, shiftedAt } from '../lib/models/closer.ts';
 import { openStage, type Source } from './stage.ts';
 
 const STEP: Record<string, Parameters<typeof turned>[1]> = {
@@ -14,6 +15,8 @@ const STEP: Record<string, Parameters<typeof turned>[1]> = {
 	nearer: { near: 1.25 },
 	farther: { near: 0.8 }
 };
+/** From one view to the next, in milliseconds. */
+const GLIDE = 420;
 /** Of the one turn at the beginning, in milliseconds. */
 const TURN = 7000;
 const KEYS: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'nearer', '=': 'nearer', '-': 'farther', '0': 'reset' };
@@ -131,7 +134,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			}
 		}
 		if (signal.aborted) return;
-		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, closer: shown.dyed !== undefined || (!given && !shown.acting && shown.person !== null), ...(shown.acting && { acting: { ...shown.acting, reader: 0, other: avatarOf('other').skin ?? null } }) };
+		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, filled: Boolean(given), closer: shown.dyed !== undefined || (!given && !shown.acting && shown.person !== null), ...(shown.acting && { acting: { ...shown.acting, reader: 0, other: avatarOf('other').skin ?? null } }) };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person, acting } = shown;
 		// It plays at once, unless the reader has asked their device for calm.
@@ -191,13 +194,61 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		canvas.dataset.shown = '';
 		note();
 
-		const turnTo = (to: Look) => {
-			stage.turnTo((look = to));
+		let shift: Shift = { x: 0, y: 0 };
+		let gliding = 0;
+		const turnTo = (to: Look, moved = shift) => {
+			cancelAnimationFrame(gliding);
+			shift = shifted(moved, to.near);
+			stage.turnTo((look = to), shift);
+			place.toggleAttribute('data-moved', shift.x !== 0 || shift.y !== 0 || (['turn', 'lift', 'near'] as const).some((k) => Math.abs(look[k] - start[k]) > 0.001));
 			note();
 		};
-		const step = (name: string) => turnTo(name === 'reset' ? { ...look, ...start } : turned(look, STEP[name]!));
+		/** The same, but seen on its way, so that one does not lose the thing. The look is at its end at once. */
+		const glideTo = (to: Look, moved = shift) => {
+			const [from, was] = [look, shift];
+			turnTo(to, moved);
+			if (calm) return;
+			const [end, there] = [look, shift];
+			const turn = ((((end.turn - from.turn) % 360) + 540) % 360) - 180;
+			const began = performance.now();
+			let last = began;
+			const next = (time: number) => {
+				// Where drawing is slow it is at its end at once.
+				const share = time - last > 90 ? 1 : Math.min(1, Math.max(0, time - began) / GLIDE);
+				last = time;
+				const left = (1 - share) ** 3;
+				stage.turnTo({ ...look, turn: end.turn - turn * left, lift: end.lift + (from.lift - end.lift) * left, near: end.near * (from.near / end.near) ** left }, { x: there.x + (was.x - there.x) * left, y: there.y + (was.y - there.y) * left });
+				if (share < 1) gliding = requestAnimationFrame(next);
+			};
+			stage.turnTo({ ...look, turn: from.turn, lift: from.lift, near: from.near }, was);
+			gliding = requestAnimationFrame(next);
+		};
+		signal.addEventListener('abort', () => cancelAnimationFrame(gliding));
+		place.removeAttribute('data-moved');
+		stage.turnTo(look, shift);
+		const reset = () => glideTo({ ...look, ...start }, { x: 0, y: 0 });
+		const step = (name: string) => (name === 'reset' ? reset() : glideTo(turned(look, STEP[name]!)));
+		/** Where on the picture, from its middle, in halves of its height. */
+		const at = ({ clientX, clientY }: { clientX: number; clientY: number }): Shift => {
+			const { left, top, width, height } = canvas.getBoundingClientRect();
+			return { x: (clientX - left - width / 2) / (height / 2), y: -(clientY - top - height / 2) / (height / 2) };
+		};
+		/** What is under the pointer stays there. */
+		const closer = (times: number, where: Shift, go = turnTo) => {
+			const to = turned(look, { near: times });
+			go(to, shiftedAt(shift, where, to.near / look.near));
+		};
+		/** A page that scrolls keeps the wheel and the finger that goes up and down. */
+		const scrolls = () => {
+			for (let e = canvas.parentElement; e; e = e.parentElement) {
+				const isPage = e === document.scrollingElement;
+				if (e.scrollHeight > e.clientHeight + 1 && (isPage ? getComputedStyle(e).overflowY !== 'hidden' : /auto|scroll/.test(getComputedStyle(e).overflowY))) return true;
+			}
+			return false;
+		};
+		canvas.toggleAttribute('data-free', !scrolls());
 		for (const control of place.querySelectorAll<HTMLElement>('[data-step]')) control.addEventListener('click', () => step(control.dataset.step!), { signal });
-		mirror?.addEventListener('click', () => turnTo({ ...look, turn: otherSide(look).turn }), { signal });
+		mirror?.addEventListener('click', () => glideTo({ ...look, turn: otherSide(look).turn }), { signal });
 		canvas.addEventListener(
 			'keydown',
 			(event) => {
@@ -213,23 +264,36 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		canvas.addEventListener(
 			'wheel',
 			(event) => {
-				// The page scrolls as always until the reader has clicked on the picture.
-				if (document.activeElement !== canvas) return;
+				// A page that scrolls goes on with that until the reader has clicked on the picture.
+				if (document.activeElement !== canvas && scrolls()) return;
 				event.preventDefault();
-				turnTo(turned(look, { near: Math.exp(-event.deltaY / 600) }));
+				closer(Math.exp(-event.deltaY / 600), at(event));
 			},
 			{ signal, passive: false }
 		);
-		const fingers = new Map<number, { x: number; y: number }>();
+		const fingers = new Map<number, { clientX: number; clientY: number }>();
 		const apart = () => {
 			const [a, b] = [...fingers.values()];
-			return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+			return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
 		};
+		const between = () => {
+			const [a, b] = [...fingers.values()];
+			return at(a && b ? { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 } : a!);
+		};
+		/** Moves the picture and does not turn it. */
+		let moves = false;
+		/** Degrees in a millisecond, and when that was. */
+		let speed = { turn: 0, at: 0 };
 		canvas.addEventListener(
 			'pointerdown',
 			(event) => {
-				fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+				cancelAnimationFrame(gliding);
+				stage.turnTo(look, shift);
+				speed = { turn: 0, at: 0 };
+				moves = event.button > 0 || event.shiftKey;
+				fingers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
 				canvas.setPointerCapture(event.pointerId);
+				canvas.toggleAttribute('data-held', true);
 			},
 			{ signal }
 		);
@@ -238,17 +302,34 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			(event) => {
 				const last = fingers.get(event.pointerId);
 				if (!last) return;
-				const before = apart();
-				fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-				turnTo(
-					fingers.size > 1
-						? turned(look, { near: before > 0 ? apart() / before : 1 })
-						: turned(look, { turn: (last.x - event.clientX) / 2, lift: event.pointerType === 'touch' ? 0 : (event.clientY - last.y) / 3 })
-				);
+				const [before, was] = [apart(), between()];
+				fingers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+				const is = between();
+				if (fingers.size > 1 || moves) {
+					const to = turned(look, { near: fingers.size > 1 && before > 0 ? apart() / before : 1 });
+					const there = shiftedAt(shift, was, to.near / look.near);
+					return turnTo(to, { x: there.x + is.x - was.x, y: there.y + is.y - was.y });
+				}
+				const turn = (last.clientX - event.clientX) / 2;
+				const passed = Math.max(1, event.timeStamp - speed.at);
+				speed = { turn: passed > 100 ? 0 : speed.turn * 0.6 + (turn / passed) * 0.4, at: event.timeStamp };
+				turnTo(turned(look, { turn, lift: event.pointerType === 'touch' && !canvas.hasAttribute('data-free') ? 0 : (event.clientY - last.clientY) / 3 }));
 			},
 			{ signal }
 		);
-		for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (event) => void fingers.delete(event.pointerId), { signal });
+		for (const type of ['pointerup', 'pointercancel'] as const)
+			canvas.addEventListener(
+				type,
+				(event) => {
+					if (!fingers.delete(event.pointerId) || fingers.size > 0) return;
+					canvas.toggleAttribute('data-held', false);
+					// It goes on a little, as something that is pushed.
+					if (type === 'pointerup' && !calm && !moves && event.timeStamp - speed.at < 60 && Math.abs(speed.turn) > 0.05) glideTo(turned(look, { turn: Math.max(-90, Math.min(90, speed.turn * (GLIDE / 3))) }));
+				},
+				{ signal }
+			);
+		canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
+		canvas.addEventListener('dblclick', (event) => (place.hasAttribute('data-moved') ? reset() : closer(2, at(event), glideTo)), { signal });
 		canvas.addEventListener('webglcontextlost', () => end(place.dataset.failed), { signal });
 
 		const words = JSON.parse(place.dataset.places!) as Record<string, string>;

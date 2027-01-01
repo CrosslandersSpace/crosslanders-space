@@ -101,7 +101,10 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button')].filter((b) => b.checkVisibility()).length`)).toBe(0);
 		await openMoves(tab);
 		expect(await outOfSight(tab, `${PLACE}.querySelectorAll('.steps button')`)).toEqual([]);
-		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button')].map((b) => b.ariaLabel)`)).toEqual([m.left, m.right, m.up, m.down, m.nearer, m.farther, m.reset, m.aboutView]);
+		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button')].map((b) => b.ariaLabel)`)).toEqual([m.left, m.right, m.up, m.down, m.aboutView]);
+		// What is used most is always in sight, and the way back once there is one.
+		const always = `[...${PLACE}.querySelectorAll('.zooms button')].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.ariaLabel)`;
+		expect(await tab.run(always)).toEqual([m.nearer, m.farther]);
 		const view = () => tab.run<string>(`${PLACE}.dataset.look.split('~')[1]`);
 		const start = await view();
 		const [turn, lift, near] = start.split(',').map(Number) as [number, number, number];
@@ -118,9 +121,40 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		for (const [name, there] of wanted) {
 			await press(tab, sign(name));
 			expect(await view(), name).toBe(there);
+			expect(await tab.run<string[]>(always), name).toHaveLength(there === start ? 2 : 3);
 		}
 		// Between the signs the picture takes the mouse.
 		expect(await tab.run(`((r) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === ${CANVAS})(${CANVAS}.getBoundingClientRect())`)).toBe(true);
+		await tab.close();
+	});
+
+	it('comes closer with a double click and goes back with another, and the right button moves the picture without turning it', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja/items/2', [1366, 768]);
+		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
+		const view = () => tab.run<string>(`${PLACE}.dataset.look.split('~')[1]`);
+		const start = await view();
+		const [x, y] = await tab.run<[number, number]>(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${CANVAS}.getBoundingClientRect())`);
+		const mouse = (type: string, more: object) => tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...more });
+		const twice = async () => {
+			for (const clickCount of [1, 2]) for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, { clickCount });
+		};
+		await twice();
+		expect((await view()).split(',').map(Number)[2]).toBe(Number(start.split(',')[2]) * 2);
+		await twice();
+		expect(await view()).toBe(start);
+		const moved = `${PLACE}.hasAttribute('data-moved')`;
+		expect(await tab.run(moved)).toBe(false);
+		await mouse('mousePressed', { button: 'right', buttons: 2 });
+		await mouse('mouseMoved', { button: 'right', buttons: 2, x: x + 30 });
+		await mouse('mouseReleased', { button: 'right', x: x + 30 });
+		expect([await view(), await tab.run(moved)]).toEqual([start, true]);
+		await press(tab, sign('reset'));
+		expect([await view(), await tab.run(moved)]).toEqual([start, false]);
+		await mouse('mousePressed', { buttons: 1 });
+		await mouse('mouseMoved', { buttons: 1, x: x + 30 });
+		await mouse('mouseReleased', { x: x + 30 });
+		expect(await view()).not.toBe(start);
+		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
 

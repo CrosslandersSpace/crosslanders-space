@@ -9,10 +9,13 @@
 		{ step: 'left', text: t.left, sign: '↺' },
 		{ step: 'right', text: t.right, sign: '↻' },
 		{ step: 'up', text: t.up, sign: '↑' },
-		{ step: 'down', text: t.down, sign: '↓' },
-		{ step: 'nearer', text: t.nearer, sign: '+' },
-		{ step: 'farther', text: t.farther, sign: '−' },
-		{ step: 'reset', text: t.reset, sign: '⌂' }
+		{ step: 'down', text: t.down, sign: '↓' }
+	]);
+	/** Always in sight. The last one comes once the view is another than at the beginning. */
+	const zooms = $derived([
+		{ step: 'nearer', text: t.nearer, path: 'M12 6v12M6 12h12' },
+		{ step: 'farther', text: t.farther, path: 'M6 12h12' },
+		{ step: 'reset', text: t.reset, path: 'M5 12a7 7 0 1 0 2.300-5.200M5 4.500V9h4.500' }
 	]);
 </script>
 
@@ -37,6 +40,9 @@
 	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 	<canvas tabindex="0" role="application" aria-describedby="model-how"></canvas>
 	{#if !quiet}{@render moves()}{/if}
+	<div class="zooms" role="group" aria-label={`${t.nearer} / ${t.farther}`}>
+		{#each zooms as { step, text, path } (step)}<button type="button" data-step={step} aria-label={text} title={text}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg></button>{/each}
+	</div>
 	<div id="model-about" popover>
 		<p id="model-how">{t.how}</p>
 		{@render notes?.()}
@@ -71,7 +77,7 @@
 		position: absolute;
 		inset: 0.5rem;
 		display: grid;
-		grid-template: 'about . home' auto '. . .' 1fr 'left . right' auto 'up . nearer' auto 'down . farther' auto / auto 1fr auto;
+		grid-template: 'about . .' auto '. . .' 1fr 'up . .' auto 'down . .' auto 'left right .' auto / auto auto 1fr;
 		gap: 0.3rem;
 		margin: 0;
 		pointer-events: none;
@@ -96,6 +102,32 @@
 	.more button:hover {
 		background: var(--chosen);
 	}
+	.zooms {
+		position: absolute;
+		inset: 0.3rem 0.3rem auto auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+	.window .zooms button {
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		background: var(--card, var(--paper));
+		box-shadow: none;
+	}
+	.zooms svg {
+		width: 1.4rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	:global([data-viewer]:not([data-moved])) .zooms [data-step='reset'] {
+		visibility: hidden;
+	}
 	/* The picture, and below it one row. */
 	.quiet .window {
 		flex: 1 1 0;
@@ -110,9 +142,12 @@
 	.quiet canvas:focus-visible {
 		outline: 0;
 	}
-	/* What goes on below the picture, as the legs of a figure, fades out. */
-	.quiet:has([data-part='person']:not([hidden])) canvas:not(:global([data-dark])) {
+	/* Where a figure goes on outside the picture, it fades out. */
+	.quiet canvas:global([data-below]:not([data-dark])) {
 		mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+	}
+	.quiet canvas:global([data-above]:not([data-dark])) {
+		mask-image: linear-gradient(transparent, #000 2rem);
 	}
 	/* How large it is. The line keeps its room, so that the buttons stay under a hand that presses twice. */
 	.measure {
@@ -240,15 +275,6 @@
 	}
 	[data-step='down'] {
 		grid-area: down;
-	}
-	[data-step='nearer'] {
-		grid-area: nearer;
-	}
-	[data-step='farther'] {
-		grid-area: farther;
-	}
-	[data-step='reset'] {
-		grid-area: home;
 	}
 	[popover] {
 		width: min(24rem, 100% - 1.5rem);

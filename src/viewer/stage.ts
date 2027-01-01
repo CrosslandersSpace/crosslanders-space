@@ -4,7 +4,7 @@ import type { DyePlace, Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import type { Acting, Face as ChangingFace } from '../lib/models/acting.ts';
 import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
-import { awayFrom, middleAt, nearIn } from '../lib/models/closer.ts';
+import { awayAround, awayAt, awayBetween, awayFrom, frameOf, middleAt, nearIn, partOf, type Shift, shifted } from '../lib/models/closer.ts';
 import { type Colouring, filesOf, type Shining } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, otherSide, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
 import { dyedSide, type Face } from '../lib/models/side.ts';
@@ -38,6 +38,8 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 /** What a look is made of. */
 export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180;
 	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean;
+	/** The figure is what one wants to see, so it is as large as the place lets it be. */
+	filled?: boolean;
 	/** The figures move, and nothing else is shown. `reader`: which of them has the look of the reader; the others have the skin of `other`. */ acting?: Acting & { face: ChangingFace | null; reader: number; other: string | null } };
 /** Where the sun of the usual first view stands. */
 const HOME = SUN.clone();
@@ -72,6 +74,16 @@ function pointsOf({ thing: { group, materials }, colours, file }: { thing: Loade
 		for (let i = 0; i < part.geometry.attributes.position!.count; i++) points.push(part.getVertexPosition(i, at).applyMatrix4(part.matrixWorld).toArray() as Point);
 	});
 	return points;
+}
+
+/** Of a movement: looked at so many times, at some corners of each part. */
+const MOMENTS = 40;
+/** What is measured so needs less room at the edge. */
+const ROOM = 1.1;
+function* someOf(part: SkinnedMesh): Generator<Point> {
+	const { count } = part.geometry.attributes.position!;
+	const at = new Vector3();
+	for (let i = 0; i < count; i += Math.max(1, Math.floor(count / 60))) yield part.getVertexPosition(i, at).applyMatrix4(part.matrixWorld).toArray() as Point;
 }
 
 /** One file of what is shown, with the colours that it has on. */
@@ -124,6 +136,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const piece = new Box3();
 	/** The `near` with which the piece fills the picture. */
 	let nearest = 1;
+	/** Where the reader has moved the picture to. */
+	let shift: Shift = { x: 0, y: 0 };
+	/** What is shown of a body, if that is known. */
+	let part: ReturnType<typeof partOf> = null;
+	/** A movement reaches farther to some sides: how far away it has to be seen from each. */
+	let sides: number[] | null = null;
 	/** The same in the pose of now, seen from the side of the first view: `of` is that pose. */
 	let fitted = { near: 1, of: '', turn: 0, lift: 0 };
 	const marks = openMarks();
@@ -184,21 +202,27 @@ export function openStage(canvas: HTMLCanvasElement) {
 		SUN.copy(HOME);
 		if (low) SUN.y *= -1;
 	}
+	let fills = false;
 	/** From where all is seen that is there, before anybody goes nearer. */
 	function whole(aspect: number): { middle: Vector3; radius: number; away: number } {
 		const same = arrangement.beside && sameView(boxed(inView));
 		const middle = same ? new Vector3(...same.middle) : inView.getCenter(new Vector3());
-		const radius = same ? same.radius : Math.max(inView.getSize(new Vector3()).length() / 2, 0.05);
+		const size = inView.getSize(new Vector3());
+		const radius = same ? same.radius : Math.max(size.length() / 2, 0.05);
+		if (fills) return { middle, radius, away: awayAround(size.toArray(), Math.tan(HALF), aspect) };
 		return { middle, radius, away: radius / Math.sin(Math.atan(Math.tan(HALF) * Math.min(1, aspect))) };
 	}
 	/** The camera where a look has it, about a point: of all things, if nothing else is said. Says how far away it is. */
-	function aim(look: Look, aspect: number, about?: Vector3): number {
+	function aim(look: Look, aspect: number, about?: Vector3, moved: Shift = { x: 0, y: 0 }): number {
 		const all = whole(aspect);
 		const { radius } = all;
-		const middle = about ?? all.middle;
 		const away = all.away / look.near;
 		const turn = (look.turn * Math.PI) / 180;
 		const lift = (look.lift * Math.PI) / 180;
+		const half = away * Math.tan(HALF);
+		const middle = (about ?? all.middle).clone();
+		middle.addScaledVector(new Vector3(Math.cos(turn), 0, -Math.sin(turn)), -moved.x * half);
+		middle.addScaledVector(new Vector3(-Math.sin(turn) * Math.sin(lift), Math.cos(lift), -Math.cos(turn) * Math.sin(lift)), -moved.y * half);
 		camera.aspect = aspect;
 		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
 		camera.near = Math.max(away - radius * 2, away / 100);
@@ -239,8 +263,14 @@ export function openStage(canvas: HTMLCanvasElement) {
 		// The lines need it on every screen.
 		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
-		const centre = middleAt(now.near, nearest, piece.getCenter(new Vector3()).toArray(), whole(width / height).middle.toArray());
-		const away = aim({ ...now, near: nearIn(now.near, nearest, fitted.near) }, width / height, new Vector3(...centre));
+		const near = nearIn(now.near, nearest, fitted.near);
+		const centre = middleAt(now.near, nearest, part ? frameOf(part).middle : piece.getCenter(new Vector3()).toArray(), whole(width / height).middle.toArray());
+		const farther = sides ? Math.max(1, awayBetween(sides, now.turn) / awayBetween(sides, fitted.turn)) : 1;
+		const away = aim({ ...now, near: near / farther }, width / height, new Vector3(...centre), shifted(shift, near));
+		// The body goes on where the picture ends: that end is soft.
+		const cut = part !== null && nearest > 1 && now.near > (1 + nearest) / 2;
+		canvas.toggleAttribute('data-above', cut && part!.high < 1.5);
+		canvas.toggleAttribute('data-below', cut && part!.low > 0.3);
 		// What hangs has no ground under it, but the figure beside it stands on one.
 		const floorAt = now.person || arrangement.beside ? 0 : back.parent ? null : bounds.min.y;
 		/** About a point of the screen, wherever it is seen from. */
@@ -405,11 +435,26 @@ export function openStage(canvas: HTMLCanvasElement) {
 			}
 		}
 		lamp = null;
+		fills = false;
 		others = [];
 		worn = [];
 		wearer = null;
 		marks.set([], 0);
-		bounds.set(new Vector3(...acting.box[0]), new Vector3(...acting.box[1]));
+		part = null;
+		// All that the figures reach while it goes on, not the box around it, whose corners nobody reaches.
+		const length = Object.values(movement.lengths).reduce((sum, s) => sum + s, 0);
+		const reached: Point[] = [];
+		for (const { worn } of actors) for (const { thing } of worn) thing.group.updateMatrixWorld(true);
+		for (let i = 0; i < MOMENTS; i++) {
+			cast.turnTo((length * i) / MOMENTS);
+			for (const { root } of actors) root.updateMatrixWorld(true);
+			for (const { worn } of actors) for (const { thing } of worn) thing.group.traverse((one) => one instanceof SkinnedMesh && reached.push(...someOf(one)));
+		}
+		const [least, most] = acting.box;
+		// The box of the file is the farthest that counts.
+		for (const point of reached) for (const i of [0, 1, 2] as const) point[i] = Math.min(most[i], Math.max(least[i], point[i]));
+		bounds.set(new Vector3(...least), new Vector3(...most));
+		if (reached.length > 0) bounds.setFromPoints(reached.map((p) => new Vector3(...p)));
 		for (const box of [alone, inView, piece]) box.copy(bounds);
 		if (made !== from) gone = 0;
 		going = [cast];
@@ -417,15 +462,15 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const { clientWidth: width, clientHeight: height } = canvas;
 		if (made !== from && width > 0 && height > 0) {
 			// As near as the whole movement lets it be from the first side.
-			const { min, max } = bounds;
-			const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Point => [x, y, z])));
-			const [aspect, tall] = [width / height, Math.tan(HALF)];
+			const [aspect, tall] = [width / height, Math.tan(HALF) * ROOM];
 			const all = whole(aspect);
-			look = { ...look, near: Math.max(look.near, (all.away / awayFrom(corners, all.middle.toArray(), look, tall, tall * aspect)) * 0.96) };
+			sides = awayAt(reached, all.middle.toArray(), look.lift, tall, tall * aspect);
+			look = turned({ ...look, near: all.away / awayBetween(sides, look.turn) }, {});
 		}
 		nearest = 1;
 		side = 0;
 		fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
+		shift = { x: 0, y: 0 };
 		reflected = null;
 		await light.prepare(camera);
 		if (mine !== asked) return look;
@@ -456,6 +501,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 		);
 		if (mine !== asked) return look;
 		lamp = null;
+		sides = null;
+		part = person && from.closer ? partOf(from.find(look.things[0]!.id).models[look.things[0]!.model]?.covers ?? []) : null;
 		const { held, cells, beside } = arrangement;
 		const guests = beside ? filesOf({ ...look, things: [] }, find, beside) : [];
 		const guest = beside && (await body(beside.rest));
@@ -465,6 +512,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		if (mine !== asked) return look;
 		for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
 		bounds.makeEmpty();
+		fills = who !== null && from.filled === true;
 		if (who) bounds.copy(stand(who, stands, all.map((a) => a.thing), [0, 0]));
 		const tone = person?.skins.find((s) => s.id === look.person!.skin)?.rgb;
 		colour(all);
@@ -528,6 +576,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		if (made !== from) {
 			nearest = 1;
 			fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
+		shift = { x: 0, y: 0 };
 		}
 		const inPose = look.person?.pose ?? '';
 		if (from.closer && !guest && (made !== from || fitted.of !== inPose)) {
@@ -536,7 +585,10 @@ export function openStage(canvas: HTMLCanvasElement) {
 			const { clientWidth: width, clientHeight: height } = canvas;
 			if (width > 0 && height > 0) camera.aspect = width / height;
 			const tall = Math.tan(HALF);
-			const { near } = turned({ ...look, near: whole(camera.aspect).away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), fitted, tall, tall * camera.aspect) }, {});
+			// One size for all that covers the same part, and room to go around it. Only what is larger is seen from farther away.
+			const frame = part && frameOf(part);
+			const distance = frame ? Math.max(...awayAt([...frame.points, ...points], frame.middle, fitted.lift, tall * 1.06, tall * 1.06 * camera.aspect)) : awayFrom(points, piece.getCenter(new Vector3()).toArray(), fitted, tall, tall * camera.aspect);
+			const { near } = turned({ ...look, near: whole(camera.aspect).away / distance }, {});
 			fitted = { ...fitted, near, of: inPose };
 			if (made !== from) {
 				look = { ...look, near };
@@ -626,8 +678,9 @@ export function openStage(canvas: HTMLCanvasElement) {
 			renderer.clear();
 		},
 		/** The same things from another side: at once, without waiting for anything. */
-		turnTo(look: Look): void {
+		turnTo(look: Look, moved: Shift = shift): void {
 			now = look;
+			shift = moved;
 			draw();
 		},
 		async close(): Promise<void> {

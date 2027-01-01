@@ -93,7 +93,10 @@ export function openLook(place: HTMLElement, closed: () => void, around: Around)
 		around.root.classList.toggle('broad', isWide);
 		all.hidden = !isWide;
 		widen.setAttribute('aria-expanded', String(isWide));
-		widen.querySelector('span')!.textContent = isWide ? around.words.narrow : around.words.widen;
+		const said = widen.querySelector<HTMLElement>('[data-part="widen-words"]')!;
+		said.textContent = widen.title = isWide ? around.words.narrow : around.words.widen;
+		// Of the quick view the sign is enough.
+		said.classList.toggle('raw', !isWide);
 		if (isWide && about !== null) readAll(around.whole(about));
 		else empty();
 		around.turned(isWide ? about : null);

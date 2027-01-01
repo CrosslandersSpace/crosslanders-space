@@ -84,7 +84,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 			return [...pictures, { ...brows, media: 'model/gltf-binary' as const }].map((file) => ({ line: file, directory }));
 		}
 		if (line.use === 'flame') return [line.shape, line.noise].map((file) => ({ line: file, directory }));
-		if (!isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
+		if (line.use !== 'sign' && !isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
 		return [{ line, directory }, ...(more ? [{ line: { ...more, media: line.media }, directory }] : [])];
 	});

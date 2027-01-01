@@ -157,6 +157,13 @@ describe.runIf(process.env.TEST_BROWSER)('the gestures', () => {
 		expect((await eyes(tab)).across).toBeLessThan(0.5);
 		expect(await tab.run(`document.querySelector('#model-about').textContent`)).toContain('Still missing from this movement: effects, sound.');
 	});
+	it.each([['a wide screen', 1536, 730], ['a phone', 390, 760]] as const)('has the whole quick view in sight on %s, with all its buttons', { timeout: PATIENCE }, async (_, width, height) => {
+		const tab = await open(ALONE, true);
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+		await model3d(tab);
+		expect(await tab.run(`[document.querySelector('[data-part=look]'), ...document.querySelectorAll('[data-part=look] button')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).map((e) => e.outerHTML.slice(0, 200))`)).toEqual([]);
+		await tab.close();
+	});
 	it.each([['a wide screen', 1536, 730], ['a phone', 390, 760]] as const)('says in the details on %s that the way to it is open, and not how many one can carry', { timeout: PATIENCE }, async (_, width, height) => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });

@@ -1,6 +1,7 @@
 import type { BookCost, BookPrice, BookRow, Word } from '../lib/book/make.ts';
 import type { BookWords } from '../lib/book/words.ts';
 import { element } from './page.ts';
+import { signOf } from './signs.ts';
 
 /** What the page tells about prices and dyes. */
 export type Priced = {
@@ -40,5 +41,7 @@ export function missingShown(page: Priced, lacking: { id: string; times: number 
 		return n === 0 ? [] : [element('dt', { textContent: fill(way === 'buy' ? w.toBuy : w.toCraft, { n }) }), element('dd', {}, ...[...total.values()].map(page.costShown))];
 	};
 	const without = wanted.reduce((n, { row, times }) => (row?.buy || row?.craft ? n : n + times), 0);
-	return element('details', { className: 'needs' }, element('summary', { textContent: title }), element('dl', {}, ...sum('buy'), ...sum('craft'), ...(dyes.length > 0 ? [element('dt', { textContent: w.dyesUsed }), element('dd', {}, ...dyes.map(dyeShown))] : [])), ...(without > 0 ? [element('p', { textContent: fill(w.without, { n: without }) })] : []));
+	const summary = element('summary', { title }, signOf(wanted.length > 0 ? 'lacks' : 'dye'), element('span', { className: 'raw', textContent: title }));
+	if (wanted.length > 0) summary.dataset.n = String(wanted.reduce((n, { times }) => n + times, 0));
+	return element('details', { className: 'needs' }, summary, element('div', {}, element('dl', {}, ...sum('buy'), ...sum('craft'), ...(dyes.length > 0 ? [element('dt', { textContent: w.dyesUsed }), element('dd', {}, ...dyes.map(dyeShown))] : [])), ...(without > 0 ? [element('p', { textContent: fill(w.without, { n: without }) })] : [])));
 }

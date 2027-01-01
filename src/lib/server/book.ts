@@ -4,6 +4,7 @@ import { levelsIn, menusIn, peopleIn, slotsOf, thingsIn } from '../book/make.ts'
 import { paysFor } from '../book/pays.ts';
 import { BOOK_KINDS, isSorted, SECTIONS_OF, STYLES_OF, type BookKind } from '../contracts/book.ts';
 import type { Book } from '../test-site/files.ts';
+import { signPaths, type Sign } from '../book/signs.ts';
 import { dyeColours } from './assets/dye-colours.ts';
 import { readAllHearable } from './assets/songs.ts';
 import { portraitsOf } from './editorial/stories.ts';
@@ -22,6 +23,7 @@ export type BookData = Pick<Book, 'rows' | 'faces' | 'styles' | 'sizes' | 'grade
 	kind: BookList;
 	names: BookNames;
 	pictures: Record<string, string>;
+	signs: Partial<Record<Sign, string>>;
 	/** Of the dyes: their colours, and on what they are shown. */
 	colours?: Record<string, string>;
 	samples?: Record<string, string[]>;
@@ -71,6 +73,7 @@ export async function readBookList(book: Book, assets: AssetSource, kind: BookLi
 		...(kind === 'dyes' && { colours: Object.fromEntries(await dyeColours(assets)) }),
 		...(kind === 'music' && { hearable: await readAllHearable(assets) }),
 		...(kind === 'quests' && { portraits: Object.fromEntries([...(await portraitsOf(assets))].flatMap(([id, p]) => (rows.some((r) => r.who === id) ? [[id, p.path]] : []))) }),
+		signs: signPaths((await assets.index('signs')).signs),
 		spends: spendsOf(book.rows, rows),
 		names: {
 			...(kind === 'quests' && { quests: book.names.quests }),

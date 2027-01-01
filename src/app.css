@@ -929,6 +929,13 @@ article li {
 	/* One finger up and down moves the page, sideways the model. */
 	touch-action: pan-y;
 }
+/* Nothing scrolls around it: the finger turns it to every side. */
+.model canvas[data-free] {
+	touch-action: none;
+}
+.model canvas[data-held] {
+	cursor: grabbing;
+}
 .model canvas:focus-visible {
 	outline: 3px solid var(--link);
 	outline-offset: 2px;
