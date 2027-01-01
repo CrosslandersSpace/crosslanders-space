@@ -151,7 +151,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.close();
 	});
 
-	it('has light beside what glows, with the lamp only, which ends before the edge of the picture', { timeout: PATIENCE }, async () => {
+	it('has light beside what glows, by night and with the lamp only, which ends before the edge of the picture', { timeout: PATIENCE }, async () => {
 		const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 1, 0.5], material: 0, colour: 0 }], [strip([[250, 220, 120]])]);
 		const lamp: Lamp = { switch: true, fade: null, glow: [{ material: 0, slot: 0, on: 15, off: 0.3 }], lights: [], flames: [] };
 		const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp }], dyes: {} };
@@ -165,10 +165,9 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const sum = (c: number[]) => c.reduce((a, b) => a + b, 0);
 		const sunny = await beside();
 		await press(tab, 'lamp');
-		// By day without the lamp there is nothing but the paper.
+		// By day there is nothing but the paper, with the lamp and without it.
 		const paper = await beside();
-		for (const c of paper) expect(sum(c)).toBe(sum(paper[3]!));
-		expect(sum(sunny[0]!)).toBeGreaterThan(sum(paper[0]!) + 3);
+		for (const c of [...sunny, ...paper]) expect(c).toEqual(paper[3]!);
 		await press(tab, 'dark');
 		const off = await beside();
 		await press(tab, 'lamp');

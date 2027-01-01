@@ -8,10 +8,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
 import { type ModelFile, type Shown, START } from '../../src/lib/models/scene.ts';
 import { modelsEn as m } from '../../src/lib/messages-models.ts';
-import { type Gloss, lightOn, lit, SUN } from '../../src/viewer/light.ts';
+import { bellsOf, BLOOM, type Gloss, lightOn, lit, spreads, SUN } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { card, look, openModel, rgb } from '../fixtures/drawn.ts';
+import { card, eye, look, openModel, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -20,6 +20,12 @@ const CANVAS = `document.querySelector('[data-model] canvas')`;
 /** Files in base64 that come instead of those of the site. */
 const answering = (answers: Record<string, string>) =>
 	`(() => { const real = fetch, answers = ${JSON.stringify(answers)}; window.fetch = (asked, ...more) => { const found = answers[new URL(asked.url ?? asked, location).pathname]; return found ? Promise.resolve(new Response(Uint8Array.from(atob(found), (c) => c.charCodeAt(0)))) : real(asked, ...more); }; })()`;
+
+/** For a page: light does not spread, so that every face has exactly the one colour that its light makes. */
+const PLAIN = `(() => {
+	const { shaderSource } = WebGL2RenderingContext.prototype;
+	WebGL2RenderingContext.prototype.shaderSource = function (shader, source) { return shaderSource.call(this, shader, source.replace('if (isSpread)', 'if (false)')); };
+})();`;
 
 describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 	let site: Awaited<ReturnType<typeof openPreview>>;
@@ -252,7 +258,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const { bytes, box } = model(blocks, [strip([[...colour], [40, 40, 40]])], 2);
 			const shown: Shown = { id: '2', name: 'Block', models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/block': Buffer.from(bytes).toString('base64') };
-			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
 			await show(tab);
 			const { size, ...many } = await tab.run<{ [colour: string]: number } & { size: [number, number] }>(`(async () => {
 				const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${await seen(tab, true)}'), (c) => c.charCodeAt(0))]));
@@ -305,7 +311,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const { bytes, box } = model(walls, [strip([[...first], [...second]])], 2, { gloss });
 			const shown: Shown = { id: '2', name: 'Walls', models: [{ path: '/invented/walls', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/walls': Buffer.from(bytes).toString('base64') };
-			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
 			await show(tab);
 			const picture = await look(tab);
 			expect(tab.complaints).toEqual([]);
@@ -343,7 +349,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const { bytes, box } = model(walls, [strip([first, second, third, sail, [0, 0, 0]].map((c) => [...c] as [number, number, number]))], 5, undefined, { sheet: strip(marks), width: marks.length });
 			const shown: Shown = { id: '2', name: 'Sail', models: [{ path: '/invented/sail', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/sail': Buffer.from(bytes).toString('base64') };
-			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
 			await show(tab);
 			const picture = await look(tab);
 			expect(tab.complaints).toEqual([]);
@@ -373,7 +379,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const { bytes, box } = model(blocks, [strip([[...first], [...second]])], 2, extras, { sheet: strip(sheet), width: sheet.length, told: true });
 			const shown: Shown = { id: '2', name: 'Walls', models: [{ path: '/invented/walls', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/walls': Buffer.from(bytes).toString('base64') };
-			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
 			await show(tab);
 			const picture = await look(tab);
 			expect(tab.complaints).toEqual([]);
@@ -408,7 +414,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const { bytes, box } = model([wall('front', 0), wall('back', 1)], [strip([[200, 40, 40]]), strip([[77, 97, 145]])]);
 		const shown: Shown = { id: '2', name: 'Wall', models: [{ path: '/invented/wall', bytes: 1, places: [{ place: 'item', material: 1, dyes: ['7'] }], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { '7': { path: '/invented/dye', pattern: null, name: 'Dye', accent: false } }, person: null };
 		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/wall': Buffer.from(bytes).toString('base64') };
-		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
 		await show(tab);
 		const picture = await look(tab);
 		const like = (light?: ReturnType<typeof lightOn>) => {
@@ -418,6 +424,46 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		expect(like()).toBeGreaterThan(picture.width * picture.height * 0.1);
 		expect(like(lightOn({ sunny: false }))).toBeLessThan(like() / 50);
 		await tab.close();
+	});
+
+	it('spreads light over a thing by day, as much as the numbers say, and nothing beside it', { timeout: PATIENCE }, async () => {
+		const colour = [200 / 255, 170 / 255, 120 / 255] as [number, number, number];
+		const { bytes, box } = model([{ least: [-1, 0, -0.01], most: [1, 2, 0.01], material: 0, colour: 0 }], [strip([[200, 170, 120]])]);
+		const shown: Shown = { id: '2', name: 'Wall', models: [{ path: '/invented/wall', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/wall': Buffer.from(bytes).toString('base64') };
+		const drawn = async (before: string) => {
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: before + answering(answers) }));
+			await show(tab);
+			const picture = await look(tab);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			return picture;
+		};
+		const [without, spread] = [await drawn(PLAIN), await drawn('')];
+		const { width, height } = spread;
+		const on = eye(spread, [0, 1, 0], Math.hypot(2, 2, 0.02) / 2);
+		// The wall in the picture, in rows and columns of four points.
+		const corners = ([[-1, 0], [1, 0], [1, 2], [-1, 2]] as const).map(([x, y]) => on(x, y, 0.01));
+		const inside = (x: number, y: number) => corners.every(([ax, ay], i) => { const [bx, by] = corners[(i + 1) % 4]!; return (bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0; });
+		const cells: [number, number][] = [];
+		for (let y = 2; y < height; y += 4) for (let x = 2; x < width; x += 4) if (inside(x, y)) cells.push([x, y]);
+		const linear = colour.map((c) => ((c + 0.055) / 1.055) ** 2.4) as [number, number, number];
+		const light = lightOn();
+		const from = spreads(linear.map((c, i) => c * light[i]!) as [number, number, number]);
+		const wide = bellsOf(BLOOM.drawn.day).map((w) => w * width);
+		/** Which part of a bell around this point lies on the wall. */
+		const covered = (x: number, y: number, end: number) => (cells.reduce((sum, [a, b]) => sum + Math.exp((-16.7 * ((a - x) ** 2 + (b - y) ** 2)) / end ** 2), 0) * 16 * 16.7) / (Math.PI * end ** 2);
+		for (const [x, y] of [[0, 1], [-0.8, 1], [0.8, 1.8], [0, 0.15]] as const) {
+			const [px, py] = on(x, y, 0.01);
+			const more = [0, 1, 2].map((c) => from[c]! * BLOOM.bells.reduce((sum, { strong }, i) => sum + strong[c]! * covered(px, py, wide[i]!), 0));
+			const wanted = lit(colour, light.map((l, c) => l + more[c]! / linear[c]!) as [number, number, number]).map((c) => c * 255);
+			const here = rgb(spread, Math.floor(px), Math.floor(py));
+			for (const [i, c] of here.entries()) expect(Math.abs(c - wanted[i]!), `at ${x}, ${y}: ${here} instead of ${wanted}`).toBeLessThan(4);
+			expect(here[1]).toBeGreaterThan(rgb(without, Math.floor(px), Math.floor(py))[1] + 3);
+		}
+		// Left and right of it, and over it, is the same paper as without.
+		const left = Math.min(...corners.map(([x]) => x));
+		for (const [x, y] of [[left - 5, height / 2], [left / 2, height / 2], [width / 2, 3]] as const) expect(rgb(spread, Math.floor(x), Math.floor(y))).toEqual(rgb(without, Math.floor(x), Math.floor(y)));
 	});
 
 	it('offers the forms of a plant by name', { timeout: PATIENCE }, async () => {

@@ -32,8 +32,8 @@ import type { Shining } from '../lib/models/outfit.ts';
  * - A lamp lights a face as the sun does, with the same edge and the same gloss, and gets weaker with the distance to
  *   nothing at its radius. It throws no shadow. It is as strong by day as by night.
  * - What glows has so many times as much of the light around it, by day too. So it is blue rather than yellow by night.
- * - Light spreads over the picture beside it (`BLOOM`), before the grading. By day it is done only for what a lamp adds:
- *   the preview has the same numbers, but the measured colours of its menus are nearer to the ones without it.
+ * - Light spreads over the picture beside it (`BLOOM`), before the grading, by day too. The game cuts its preview of a thing
+ *   out along the edge of the thing, so by day the light is only on the thing itself, and nothing of it beside it.
  *
  * One thing still has a tone that was MEASURED in pictures of the running game (`TONES`, `measured`): a resident of the
  * world (fitted to two pictures of two bears). It is not read from the game.
@@ -188,8 +188,8 @@ export const BLOOM = {
 export const bellsOf = (points: number): number[] => BLOOM.bells.map(({ wide }, i) => Math.min(wide / 2, BLOOM.most / (points / 2 ** (i + 1))));
 /** What goes into the bells of a linear colour. The same as `spreads` below. */
 export const spreads = (c: Three): Three => times(Math.min(Math.max((0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] - BLOOM.from) / 2, 0), 1), c);
-/** What is behind a thing, in sRGB: the dark room, and about the paper of the pages. Only the light beside a thing needs it. */
-const BEHIND = { night: [29 / 255, 35 / 255, 54 / 255], day: [0.93, 0.95, 0.93] } as const;
+/** What is behind a thing by night, in sRGB: the dark room of this site. */
+const BEHIND = [29 / 255, 35 / 255, 54 / 255] as const;
 /** The size of a picture that is at most so wide or high, in the same form. */
 const small = ({ x, y }: Vector2, most: number): [number, number] => {
 	const part = Math.min(1, most / Math.max(x, y));
@@ -506,13 +506,11 @@ vec3 toSun = sunAbove ? upwards : normal;
 	#endif
 	if (asRead) times = max(times, shining);
 	// What the lamp itself has of it, on and off: less than all of it where it is off.
-	float without = times;
-	for (int i = 0; i < 4; i++) if (glows[i].x == slotHere) { times = mix(glows[i].z, glows[i].y, lampOn) * shining; without = glows[i].z * shining; }
+	for (int i = 0; i < 4; i++) if (glows[i].x == slotHere) times = mix(glows[i].z, glows[i].y, lampOn) * shining;
 	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + struck(colour, metal, of.y, toSun, sunFrom, toEye, 1.0) * open * sunLight;
 	falling += edge.rgb * past(edge.a, 1.0 - facing);
-	vec3 unlit = falling - given * givenOff.x * (times - without);
 	falling += lampsOn(colour, metal, of.y, normal, toEye);
-	if (phase == 6) { gl_FragColor = vec4(max(spreads(falling) - (night > 0.0 ? vec3(0.0) : spreads(unlit)), 0.0), alpha); return; }
+	if (phase == 6) { gl_FragColor = vec4(spreads(falling), alpha); return; }
 	if (isSpread) falling += texture2D(spreadHere, gl_FragCoord.xy / lightSize).rgb;
 	vec3 shown = asRead ? graded(falling) : shownOf(falling, held(colour, strongHere));
 	// The one lamp that was measured by night keeps more of its weakest channel than other things do.
@@ -631,8 +629,8 @@ export type Lamps = { on: number; lamps: Lamp[] };
 /** A column of the strip of a material that is so many times as bright, on and off. */
 export type Glow = { slot: number; on: number; off: number };
 
-/** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. `who`: what the scene shows. */
-export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof typeof STRONG = 'thing') {
+/** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. `who`: what the scene shows. `hasSpread`: bright light spreads; the game's small pictures in its lists have none of that. */
+export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof typeof STRONG = 'thing', hasSpread = true) {
 	const uniforms = {
 		strongHere: { value: STRONG[who] },
 		phase: { value: 0 },
@@ -747,7 +745,7 @@ void main() {
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(more / much + behind, 1.0)).rgb, much);
 	#include <colorspace_fragment>
 }`,
-		uniforms: { from: { value: [] as (Texture | null)[] }, behind: { value: new Vector3() }, beside: { value: 0 } },
+		uniforms: { from: { value: [] as (Texture | null)[] }, behind: { value: new Vector3(...BEHIND) }, beside: { value: 0 } },
 		transparent: true,
 		depthTest: false,
 		depthWrite: false
@@ -935,8 +933,7 @@ void main() {
 			for (const material of solid) Object.assign(material, { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, depthFunc: EqualDepth, depthWrite: false });
 			into(light, 2, camera, false);
 		}
-		// By day only what a lamp adds.
-		const isSpread = who === 'thing' && (night || ((lamps?.on ?? 0) > 0 && (lamps!.lamps.length > 0 || solid.some((m) => glowOf(m).value.some(({ x, y, z }) => x >= 0 && y !== z)))));
+		const isSpread = who === 'thing' && hasSpread;
 		const spreadAll = targetOf('spread', ...small(size, 320));
 		if (isSpread) {
 			const source = targetOf('spread-from', ...small(size, 400));
@@ -980,9 +977,8 @@ void main() {
 		ground.visible = floorAt !== null;
 		renderer.clear();
 		renderer.autoClear = false;
-		if (isSpread) {
+		if (isSpread && night) {
 			bells.uniforms.from!.value = BLOOM.bells.map(() => spreadAll.texture);
-			bells.uniforms.behind!.value.fromArray(night ? BEHIND.night : BEHIND.day);
 			bells.uniforms.beside!.value = 1;
 			bells.blending = NormalBlending;
 			renderer.render(spreading, eye);
