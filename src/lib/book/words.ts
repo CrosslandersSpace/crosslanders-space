@@ -25,7 +25,7 @@ const ja = {
 		'gifts.friends': '友達や住人への贈り物', 'gifts.offerings': 'お供え', 'gifts.spirits': '精霊の飲食物と薬', 'gifts.special': '特別な贈り物', 'quests.residents': '住人', 'quests.spirits': '精霊', 'quests.events': 'お祭り', 'quests.others': 'そのほか'
 	} as Record<string, string>,
 	view: '表示', views: { pictures: '絵', ways: '入手方法', sets: 'セット' }, making: 'ムードボードを作る', fitting: '試着する', outfits: 'コーデ', outfitName: 'コーデ{n}', newOutfit: '新しいコーデ', nameOfOutfit: 'コーデの名前', foldOutfits: '試着をたたむ', unfoldOutfits: '試着を開く', removeOutfit: 'このコーデを消す',
-	wear: '着る', wearSo: 'この色で着る', takeOffIt: '外す', tookOff: '外したもの：', nothingWorn: '＋で着せてみましょう', noModel: '人物には表示できません', has: 'もつ', undo: 'ひとつ戻す', pose: 'ポーズ', skin: '肌', dark: '暗い所', usual: 'もとの色', tone: '肌の色{n}', everywhere: '全身に使う', placeItem: '全体の色', placeAccent: '差し色', placePart: '部分{n}',
+	wear: '着る', wearSo: 'この色で着る', takeOffIt: '外す', tookOff: '外したもの：', nothingWorn: '＋で着せてみましょう', noModel: '人物には表示できません', has: 'もつ', undo: 'ひとつ戻す', pose: 'ポーズ', skin: '肌', dark: '屋外の夜', usual: 'もとの色', tone: '肌の色{n}', everywhere: '全身に使う', placeItem: '全体の色', placeAccent: '差し色', placePart: '部分{n}',
 	missingN: '足りないもの {n}点', saved: '保存済み', share: '共有リンク', copied: 'リンクをコピーしました', shared: '届いたコーデ', keepIt: '自分のコーデに入れる', badLook: 'このリンクのコーデは読めませんでした。',
 	all: 'すべて', owned: '持っているか', notYet: 'まだ', have: '持っている', style: '雰囲気', where: '置ける場所',
 	places: { home: '自宅', waystation: 'ウェイステーション', wilderness: '荒野' } satisfies Record<BookPlace, string>, undecided: '未定',
@@ -64,7 +64,7 @@ const en: BookWords = {
 		'gifts.friends': 'For friends and residents', 'gifts.offerings': 'Offerings', 'gifts.spirits': 'Food, drink and medicine for spirits', 'gifts.special': 'Special gifts', 'quests.residents': 'Residents', 'quests.spirits': 'Spirits', 'quests.events': 'Festivals', 'quests.others': 'Others'
 	},
 	view: 'View', views: { pictures: 'Pictures', ways: 'How to get', sets: 'Sets' }, making: 'Make a mood board', fitting: 'Try on', outfits: 'Outfits', outfitName: 'Outfit {n}', newOutfit: 'New outfit', nameOfOutfit: 'Name of the outfit', foldOutfits: 'Fold the fitting room', unfoldOutfits: 'Open the fitting room', removeOutfit: 'Delete this outfit',
-	wear: 'Put on', wearSo: 'Wear in this colour', takeOffIt: 'Take off', tookOff: 'Taken off: ', nothingWorn: 'Put something on with +', noModel: 'Cannot be shown on the figure', has: 'Have', undo: 'One step back', pose: 'Pose', skin: 'Skin', dark: 'Dark room', usual: 'Usual colour', tone: 'Skin tone {n}', everywhere: 'Use on everything', placeItem: 'Main colour', placeAccent: 'Accent', placePart: 'Part {n}',
+	wear: 'Put on', wearSo: 'Wear in this colour', takeOffIt: 'Take off', tookOff: 'Taken off: ', nothingWorn: 'Put something on with +', noModel: 'Cannot be shown on the figure', has: 'Have', undo: 'One step back', pose: 'Pose', skin: 'Skin', dark: 'Outdoors at night', usual: 'Usual colour', tone: 'Skin tone {n}', everywhere: 'Use on everything', placeItem: 'Main colour', placeAccent: 'Accent', placePart: 'Part {n}',
 	missingN: 'Still missing: {n}', saved: 'Saved', share: 'Share link', copied: 'The link was copied', shared: 'Shared outfit', keepIt: 'Add to my outfits', badLook: 'The outfit in this link could not be read.',
 	all: 'All', owned: 'Owned', notYet: 'Not yet', have: 'Owned', style: 'Style', where: 'Can be placed',
 	places: { home: 'Home', waystation: 'Waystation', wilderness: 'Wilderness' }, undecided: 'Not sure yet',

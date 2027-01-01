@@ -10,6 +10,7 @@ import type { Shown } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { click, eye, look, openItem, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
+import { FLOOR, lit, SEASON } from '../../src/viewer/light.ts';
 
 const PATIENCE = 120_000;
 const PLACE = `document.querySelector('[data-model]')`;
@@ -71,7 +72,14 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	it('is dark, with a lamp to turn off and on again, by keyboard too', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		const day = await look(tab);
-		expect(await tab.run(`[${part('lamp')}.checkVisibility({ visibilityProperty: true }), ${part('dark-note')}.checkVisibility(), ${part('dark-note')}.closest('[popover]') !== null]`)).toEqual([false, false, true]);
+		expect(await tab.run(`[${part('lamp')}.checkVisibility(), ${part('lamp')}.ariaPressed, ${part('dark-note')}.checkVisibility(), ${part('dark-note')}.closest('[popover]') !== null]`)).toEqual([true, 'true', false, true]);
+		// By day it is turned off and on with a real press, too, and what it was stays in the dark.
+		await press(tab, 'lamp');
+		const unlit = await look(tab);
+		expect(await tab.run(`${part('lamp')}.ariaPressed`)).toBe('false');
+		expect(brightness(unlit)).toBeLessThan(brightness(day));
+		await press(tab, 'lamp');
+		expect(brightness(await look(tab))).toBeCloseTo(brightness(day), 1);
 		await press(tab, 'dark');
 		expect(await tab.run(`[${part('dark')}.ariaPressed, ${part('lamp')}.checkVisibility({ visibilityProperty: true }), ${part('lamp')}.ariaPressed]`)).toEqual(['true', true, 'true']);
 		const on = await look(tab);
@@ -93,19 +101,51 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.close();
 	});
 
+	it('has by day only a soft shadow where a thing stands, which ends before the edge of the picture from near too', { timeout: PATIENCE }, async () => {
+		const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 1, 0.5], material: 0, colour: 0 }], [strip([[200, 40, 40]])]);
+		const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {} };
+		const tab = await visit({ change, bytes: made.bytes });
+		/** How much darker than the paper, in all three colours alike: that is no point of the block, nor of its lines. */
+		const shade = (picture: Picture, x: number, y: number) => {
+			const paper = rgb(picture, picture.width >> 1, 2);
+			const darker = rgb(picture, x, y).map((c, i) => paper[i]! - c);
+			return Math.max(...darker) - Math.min(...darker) < 40 && Math.max(...darker) < 130 ? Math.max(...darker) : 0;
+		};
+		const first = await look(tab);
+		const on = eye(first, [0, 0.5, 0], Math.sqrt(3) / 2);
+		const at = (x: number, z: number) => shade(first, ...(on(x, 0, z).map(Math.floor) as [number, number]));
+		// Right before its front it is dark, a little further less so, and further on there is nothing.
+		expect(at(0, 0.53)).toBeGreaterThan(25);
+		expect(at(0, 0.6)).toBeGreaterThan(8);
+		expect(at(0, 0.6)).toBeLessThan(at(0, 0.53));
+		expect(at(0, 0.8)).toBeLessThan(3);
+		for (let near = 0; near < 4; near++) {
+			const { width, height, ...rest } = await look(tab);
+			const picture = { width, height, ...rest };
+			const edge = [...Array.from({ length: width - 80 }, (_, i) => [i + 40, height - 2] as const), ...Array.from({ length: height - 80 }, (_, i) => [[1, i + 40], [width - 2, i + 40]] as const).flat()];
+			// Where a line of the block meets the edge there may be a point between its colour and the paper.
+			expect(edge.filter(([x, y]) => shade(picture, x, y) > 6).length, `${near} steps nearer`).toBeLessThan(8);
+			await tab.run(`(delete ${CANVAS}.dataset.still, ${PLACE}.querySelector('[data-step=nearer]').click())`);
+		}
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it('gets darker away from the lamp as the numbers say', { timeout: PATIENCE }, async () => {
 		const lamp: Lamp = { switch: true, fade: null, glow: [], lights: [{ at: [0, 0.6, 0], colour: [1, 1, 1], strength: 0.9, radius: 1.5, exponent: 2 }], flames: [] };
 		const tab = await visit(lamp);
 		await press(tab, 'dark');
 		const picture = await look(tab);
 		const on = eye(picture, [0, 0.025, 0], Math.hypot(1, 0.05, 1) / 2);
-		// The ground beside the block, on the side of the camera and to the right.
-		for (const [x, z] of [[0.56, 0], [0.62, 0.1], [0, 0.56], [0.1, 0.62]] as const) {
+		// The ground beside the block, on the side of the camera and to the right, beyond its soft shadow.
+		for (const [x, z] of [[0.8, 0], [0.85, 0.1], [0, 0.8], [0.1, 0.85]] as const) {
 			const [px, py] = on(x, 0, z);
 			expect(px).toBeLessThan(picture.width);
 			const part = (x * x + z * z + 0.36) / 2.25;
-			const much = 0.8 * 0.9 * (1 - part) ** 2;
-			const wanted = [0.48, 0.42, 0.39].map((c, i) => c * 255 * much + ROOM[i]! * (1 - much));
+			const falls = 0.9 * (1 - part) ** 2;
+			const grey = 1.055 * FLOOR ** (1 / 2.4) - 0.055;
+			const seen = lit([grey, grey, grey], [falls, falls, falls], SEASON, true);
+			const wanted = seen.map((c, i) => c * 255 + ROOM[i]! * (1 - Math.max(...seen)));
 			const here = rgb(picture, Math.floor(px), Math.floor(py));
 			for (const [i, c] of here.entries()) expect(Math.abs(c - wanted[i]!), `at ${x}, ${z}: ${here} instead of ${wanted}`).toBeLessThan(5);
 		}
@@ -118,13 +158,15 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		/** Points that are another colour. The browser lays the picture over the page anew each time, and rounds by one step out of 256. */
 		const moved = (one: Picture, other: Picture) => one.points.reduce((sum, value, i) => (Math.abs(value - other.points[i]!) > 1 ? sum + 1 : sum), 0);
 		const calm = await visit(lamp);
-		expect(flames(await look(calm))).toBe(0);
+		expect(flames(await look(calm))).toBeGreaterThan(500);
 		await press(calm, 'dark');
 		const [first, second] = [await look(calm), await look(calm)];
 		expect(flames(first)).toBeGreaterThan(500);
 		expect(moved(first, second)).toBe(0);
 		await press(calm, 'lamp');
 		expect(flames(await look(calm))).toBe(0);
+		await press(calm, 'dark');
+		expect(flames(await look(calm)), 'by day').toBe(0);
 		expect(calm.complaints).toEqual([]);
 		await calm.close();
 
@@ -182,10 +224,16 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 			// Beside it nothing changes.
 			expect(bright[0]).toEqual(plain[0]);
 			// By day it is little: the sun is almost as strong.
-			for (const at of [1, 2] as const) for (const [i, c] of bright[at].entries()) expect(c, `${at}: ${bright} instead of ${plain}`).toBeGreaterThan(plain[at][i]! + 5);
+			// At night the light around is blue, so that its red hardly changes.
+			for (const at of [1, 2] as const) {
+				for (const [i, c] of bright[at].entries()) expect(c, `${at}: ${bright} instead of ${plain}`).toBeGreaterThanOrEqual(plain[at][i]!);
+				expect(bright[at][1] + bright[at][2], `${at}: ${bright} instead of ${plain}`).toBeGreaterThan(plain[at][1] + plain[at][2] + 20);
+			}
 		}
 		// It gets darker around it, and it stays.
-		expect(dark.plain[1][1]).toBeLessThan(day.plain[1][1] / 2);
+		const warm = ([r, g, b]: Colour) => r / (r + g + b);
+		expect(dark.plain[1][1]).toBeLessThan(day.plain[1][1] * 0.9);
+		expect(warm(dark.plain[1])).toBeLessThan(warm(day.plain[1]) * 0.8);
 		expect(dark.bright[1][1]).toBeGreaterThan(day.plain[1][1] * 0.7);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
@@ -226,7 +274,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.until(`${PLACE}?.checkVisibility()`);
 		await openModel(tab);
 		const seen = () => tab.run(`[...${PLACE}.querySelectorAll('[data-part=views] button')].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.dataset.part)`);
-		expect(await seen()).toEqual(['same', 'dark']);
+		expect(await seen()).toEqual(['same', 'dark', 'lamp']);
 		expect(await tab.run(`${part('size')}.textContent`)).toBe(MESSAGES.en.models.likely(MESSAGES.en.models.cells(3, 0, 2)));
 		await click(tab, part('same'));
 		await press(tab, 'dark');

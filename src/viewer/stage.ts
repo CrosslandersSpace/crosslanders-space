@@ -241,15 +241,11 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const floorAt = now.person || arrangement.beside ? 0 : back.parent ? null : bounds.min.y;
 		/** About a point of the screen, wherever it is seen from. */
 		const wide = (away / height) * 0.9;
-		const source = lamp?.of.lights[0];
-		light.night(
-			room.dark
-				? { on: lit, lamps: source ? [{ at: new Vector3(...source.at).setY(source.at[1] + lamp!.up), colour: new Color(...source.colour).multiplyScalar(source.strength), radius: source.radius, exponent: source.exponent }] : [] }
-				: null
-		);
+		light.night(room.dark);
+		light.lamps({ on: lit, lamps: (lamp?.of.lights ?? []).map(({ at, colour, strength, radius, exponent, gloss }) => ({ at: new Vector3(...at).setY(at[1] + lamp!.up), colour: new Color(...colour).multiplyScalar(strength), radius, exponent, ...(gloss !== undefined && { gloss }) })) });
 		const over = () => {
 			marks.draw(renderer, camera, wide);
-			if (room.dark) flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
+			flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
 		};
 		if (going.length > 0) {
 			const time = performance.now();
@@ -264,7 +260,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
-		if ((room.moving && going.length > 0) || (room.dark && !room.calm && lit > 0 && flames.any())) {
+		if ((room.moving && going.length > 0) || (!room.calm && lit > 0 && flames.any())) {
 			canvas.dataset.still = '';
 			flicker();
 			return;
@@ -323,7 +319,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const near = whole(aspect).away / awayFrom(points, middle.toArray(), view, tall, tall * aspect);
 		aim({ things: [], ...view, near: near / 1.04 }, aspect, middle);
 		setSun();
-		light.night(null);
+		light.night(false);
+		light.lamps(null);
 		light.draw(camera, alone, now.person ? 0 : back.parent ? null : min.y, MIRROR);
 		Object.assign(to, { width: canvas.width, height: canvas.height });
 		to.getContext('2d')!.drawImage(canvas, 0, 0);
@@ -413,8 +410,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			return [turners.get(thing)!];
 		});
 		const own = all.find((a) => a.file.lamp)?.file.lamp;
-		// Only for what is seen in the dark.
-		await flames.set(room.dark ? (own?.flames ?? []) : [], from.flames ?? {}, up, () => mine === asked);
+		await flames.set(own?.flames ?? [], from.flames ?? {}, up, () => mine === asked);
 		if (mine !== asked) return look;
 		lamp = own ? { of: own, up } : null;
 		going = who ? [] : turning;
@@ -431,6 +427,11 @@ export function openStage(canvas: HTMLCanvasElement) {
 		marks.set(lines, up);
 		inView.copy(bounds);
 		if (lines.length > 0) inView.union(drawn.translate(new Vector3(0, up, 0)));
+		// A flame stands over the thing, and turns to the one who looks.
+		for (const { kind, at } of own?.flames ?? []) {
+			const [wide, high] = from.flames![kind]!.size;
+			inView.union(new Box3(new Vector3(at[0] - wide / 2, at[1] + up, at[2] - wide / 2), new Vector3(at[0] + wide / 2, at[1] + up + high, at[2] + wide / 2)));
+		}
 		if (guest) {
 			const tone = beside.skins.find((s) => s.id === arrangement.tone)?.rgb;
 			for (const [i, { group, materials }] of clothes.entries()) {
@@ -497,8 +498,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 			const before = lit;
 			if (room.dark !== to.dark) reflected = null;
 			room = to;
-			const goal = to.dark && to.on ? 1 : 0;
-			const takes = (to.calm || !to.dark ? 0 : (lamp?.of.fade ?? 0)) * 1000;
+			const goal = to.on ? 1 : 0;
+			const takes = (to.calm ? 0 : (lamp?.of.fade ?? 0)) * 1000;
 			const began = performance.now();
 			const next = () => {
 				const share = takes === 0 ? 1 : Math.min(1, (performance.now() - began) / takes);

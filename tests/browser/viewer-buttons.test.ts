@@ -55,10 +55,10 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 				const tab = await visit(path, size);
 				// The sample does not say where the cells of its lamp lie. A thing where it does has this button too.
 				await tab.run(`void (${part('cells')}.hidden = false)`);
-				expect(await names(tab)).toEqual(['same', 'cells', 'dark']);
+				expect(await names(tab)).toEqual(['same', 'cells', 'dark', 'lamp']);
 				expect(await outOfSight(tab, `${part('views')}.children`)).toEqual([]);
 				await press(tab, part('dark'));
-				await tab.until(`${part('lamp')}.checkVisibility({ visibilityProperty: true })`);
+				await tab.until(`${part('dark')}.ariaPressed === 'true'`);
 				expect(await outOfSight(tab, `${part('views')}.children`)).toEqual([]);
 				// The thing alone at first, so that it is large. How many cells it takes stands under it only with them.
 				const line = `[${part('cells')}.ariaPressed, ${part('size')}.checkVisibility()]`;

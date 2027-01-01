@@ -1,5 +1,5 @@
 import {
-	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
+	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, LinearFilter, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
 	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
@@ -25,8 +25,17 @@ import type { Shining } from '../lib/models/outfit.ts';
  * 14 colours of the game's menus were measured before any of this was read. They were seen in winter, and with that
  * season's numbers all of them come out within 0.11 (0 to 1): see the tests.
  *
- * Two things still have the tone that was MEASURED in pictures of the running game (`TONES`, `measured`): the lamps by
- * night, and a resident of the world (fitted to two pictures of two bears). Neither is read from the game.
+ * The night and the lamps are READ in the same places (`NIGHT`, `reaches`, `lit`):
+ * - The night is that of the game's world, because its preview of a thing has none. The moon is the sun's own light in
+ *   another colour, so it has the same edge; here it has shadows, as in the world. The other light is that of the horizon.
+ *   The dark colours are graded only in the preview, so not here.
+ * - A lamp lights a face as the sun does, with the same edge and the same gloss, and gets weaker with the distance to
+ *   nothing at its radius. It throws no shadow. It is as strong by day as by night.
+ * - What glows has so many times as much of the light around it, by day too. So it is blue rather than yellow by night.
+ * The game's world also spreads bright light over the picture beside it. That is not done here.
+ *
+ * One thing still has a tone that was MEASURED in pictures of the running game (`TONES`, `measured`): a resident of the
+ * world (fitted to two pictures of two bears). It is not read from the game.
  *
  * The numbers of each material come with its model ("gloss"), and so do the pictures and the lines that its shader lays
  * over its colours ("layers", "ink"). A model without them is matt and plain.
@@ -45,10 +54,8 @@ export const DIM = TONE.shade;
 export const STRONG = { thing: TONE.strong, resident: TONE.resident } as const;
 /** What a thing that a person wears has of its colour without any light. */
 export const OWN = TONE.own;
-/** What the rim shows by night, from the shared settings of the game's materials: the sky above, the horizon, the ground below. */
+/** What the rim of a resident shows, from the shared settings of the game's materials: the sky above, the horizon, the ground below. */
 const AROUND = { sky: [0.341797, 0.456104, 0.911458], horizon: [0.134289, 0.111898, 0.171875], ground: [0.25, 0.173998, 0.091146] } as const;
-/** The part of its colour with which a thing glows at night. */
-const ALWAYS = 0.6;
 /** How much each channel counts for the brightness of a colour. */
 const PARTS = [0.2126, 0.7152, 0.0722] as const;
 /** Where the sun stands, seen from the camera when it looks straight ahead: to the left, up, towards the eye. */
@@ -61,14 +68,17 @@ type Three = readonly [number, number, number];
  * At noon of a season, from the game's settings of the day: the light of the sky above, of the horizon and of the ground
  * below, that of the sun, and how the colours of middle brightness are graded.
  */
-type Season = { sky: Three; horizon: Three; ground: Three; sun: Three; saturation: Three; gamma: Three; gain: Three };
+type Around = { sky: Three; horizon: Three; ground: Three; sun: Three };
+type Season = Around & { saturation: Three; gamma: Three; gain: Three; night: Around };
 const times = (by: number, c: Three): Three => [c[0] * by, c[1] * by, c[2] * by];
 const NOON = { sky: [0.460653, 0.689799, 1], horizon: [0.134289, 0.111898, 0.171875], ground: [0.252772, 0.364583, 0.053609], sun: times(1.7, [0.901042, 0.833525, 0.680474]) } as const;
+/** From dusk to dawn, in the world: the moon is in the place of the sun and as strong as it. */
+const NIGHT = { sky: [0.129117, 0.374633, 0.627604], horizon: [0.053738, 0.214011, 0.491319], ground: [0.152808, 0.403358, 0.512153], sun: times(1.7, [0.266152, 0.590553, 0.675347]) } as const;
 const ONE: Three = [1, 1, 1];
 export const SEASONS = {
-	spring: { ...NOON, saturation: times(1.05, [1.15, 1.1498, 1.1498]), gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]) },
-	summer: { ...NOON, saturation: [1.4, 0.8593, 1.12], gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]) },
-	winter: { ...NOON, saturation: times(1.3, ONE), gamma: [0.8894, 0.9092, 0.95], gain: times(0.83, [1.3572, 1.4654, 1.56]) }
+	spring: { ...NOON, saturation: times(1.05, [1.15, 1.1498, 1.1498]), gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]), night: NIGHT },
+	summer: { ...NOON, saturation: [1.4, 0.8593, 1.12], gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]), night: NIGHT },
+	winter: { ...NOON, saturation: times(1.3, ONE), gamma: [0.8894, 0.9092, 0.95], gain: times(0.83, [1.3572, 1.4654, 1.56]), night: { ...NIGHT, horizon: [0.014874, 0.195642, 0.407986], sun: times(1.7, [0.207822, 0.553692, 0.644097]) } }
 } satisfies Record<string, Season>;
 /** The one season of the 3D view. The leaves of the models have the colours of the same one. */
 export const SEASON: Season = SEASONS.spring;
@@ -103,12 +113,15 @@ const step = (from: number, to: number, value: number) => {
 };
 const sum = (a: Three, b: Three) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const each = (make: (channel: 0 | 1 | 2) => number): Three => [make(0), make(1), make(2)];
-/** What falls on a face in the sun or away from it. `own`: what it gives of its colour by itself. `more`: so many times as much of the light that is not the sun's. */
-export function lightOn({ sunny = true, own = 0, more = 1, season = SEASON }: { sunny?: boolean; own?: number; more?: number; season?: Season } = {}): Three {
-	return each((i) => (season.horizon[i] + EVEN) * more + own + (sunny ? season.sun[i] : 0));
+/** What falls on a face in the sun or away from it. `own`: what it gives of its colour by itself. `more`: so many times as much of the light that is not the sun's. `night`: the moon is there instead. */
+export function lightOn({ sunny = true, own = 0, more = 1, season = SEASON, night = false }: { sunny?: boolean; own?: number; more?: number; season?: Season; night?: boolean } = {}): Three {
+	const { horizon, sun } = night ? season.night : season;
+	return each((i) => (horizon[i] + (night ? 0 : EVEN)) * more + own + (sunny ? sun[i] : 0));
 }
+/** How much of a lamp comes so far. The same as in `lampsOn` below. */
+export const reaches = (away: number, { radius, exponent }: Pick<Lamp, 'radius' | 'exponent'>): number => Math.max(1 - (away / radius) ** 2, 0) ** exponent;
 /** A colour in sRGB, 0 to 1, as it is shown in so much light: in the sun, if nothing is said. The same as `graded` below. */
-export function lit(colour: Three, light: Three = lightOn(), { saturation, gamma, gain }: Season = SEASON): Three {
+export function lit(colour: Three, light: Three = lightOn(), { saturation, gamma, gain }: Season = SEASON, night = false): Three {
 	const falling = each((i) => linear(colour[i]) * light[i]);
 	const into = each((i) => sum(GRADING.into[i], falling));
 	const luma = sum(GRADING.luma, into);
@@ -116,7 +129,7 @@ export function lit(colour: Three, light: Three = lightOn(), { saturation, gamma
 	const bright = step(BRIGHT.from, BRIGHT.until, luma);
 	const seen = each((i) => {
 		const middle = Math.max(luma + (into[i] - luma) * saturation[i], 0) ** (1 / gamma[i]) * gain[i];
-		return Math.max(into[i], 0) ** (1 / DARK.gamma) * DARK.gain * dark + middle * (1 - dark - bright) + into[i] * bright;
+		return (night ? into[i] : Math.max(into[i], 0) ** (1 / DARK.gamma) * DARK.gain) * dark + middle * (1 - dark - bright) + into[i] * bright;
 	});
 	return each((i) => Math.min(Math.max(coded(Math.max(sum(GRADING.back[i], seen), 0)), 0), 1));
 }
@@ -139,11 +152,19 @@ function directions(sun: number): Vector3[] {
 		return SUN.clone().addScaledVector(side, away * Math.cos(i * GOLDEN)).addScaledVector(over, away * Math.sin(i * GOLDEN)).normalize();
 	});
 }
-/** So many points of the ground's shadow are taken together in each direction, on a disc of this part of the whole scene: that makes it soft. */
-const SOFT = { points: 16, wide: 0.014 } as const;
+/**
+ * What stands on the ground darkens it only where it is near, whatever shines: no shadow that is as long as the thing and
+ * runs out of the picture. It is made from a small picture of the things from below. `points`: along that picture.
+ * `high`: up to here over the ground a thing darkens it, and `soft`: so far beside it, both as a part of the whole scene.
+ * `dark`: at most. `fades`: it is gone at the edge of the picture, and begins to go at this part of its shorter side.
+ * These are numbers of this site, not of the game.
+ */
+const CONTACT = { points: 256, high: 0.5, soft: 0.25, dark: 0.6, fades: 0.1 } as const;
 
 const n = (value: number) => value.toFixed(6);
 const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
+/** What the lamps shine on around a thing: a plain grey. The game's preview has no ground, so this is not from it. */
+export const FLOOR = 0.18;
 /** So many lamps shine at the same time. */
 export const LAMPS = 6;
 /** The part of the table that counts everywhere, and the one that counts where the second picture of the material says so. */
@@ -236,12 +257,16 @@ ${ink ? `uniform sampler2D inkMap;\nuniform vec3 inkSteps;\nuniform float inkEdg
 	};
 }
 
+/** A light by day or by night. */
+const byTime = (of: keyof Around) => `(night > 0.0 ? ${vec(SEASON.night[of])} : ${vec(SEASON[of])})`;
 const HEAD = `
 uniform int phase;
 uniform mat4 toBeam;
 uniform float beamShare;
 uniform float beamLift;
 uniform float beamSlack;
+uniform float contactFrom;
+uniform float contactHigh;
 uniform sampler2D beamDepth;
 uniform sampler2D lightHere;
 uniform vec2 lightSize;
@@ -253,6 +278,7 @@ uniform vec3 lampAt[${LAMPS}];
 uniform vec3 lampColour[${LAMPS}];
 uniform float lampRadius[${LAMPS}];
 uniform float lampExponent[${LAMPS}];
+uniform float lampGloss[${LAMPS}];
 uniform vec3 glows[4];
 uniform int shineSlots;
 uniform float shineTimes;
@@ -267,17 +293,52 @@ uniform float glossTimes[${PARTS_MOST}];
 uniform vec2 givenOff;
 uniform vec4 edge;
 uniform vec4 mirrored;
-/** The light of the lamps that comes to this point. */
-vec3 lampsHere(vec3 facing) {
+/** 0 below the edge, 1 above it; between them only as much as one point of the picture is wide. */
+float past(float edge, float value) {
+	float wide = clamp(fwidth(value), 0.0001, 0.1);
+	return smoothstep(edge - wide * 0.7, edge + wide * 0.7, value);
+}
+/**
+ * What a colour gives back of a white light that comes "from" there, without its shadow: what is lit, and the spot of its
+ * gloss, "strong" times. "facing": the way the face looks. "shape": that of the gloss, 0 for none.
+ */
+vec3 struck(vec3 colour, float metal, float shape, vec3 facing, vec3 from, vec3 toEye, float strong) {
+	float part = 1.0;
+	vec3 spot = vec3(0.0);
+	if (shape > 0.0) {
+		shape = clamp(shape, 0.001, 1.0);
+		vec3 between = normalize(from + toEye);
+		spot = mix(vec3(0.08 * shape), colour, metal) * past(0.9, pow(max(dot(facing, between), 0.0), 2.0 / shape - 2.0)) * (1.0 - shape) * 4.0 / (shape * PI);
+		vec3 leaning = normalize(facing + 0.1 * (facing - toEye * dot(facing, toEye)));
+		if (metal > 0.0) part = 1.0 - metal * 0.5 * past(0.85, pow(abs(dot(leaning, between)), 2.0 / shape - 2.0));
+	}
+	return colour * (1.0 - metal) * part * past(0.2, dot(facing, from)) + spot * strong;
+}
+/** What a colour gives back of the light of all lamps. */
+vec3 lampsOn(vec3 colour, float metal, float shape, vec3 facing, vec3 toEye) {
 	vec3 all = vec3(0.0);
 	for (int i = 0; i < ${LAMPS}; i++) {
 		vec3 to = lampAt[i] + vViewPosition;
-		float part = dot(to, to) / (lampRadius[i] * lampRadius[i]);
-		if (lampOn == 0.0 || part >= 1.0) continue;
-		all += lampColour[i] * lampOn * pow(1.0 - part, lampExponent[i]) * mix(0.25, 1.0, smoothstep(0.0, 0.12, dot(facing, normalize(to))));
+		// No branch around it: what is between two points of the picture is asked in it.
+		float there = pow(max(1.0 - dot(to, to) / (lampRadius[i] * lampRadius[i]), 0.0), lampExponent[i]);
+		all += lampColour[i] * lampOn * there * struck(colour, metal, shape, facing, normalize(to), toEye, lampGloss[i]);
 	}
 	return all;
 }
+#ifdef IS_GROUND
+uniform sampler2D contact;
+uniform mat4 toContact;
+uniform float groundWide;
+/** The light on the ground has no edge where the ground of the scene ends. */
+float onGround() { return 1.0 - smoothstep(0.5, 1.0, length((toContact * vec4(-vViewPosition, 1.0)).xy) / groundWide); }
+/** How much what stands here darkens the ground. At the edge of the picture there is none of it, so that it is never cut off. */
+float contactHere() {
+	vec2 at = (toContact * vec4(-vViewPosition, 1.0)).xy * 0.5 + 0.5;
+	if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) return 0.0;
+	vec2 beside = min(gl_FragCoord.xy, lightSize - gl_FragCoord.xy) / min(lightSize.x, lightSize.y);
+	return texture2D(contact, at).r * smoothstep(0.0, ${n(CONTACT.fades)}, min(beside.x, beside.y));
+}
+#endif
 /** How much of the sun is seen. */
 float sunAt() {
 	vec4 here = texture2D(lightHere, gl_FragCoord.xy / lightSize);
@@ -317,7 +378,7 @@ vec3 toned(vec3 colour, vec3 light, float strong) {
 vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, strongHere); }
 /** What the rim shows of the sky, the horizon and the ground, by how far a face looks up. */
 vec3 aroundOn(float up) {
-	return clamp(up * ${vec(SEASON.sky)}, 0.0, 1.0) + clamp(-up * ${vec(SEASON.ground)}, 0.0, 1.0) + ${vec(SEASON.horizon)};
+	return clamp(up * ${byTime('sky')}, 0.0, 1.0) + clamp(-up * ${byTime('ground')}, 0.0, 1.0) + ${byTime('horizon')};
 }
 /** What is shown of all the light that comes from a point, in sRGB, as the game's engine grades it. */
 vec3 graded(vec3 falling) {
@@ -326,7 +387,7 @@ vec3 graded(vec3 falling) {
 	float dark = 1.0 - smoothstep(0.0, ${n(DARK.until)}, luma);
 	float bright = smoothstep(${n(BRIGHT.from)}, ${n(BRIGHT.until)}, luma);
 	vec3 middle = pow(max(luma + (into - luma) * ${vec(SEASON.saturation)}, 0.0), ${vec(each((i) => 1 / SEASON.gamma[i]))}) * ${vec(SEASON.gain)};
-	vec3 seen = pow(max(into, 0.0), vec3(${n(1 / DARK.gamma)})) * ${n(DARK.gain)} * dark + middle * (1.0 - dark - bright) + into * bright;
+	vec3 seen = (night > 0.0 ? into : pow(max(into, 0.0), vec3(${n(1 / DARK.gamma)})) * ${n(DARK.gain)}) * dark + middle * (1.0 - dark - bright) + into * bright;
 	vec3 back = vec3(${GRADING.back.map((row) => `dot(seen, ${vec(row)})`).join(', ')});
 	return clamp(sRGBTransferOETF(vec4(max(back, 0.0), 1.0)).rgb, 0.0, 1.0);
 }
@@ -349,11 +410,6 @@ float around(vec3 to) {
 	return texture2D(emissiveMap, vec2((face + on.x) / 6.0, on.y)).r;
 }
 #endif
-/** 0 below the edge, 1 above it; between them only as much as one point of the picture is wide. */
-float past(float edge, float value) {
-	float wide = clamp(fwidth(value), 0.0001, 0.1);
-	return smoothstep(edge - wide * 0.7, edge + wide * 0.7, value);
-}
 `;
 const BODY = `
 if (phase == 0) { gl_FragColor = vec4(normal, vViewPosition.z); return; }
@@ -361,30 +417,31 @@ if (phase == 4) { gl_FragColor = vec4(toned(diffuseColor.rgb, vec3(1.0 + own + g
 if (phase == 1) { gl_FragColor = vec4(0.0); return; }
 if (phase == 2) {
 	vec3 at = (toBeam * vec4(normal * beamLift - vViewPosition, 1.0)).xyz * 0.5 + 0.5;
-	#ifdef IS_GROUND
-		float open = 0.0;
-		for (int i = 0; i < ${SOFT.points}; i++) {
-			float away = ${n(SOFT.wide)} * sqrt((float(i) + 0.5) / ${n(SOFT.points)});
-			open += openAt(at + vec3(cos(float(i) * ${n(GOLDEN)}), sin(float(i) * ${n(GOLDEN)}), 0.0) * away) / ${n(SOFT.points)};
-		}
-	#else
-		float open = openAt(at);
-	#endif
-	gl_FragColor = vec4(open, 0.0, 0.0, 1.0) * beamShare;
+	gl_FragColor = vec4(openAt(at), 0.0, 0.0, 1.0) * beamShare;
+	return;
+}
+if (phase == 5) {
+	float high = clamp((vViewPosition.z - contactFrom) / contactHigh, 0.0, 1.0);
+	gl_FragColor = vec4((1.0 - high) * (1.0 - high), 0.0, 0.0, 1.0);
 	return;
 }
 float light = sunAt();
-float open = asRead ? 1.0 : smoothstep(0.35, 0.65, light);
+float open = asRead && night == 0.0 ? 1.0 : smoothstep(0.35, 0.65, light);
 // For some leaves the sun shines as on level ground, whichever way they look.
 vec3 toSun = sunAbove ? upwards : normal;
-float sunny = open * past(0.2, dot(toSun, sunFrom));
 #ifdef IS_GROUND
+	// The light of the lamps goes over what is there. By day it is only a part of all light.
+	vec3 pool = lampsOn(vec3(${n(FLOOR)}), 0.0, 0.0, normal, vec3(0.0, 0.0, 1.0));
+	vec3 seen = graded(pool);
+	float most = max(max(seen.r, seen.g), seen.b);
+	vec4 lamps = vec4(seen / max(most, 0.001), most * onGround());
 	if (night > 0.0) {
-		vec3 pool = lampsHere(normal);
-		float most = max(max(pool.r, pool.g), pool.b);
-		gl_FragColor = vec4(sRGBTransferEOTF(vec4(min(pool / max(most, 0.001), vec3(1.0)) * vec3(0.48, 0.42, 0.39), 1.0)).rgb, min(most, 1.0) * 0.8);
+		gl_FragColor = vec4(sRGBTransferEOTF(vec4(lamps.rgb, 1.0)).rgb, lamps.a * (1.0 - ${n(CONTACT.dark)} * contactHere()));
 	} else {
-	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, 0.34 * (1.0 - light));
+	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, ${n(CONTACT.dark)} * contactHere());
+	lamps.a *= pool.r / (pool.r + ${n(FLOOR * (SEASON.sun[0] + SEASON.horizon[0] + EVEN))});
+	float both = lamps.a + gl_FragColor.a * (1.0 - lamps.a);
+	gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferEOTF(vec4(lamps.rgb, 1.0)).rgb, lamps.a / max(both, 0.001)), both);
 	}
 #else
 	vec3 colour = diffuseColor.rgb;
@@ -413,19 +470,10 @@ float sunny = open * past(0.2, dot(toSun, sunFrom));
 	float turned = clamp((pow(max(1.0 - facing, 0.0001), of.z) - of.x * 0.5) / (abs(rest) < 0.0001 ? 0.0001 : rest), 0.0, 1.0);
 	vec3 rim = asRead ? aroundOn(high) : ${vec(AROUND.horizon)} + max(high, 0.0) * ${vec(AROUND.sky)} + max(-high, 0.0) * ${vec(AROUND.ground)};
 	rim *= of.w * smoothstep(0.0, 1.0, turned) * 0.25;
-	vec3 sunLight = asRead ? ${vec(SEASON.sun)} : 1.0 - ${vec(DIM)};
-	float part = 1.0;
-	vec3 spot = vec3(0.0);
-	if (of.y > 0.0) {
-		float shape = clamp(of.y, 0.001, 1.0);
-		vec3 between = normalize(sunFrom + toEye);
-		spot = mix(vec3(0.08 * shape), colour, metal) * past(0.9, pow(max(dot(toSun, between), 0.0), 2.0 / shape - 2.0)) * (1.0 - shape) * 4.0 / (shape * PI);
-		vec3 leaning = normalize(toSun + 0.1 * (toSun - toEye * dot(toSun, toEye)));
-		if (metal > 0.0) part = 1.0 - metal * 0.5 * past(0.85, pow(abs(dot(leaning, between)), 2.0 / shape - 2.0));
-	}
-	vec3 given = (asRead ? ${vec(each((i) => SEASON.horizon[i] + EVEN))} : ${vec(DIM)}) * colour + rim;
+	vec3 sunLight = asRead ? ${byTime('sun')} : 1.0 - ${vec(DIM)};
+	vec3 given = (asRead ? ${byTime('horizon')} + (night > 0.0 ? 0.0 : ${n(EVEN)}) : ${vec(DIM)}) * colour + rim;
 	#ifdef USE_EMISSIVEMAP
-		given += 2.0 * mix(colour + 0.2, mirrored.rgb, mirrored.a) * around(reflect(-toEye, outer)) * (asRead ? ${vec(SEASON.ground)} : ${vec(AROUND.ground)}) * of.x;
+		given += 2.0 * mix(colour + 0.2, mirrored.rgb, mirrored.a) * around(reflect(-toEye, outer)) * (asRead ? ${byTime('ground')} : ${vec(AROUND.ground)}) * of.x;
 	#endif
 	float alpha = diffuseColor.a;
 	// What glows by itself: the game makes all light but that of the sun so many times as strong.
@@ -437,21 +485,14 @@ float sunny = open * past(0.2, dot(toSun, sunFrom));
 		} else if (shineSlots != 0 && ((shineSlots >> int(slotHere)) & 1) == 1) shining = shineTimes;
 	#endif
 	if (asRead) times = max(times, shining);
-	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + (colour * (1.0 - metal) * part * sunny + spot * open) * sunLight;
+	// What the lamp itself has of it, on and off: less than all of it where it is off.
+	for (int i = 0; i < 4; i++) if (glows[i].x == slotHere) times = mix(glows[i].z, glows[i].y, lampOn) * shining;
+	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + struck(colour, metal, of.y, toSun, sunFrom, toEye, 1.0) * open * sunLight;
+	falling += lampsOn(colour, metal, of.y, normal, toEye);
 	falling += edge.rgb * past(edge.a, 1.0 - facing);
 	vec3 shown = asRead ? graded(falling) : shownOf(falling, held(colour, strongHere));
-	if (night > 0.0) {
-		vec3 near = min(lampsHere(normal), vec3(1.0));
-		shown = shown * vec3(0.2, 0.23, 0.36) * (1.0 - near) + toned(diffuseColor.rgb, vec3(1.0)) * near;
-		#ifdef USE_MAP
-			float column = floor(vMapUv.x * float(textureSize(map, 0).x));
-			for (int i = 0; i < 4; i++) if (glows[i].x == column) {
-				shown = max(shown, toned(diffuseColor.rgb * mix(glows[i].z, glows[i].y, lampOn), vec3(${n(ALWAYS)})));
-			}
-		#endif
-	}
 	// The one lamp that was measured by night keeps more of its weakest channel than other things do.
-	if (!asRead && shining > 1.0) shown = max(shown, toned(diffuseColor.rgb * shining, night > 0.0 ? vec3(${n(ALWAYS)}) : ${vec(DIM)}, 1.0));
+	if (!asRead && shining > 1.0) shown = max(shown, toned(diffuseColor.rgb * shining, ${vec(DIM)}, 1.0));
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, alpha);
 #endif
 `;
@@ -485,7 +526,7 @@ const GAME = {
 	edge: { radius: 1.5, from: 0.5, to: 1, gone: 4000 }
 } as const;
 /**
- * `asRead`: those. Else, by night and for a resident, drawn after pictures of the game:
+ * `asRead`: those. Else, for a resident, drawn after pictures of the game:
  * lines where the depth jumps or two faces meet in an edge. A round face turns too, but little from one point to the
  * next. `shape`: the way each point faces and how far away it is. `colours`: of each point, in the sun.
  */
@@ -497,7 +538,6 @@ uniform sampler2D colours;
 uniform vec2 size;
 uniform float wide;
 uniform float reach;
-uniform float dim;
 uniform bool asRead;
 const float NOWHERE = 1000000.0;
 /** How far away a point is, in centimetres, and the way it looks: behind everything there is nothing. */
@@ -549,7 +589,7 @@ void main() {
 	float dark = max(min(outer, 1.0) * 0.95, min(inner, 1.0) * 0.7);
 	if (dark == 0.0) discard;
 	vec3 own = texture2D(colours, (gl_FragCoord.xy + front) / size).rgb;
-	gl_FragColor = vec4(own * own * 0.42 * dim, dark);
+	gl_FragColor = vec4(own * own * 0.42, dark);
 }`
 };
 
@@ -560,8 +600,10 @@ export const MOVING: Quality = { sun: 3, map: 1024, line: 1.6 };
 export const RESTING: Quality = { sun: 12, map: 2048, line: 1.6 };
 export const PICTURE: Quality = { sun: 16, map: 2048, line: 1.6 };
 
-/** What is there instead of the sun. `on`: how much of the lamps, 0 to 1. `at`: in the scene. Those after the first `LAMPS` are left out. */
-export type Night = { on: number; lamps: { at: Vector3; colour: Color; radius: number; exponent: number }[] };
+/** `at`: in the scene. `colour`: times how strong it is. `gloss`: how strong the spots of its light are, beside that; 1, if nothing is said. */
+export type Lamp = { at: Vector3; colour: Color; radius: number; exponent: number; gloss?: number };
+/** `on`: how much of the lamps, 0 to 1. Those after the first `LAMPS` are left out. */
+export type Lamps = { on: number; lamps: Lamp[] };
 /** A column of the strip of a material that is so many times as bright, on and off. */
 export type Glow = { slot: number; on: number; off: number };
 
@@ -574,6 +616,11 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		beamShare: { value: 1 },
 		beamLift: { value: 0 },
 		beamSlack: { value: 0 },
+		contact: { value: null as WebGLRenderTarget['texture'] | null },
+		toContact: { value: new Matrix4() },
+		groundWide: { value: 1 },
+		contactFrom: { value: 0 },
+		contactHigh: { value: 1 },
 		beamDepth: { value: null as DepthTexture | null },
 		lightHere: { value: null as WebGLRenderTarget['texture'] | null },
 		lightSize: { value: new Vector2() },
@@ -585,7 +632,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		lampAt: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
 		lampColour: { value: Array.from({ length: LAMPS }, () => new Color()) },
 		lampRadius: { value: Array.from({ length: LAMPS }, () => 1) },
-		lampExponent: { value: Array.from({ length: LAMPS }, () => 1) }
+		lampExponent: { value: Array.from({ length: LAMPS }, () => 1) },
+		lampGloss: { value: Array.from({ length: LAMPS }, () => 1) }
 	};
 	const glows = new WeakMap<Material, { value: Vector3[] }>();
 	const glowOf = (material: Material) => {
@@ -598,7 +646,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		return shines.get(material)!;
 	};
 	const glosses = new WeakMap<Material, ReturnType<typeof glossOf>>();
-	let night: Night | null = null;
+	let night = false;
+	let lamps: Lamps | null = null;
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
 		if (!glosses.has(material)) glosses.set(material, glossOf(material.userData.gloss));
 		const over = paintingOf(material.userData.painted);
@@ -613,10 +662,34 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	const ground = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floor);
 	ground.renderOrder = -1;
 	const eye = new OrthographicCamera();
-	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 }, dim: { value: 1 }, asRead: { value: false } } });
+	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 }, asRead: { value: false } } });
 	const sheet = new Mesh(new PlaneGeometry(2, 2), lines);
 	sheet.frustumCulled = false;
 	const over = new Scene().add(sheet);
+	const blur = new ShaderMaterial({
+		vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+		fragmentShader: `
+varying vec2 at;
+uniform sampler2D from;
+uniform vec2 by;
+void main() {
+	float all = 0.0;
+	float much = 0.0;
+	for (int i = -8; i <= 8; i++) {
+		float weight = exp(-float(i * i) / 24.0);
+		all += weight;
+		much += weight * texture2D(from, at + by * float(i) / 8.0).r;
+	}
+	gl_FragColor = vec4(much / all, 0.0, 0.0, 1.0);
+}`,
+		uniforms: { from: { value: null }, by: { value: new Vector2() } },
+		blending: NoBlending,
+		depthTest: false,
+		depthWrite: false
+	});
+	const blurred = new Mesh(sheet.geometry, blur);
+	blurred.frustumCulled = false;
+	const blurring = new Scene().add(blurred);
 	const targets = new Map<string, WebGLRenderTarget>();
 	const targetOf = (name: string, width: number, height: number) => {
 		const old = targets.get(name);
@@ -624,7 +697,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		old?.depthTexture?.dispose();
 		old?.dispose();
 		const isMap = name === 'map';
-		const made = new WebGLRenderTarget(width, height, { minFilter: NearestFilter, magFilter: NearestFilter, ...(!isMap && { type: HalfFloatType }) });
+		const filter = name.startsWith('contact') ? LinearFilter : NearestFilter;
+		const made = new WebGLRenderTarget(width, height, { minFilter: filter, magFilter: filter, ...(!isMap && { type: HalfFloatType }) });
 		if (isMap) made.depthTexture = new DepthTexture(width, height, UnsignedIntType);
 		targets.set(name, made);
 		return made;
@@ -660,6 +734,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		renderer.setRenderTarget(target);
 		renderer.compile(scene, camera);
 		renderer.compile(over, camera);
+		renderer.compile(blurring, camera);
 		scene.remove(ground);
 		const programs = [...(renderer.info.programs ?? [])] as unknown as { isReady(): boolean }[];
 		// Longer than this nobody waits: then the drawing does.
@@ -690,7 +765,6 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		const radius = Math.max(bounds.getSize(new Vector3()).length() / 2, 0.01) * 1.02;
 		ground.position.set(middle.x, floorAt ?? 0, middle.z);
 		ground.scale.setScalar(radius * 8);
-		ground.visible = false;
 		const shadows = targetOf('map', map, map);
 		const light = targetOf('light', size.x, size.y);
 		const shape = targetOf('shape', size.x, size.y);
@@ -707,15 +781,16 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		uniforms.sunFrom.value.copy(inView(SUN.clone().transformDirection(turn)));
 		uniforms.upwards.value.copy(inView(new Vector3(0, 1, 0)));
 		uniforms.night.value = night ? 1 : 0;
-		uniforms.asRead.value = who === 'thing' && !night;
-		uniforms.lampOn.value = night?.on ?? 0;
+		uniforms.asRead.value = who === 'thing';
+		uniforms.lampOn.value = lamps?.on ?? 0;
 		for (let i = 0; i < LAMPS; i++) {
-			const lamp = night?.lamps[i];
+			const lamp = lamps?.lamps[i];
 			uniforms.lampColour.value[i]!.copy(lamp?.colour ?? new Color(0));
 			if (!lamp) continue;
 			uniforms.lampAt.value[i]!.copy(lamp.at).applyMatrix4(camera.matrixWorldInverse);
 			uniforms.lampRadius.value[i] = lamp.radius;
 			uniforms.lampExponent.value[i] = lamp.exponent;
+			uniforms.lampGloss.value[i] = lamp.gloss ?? 1;
 		}
 		const into = (where: WebGLRenderTarget, phase: number, from: PerspectiveCamera | OrthographicCamera, fresh: boolean) => {
 			uniforms.phase.value = phase;
@@ -731,14 +806,11 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 			renderer.autoClear = false;
 			renderer.setClearColor(0x000000, 0);
 			for (const mesh of layers) mesh.visible = false;
-			scene.add(ground);
 		};
 		/** As the caller had it. */
 		const rest = () => {
 			for (const material of solid) Object.assign(material, plain);
-			Object.assign(floor, plain, { depthWrite: false });
 			for (const mesh of layers) mesh.visible = true;
-			scene.remove(ground);
 			renderer.setRenderTarget(target);
 			renderer.setClearColor(own.colour, own.alpha);
 			renderer.autoClear = own.autoClear;
@@ -748,11 +820,34 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		for (const material of solid) material.blending = NoBlending;
 		into(shape, 0, camera, true);
 		into(colours, 4, camera, true);
-		// The ground is behind all, so that it gets light only where it is seen.
-		ground.visible = floorAt !== null;
-		Object.assign(floor, { blending: NoBlending, depthWrite: true });
 		into(light, 1, camera, true);
-		for (const [i, from] of directions(sun).entries()) {
+		if (floorAt !== null) {
+			const wide = bounds.getSize(new Vector3());
+			const half = Math.max(wide.x, wide.z) / 2 + radius * CONTACT.soft * 1.5;
+			// From below, looking up.
+			eye.position.set(middle.x, floorAt - radius, middle.z);
+			eye.up.set(0, 0, 1);
+			eye.lookAt(middle.x, floorAt, middle.z);
+			Object.assign(eye, { left: -half, right: half, top: half, bottom: -half, near: radius * 0.5, far: radius * (1 + CONTACT.high) });
+			eye.updateProjectionMatrix();
+			eye.updateMatrixWorld();
+			uniforms.groundWide.value = (radius * 4) / half;
+			uniforms.contactFrom.value = radius;
+			uniforms.contactHigh.value = radius * CONTACT.high;
+			uniforms.toContact.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(camera.matrixWorld);
+			const [seen, across] = [targetOf('contact', CONTACT.points, CONTACT.points), targetOf('contact-across', CONTACT.points, CONTACT.points)];
+			into(seen, 5, eye, true);
+			const far = (radius * CONTACT.soft) / (half * 2);
+			for (const [from, to, x, y] of [[seen, across, far, 0], [across, seen, 0, far]] as const) {
+				blur.uniforms.from!.value = from.texture;
+				blur.uniforms.by!.value.set(x, y);
+				renderer.setRenderTarget(to);
+				renderer.render(blurring, eye);
+			}
+			uniforms.contact.value = seen.texture;
+		}
+		// By day no thing has the shadow of another one, nor its own.
+		for (const [i, from] of directions(uniforms.asRead.value && !night ? 0 : sun).entries()) {
 			if (i % 4 === 3) {
 				rest();
 				yield;
@@ -765,35 +860,39 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 			Object.assign(eye, { left: -radius, right: radius, top: radius, bottom: -radius, near: radius * 0.9, far: radius * 3.1 });
 			eye.updateProjectionMatrix();
 			eye.updateMatrixWorld();
-			ground.visible = false;
 			for (const material of solid) Object.assign(material, plain, { blending: NoBlending });
 			into(shadows, 1, eye, true);
 
 			uniforms.toBeam.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(camera.matrixWorld);
-			ground.visible = floorAt !== null;
-			for (const material of [...solid, floor]) Object.assign(material, { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, depthFunc: EqualDepth, depthWrite: false });
+			for (const material of solid) Object.assign(material, { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, depthFunc: EqualDepth, depthWrite: false });
 			into(light, 2, camera, false);
 		}
 		rest();
 		uniforms.phase.value = 3;
 		uniforms.beamDepth.value = null;
 		uniforms.lightHere.value = light.texture;
-		Object.assign(lines.uniforms, { shape: { value: shape.texture }, colours: { value: colours.texture }, size: { value: size }, wide: { value: Math.max((size.y / 1000) * line, 0.75) }, reach: { value: radius }, dim: { value: night ? 0.12 : 1 }, asRead: { value: uniforms.asRead.value } });
+		Object.assign(lines.uniforms, { shape: { value: shape.texture }, colours: { value: colours.texture }, size: { value: size }, wide: { value: Math.max((size.y / 1000) * line, 0.75) }, reach: { value: radius }, asRead: { value: uniforms.asRead.value } });
 		scene.add(ground);
 		ground.visible = floorAt !== null;
 		renderer.clear();
 		renderer.autoClear = false;
 		renderer.render(scene, camera);
 		renderer.render(over, camera);
+		scene.remove(ground);
 		rest();
 	}
 	return {
 		steps,
 		prepare,
-		/** From the next drawing on. null: the sun again. */
-		night(to: Night | null): void {
-			night = to;
+		/** From the next drawing on: the moon instead of the sun. */
+		night(dark: boolean): void {
+			night = dark;
 		},
+		/** From the next drawing on, by day and by night alike. null: none, and what glows with them is off. */
+		lamps(to: Lamps | null): void {
+			lamps = to;
+		},
+		/** The columns of a material that glow with the lamps, or always if `on` and `off` are the same. */
 		glow(material: Material, faces: Glow[]): void {
 			for (const [i, at] of glowOf(material).value.entries()) at.set(faces[i]?.slot ?? -1, faces[i]?.on ?? 0, faces[i]?.off ?? 0);
 		},
@@ -817,6 +916,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 			ground.geometry.dispose();
 			sheet.geometry.dispose();
 			floor.dispose();
+			blur.dispose();
 			lines.dispose();
 		}
 	};

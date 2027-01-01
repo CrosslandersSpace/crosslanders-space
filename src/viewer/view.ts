@@ -146,7 +146,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			const kind = darkButton?.dataset.lamp;
 			const dark = Boolean(kind) && darkButton?.ariaPressed === 'true';
 			canvas.toggleAttribute('data-dark', dark);
-			if (lampButton) lampButton.hidden = !dark || kind !== 'switch';
+			if (lampButton) lampButton.hidden = kind !== 'switch';
 			const moves = shown.models.some((m) => m.turning);
 			if (movesButton) movesButton.hidden = !moves;
 			const about = place.querySelector<HTMLElement>('[data-part="moves-note"]');

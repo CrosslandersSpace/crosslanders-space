@@ -15,7 +15,7 @@ import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, re
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { DIM, held, lightOn, lit, measured, OWN, SEASONS, STRONG } from '../../src/viewer/light.ts';
+import { DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, STRONG } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
 import { tooMuch } from '../../tools/test-site/build.ts';
@@ -495,6 +495,31 @@ describe('the light of the 3D view', () => {
 			const all = Array.from({ length: 256 }, (_, i) => lit([i / 255, i / 255, i / 255], lightOn({ sunny, season }), season));
 			for (let i = 1; i < all.length; i++) for (const c of [0, 1, 2]) expect(all[i]![c]! - all[i - 1]![c]!, `${name} ${i}`).toSatisfy((d: number) => d > -0.001 && d < 0.05);
 		}
+	});
+	it('has the moon in the place of the sun by night, and nothing of the light and the grade of the preview', () => {
+		const shown = (light: Colour) => lit([0.6, 0.6, 0.6], light, SEASONS.spring, true);
+		const [moon, shade] = [lightOn({ night: true }), lightOn({ night: true, sunny: false })] as [Colour, Colour];
+		expect(shade).toEqual(SEASONS.spring.night.horizon);
+		for (const c of [0, 1, 2] as const) expect(moon[c] - shade[c]).toBeCloseTo(SEASONS.spring.night.sun[c]);
+		// Blue, and darker than by day, in the shade much more so.
+		for (const light of [moon, shade]) expect(shown(light)).toEqual(shown(light).toSorted((a, b) => a - b));
+		const day = [lit([0.6, 0.6, 0.6]), lit([0.6, 0.6, 0.6], lightOn({ sunny: false }))] as const;
+		const mean = (c: readonly number[]) => (c[0]! + c[1]! + c[2]!) / 3;
+		expect(mean(shown(moon))).toBeLessThan(mean(day[0]));
+		expect(mean(shown(shade))).toBeLessThan(mean(day[1]));
+		expect(mean(shown(moon)) - mean(shown(shade))).toBeGreaterThan(0.2);
+		const dark = [0.05, 0.05, 0.05] as Colour;
+		expect(lit(dark, [1, 1, 1], SEASONS.spring, true)[1]).toBeLessThan(lit(dark, [1, 1, 1])[1]);
+	});
+	it('lets a lamp get weaker to nothing at its radius, sooner with a large exponent', () => {
+		const lamp = { radius: 2.5, exponent: 1 };
+		expect(reaches(0, lamp)).toBe(1);
+		expect(reaches(1.25, lamp)).toBeCloseTo(0.75);
+		expect(reaches(2.5, lamp)).toBe(0);
+		expect(reaches(4, { radius: 2.5, exponent: 2 })).toBe(0);
+		// A wide one with a very large exponent is as good as gone long before its radius.
+		expect(reaches(1, { radius: 100, exponent: 3000 })).toBeCloseTo(Math.exp(-0.3), 3);
+		expect(reaches(5, { radius: 100, exponent: 3000 })).toBeLessThan(0.001);
 	});
 	it('has all light but that of the sun more often where a thing glows', () => {
 		const [sun, shade] = [lightOn(), lightOn({ sunny: false })];

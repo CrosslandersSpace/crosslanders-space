@@ -4,6 +4,7 @@
  * Chrome or Edge.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { lightOn, lit, OWN, SEASON } from '../../src/viewer/light.ts';
 import { fashionEn as f } from '../../src/lib/messages-fashion.ts';
 import { readLook } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
@@ -152,7 +153,10 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		const [glowing, plain] = [await seen('7'), await seen('8')];
 		expect(glowing.day).toBeGreaterThan(plain.day + 15);
 		expect(glowing.dark).toBeGreaterThan(plain.day * 0.7);
-		expect(plain.dark).toBeLessThan(plain.day / 2);
+		// In the light of the moon, as the numbers say.
+		const mean = (light: ReturnType<typeof lightOn>, night: boolean) => lit([90 / 255, 120 / 255, 60 / 255], light, SEASON, night).reduce((sum, c) => sum + (c * 255) / 3, 0);
+		expect(mean(lightOn({ night: true, own: OWN }), true)).toBeLessThan(mean(lightOn({ own: OWN }), false) * 0.9);
+		expect(Math.abs(plain.dark - mean(lightOn({ night: true, own: OWN }), true))).toBeLessThan(12);
 	});
 
 	it('has the other side in the mirror, which costs nothing while one turns, and turns there with the mouse', { timeout: PATIENCE }, async () => {
@@ -166,8 +170,8 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		await still();
 		const box = await tab.run<{ x: number; y: number; width: number; height: number }>(`${mirror}.getBoundingClientRect().toJSON()`);
 		expect(await tab.run(`getComputedStyle(${mirror}).visibility`)).toBe('visible');
-		// Somebody stands in it, with room around.
-		const [middle, corner] = await tab.run<[number, number]>(`((c) => { const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); const at = (x, y) => data[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3]; return [at(c.width / 2, c.height / 2), at(2, 2)]; })(${mirror}.querySelector('canvas'))`);
+		// Somebody stands in it, with room around. Its body ends just in the middle.
+		const [middle, corner] = await tab.run<[number, number]>(`((c) => { const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); const at = (x, y) => data[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3]; return [at(c.width / 2, c.height * 0.45), at(2, 2)]; })(${mirror}.querySelector('canvas'))`);
 		expect(middle).toBeGreaterThan(200);
 		expect(corner).toBe(0);
 		const first = await copied();

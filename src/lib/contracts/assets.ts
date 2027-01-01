@@ -114,8 +114,8 @@ export type Lamp = {
 	/** Seconds that this takes. */
 	fade: number | null;
 	glow: { material: number; slot: number; on: number; off: number }[];
-	/** In metres in the axes of the model: colour × strength × (1 − (distance / radius)²) ^ exponent. */
-	lights: { at: Point; colour: Point; strength: number; radius: number; exponent: number }[];
+	/** In metres in the axes of the model: colour × strength × (1 − (distance / radius)²) ^ exponent. `gloss`: how strong the spot on what shines is, beside that; 1 if nothing is said. */
+	lights: { at: Point; colour: Point; strength: number; radius: number; exponent: number; gloss?: number }[];
 	flames: { kind: FlameKind; at: Point }[];
 };
 /** It has no file: `model` is the one that it belongs to. */
@@ -180,7 +180,7 @@ function problemOfLamp(l: Raw, about: Raw): string | null {
 	if (typeof l.switch !== 'boolean') return 'switch';
 	if (l.fade !== null && !isNumber(l.fade, 0, 10)) return 'fade';
 	if (!listOf(l.glow, (g) => isMaterial(g.material) && isMaterial(g.slot) && isNumber(g.on) && isNumber(g.off))) return 'glow';
-	if (l.lights !== undefined && !listOf(l.lights, (o) => isPoint(o.at) && isColour(o.colour) && isNumber(o.strength, 0, 100) && isNumber(o.radius, 0.01) && isNumber(o.exponent))) return 'lights';
+	if (l.lights !== undefined && !listOf(l.lights, (o) => isPoint(o.at) && isColour(o.colour) && isNumber(o.strength, 0, 100) && isNumber(o.radius, 0.01) && isNumber(o.exponent) && (o.gloss === undefined || isNumber(o.gloss, 0, 10)))) return 'lights';
 	return l.flames === undefined || listOf(l.flames, (f) => isKind(f.kind) && isPoint(f.at)) ? null : 'flames';
 }
 function problemOfTurning(l: Raw, about: Raw): string | null {
@@ -335,7 +335,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				switch: line.switch,
 				fade: line.fade,
 				glow: line.glow,
-				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent }) => ({ at, colour, strength, radius, exponent })),
+				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent, gloss }) => ({ at, colour, strength, radius, exponent, ...(gloss !== undefined && { gloss }) })),
 				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
 			};
 		else if (line.use === 'turn') index.turns[line.model] = { axis: line.axis, at: line.at, speed: line.speed, parts: line.parts.map(({ primitive, triangles }) => ({ primitive, triangles })) };
