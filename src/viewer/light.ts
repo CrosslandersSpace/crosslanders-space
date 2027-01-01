@@ -1,36 +1,35 @@
 import {
 	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
-	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
+	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
- * use it too. The tone is MEASURED on 19 colours of furniture in pictures of the running game's menus, on things whose dye
- * is known; it is not read from the game's files, and where the 1.37 comes from is open. The menus' light is a little
- * green and blue; that is left out, so greens and woods are a little warmer here:
- * - The colour of the dye strip counts as light (linear). It is 1.82 times as bright, and every channel is 1.37 times as
- *   far from the brightness of the colour, so what is dark in one channel gets darker there, down to nothing: the game
- *   does that too, seen on six of the 19. Near white it bends.
- * - No strong colour was measured whose brightest channel is above 207 of 255. There the 1.37 fades out until, from 235 on,
- *   no channel is lost that the colour has. This is NOT measured. All 19 colours stay as they were.
- * - There are two tones with a clear edge between them. The shade has 0.26, 0.30 and 0.36 of the light.
- * - What a person wears adds 0.6 of its own colour to all light (1.6 in the sun). This is read from its shader, and the pictures agree.
- * - A resident of the world takes 1.25 instead of 1.37, and none of the 0.6. This is FITTED to two pictures of two bears,
- *   not read from the game: 14 colours, mean error 0.039 (0 to 1); 0.050 with 1.37, 0.077 with the tone before. One bear, in
- *   shade, alone asks for 1.31; the other, too bright in its picture, for 1.10. Another resident in plain daylight, or the
- *   second bear in shade, would test it.
- * - Lines go around things and along their edges, in a dark tone of their own colour.
- * The width of the lines is not measured.
- * How the light falls on a face is read from the shaders of the game's PC version, not measured:
+ * use it too. How a thing looks by day is READ from the shaders and the settings of the game's PC version, nothing of it
+ * is fitted to a picture (`SEASONS`, `lightOn`, `lit`):
  * - The sun lights a face that is turned to it by more than 0.2 (cosine), and not at all beyond: one edge, no fading.
+ *   Where it comes from, seen from the thing, was not found; here it stands to the left, above, and turns with the camera.
+ * - All other light is the same from everywhere: that of the horizon, and one that only the game's preview of a thing has.
+ *   In that preview nothing throws a shadow on the thing itself.
+ * - What a person wears adds 0.6 of its own colour to all light.
+ * - The colours are then graded in the way the game's engine does it, in its own space of colours, for the dark, the middle
+ *   and the bright ones each. The season decides about the middle ones, also in the preview.
  * - A gloss is a spot with an edge too: where the half way between sun and eye is close enough to the way the face looks.
  *   How large and how strong it is follows from one number of the material, around it a metal is darker.
  * - The rim, where the face turns away from the eye, has the light of the sky, the horizon and the ground.
  * - Metal of furniture shows a picture of its own of the surroundings, in the colour of the ground.
+ * - Lines go where the depth jumps by some centimetres and where two faces meet in an edge: black, as wide as in the
+ *   game's preview for the same part of the picture. Whether they also go around the thing outside of it was not found.
  * Corners are not darker: the game's shaders have nothing of that kind.
- * The numbers of each material come with its model ("gloss"). A model without them is matt.
- * The light turns with the camera, as if the thing stood on a turntable.
+ * 14 colours of the game's menus were measured before any of this was read. They were seen in winter, and with that
+ * season's numbers all of them come out within 0.11 (0 to 1): see the tests.
+ *
+ * Two things still have the tone that was MEASURED in pictures of the running game (`TONES`, `measured`): the lamps by
+ * night, and a resident of the world (fitted to two pictures of two bears). Neither is read from the game.
+ *
+ * The numbers of each material come with its model ("gloss"), and so do the pictures and the lines that its shader lays
+ * over its colours ("layers", "ink"). A model without them is matt and plain.
  */
 type Tone = { bright: number; strong: number; resident: number; knee: number; shade: readonly [number, number, number]; own: number; linear: boolean };
 const TONES = {
@@ -40,12 +39,13 @@ const TONES = {
 } satisfies Record<string, Tone>;
 /** The one switch between them. */
 const TONE: Tone = TONES.menus;
-export const SHADE = TONE.shade;
+/** The shade of the measured tone. */
+export const DIM = TONE.shade;
 /** How far a colour is spread from its brightness: that of a thing, and that of a resident. The only place for both. */
 export const STRONG = { thing: TONE.strong, resident: TONE.resident } as const;
 /** What a thing that a person wears has of its colour without any light. */
 export const OWN = TONE.own;
-/** What the rim shows, from the shared settings of the game's materials: the sky above, the horizon, the ground below. */
+/** What the rim shows by night, from the shared settings of the game's materials: the sky above, the horizon, the ground below. */
 const AROUND = { sky: [0.341797, 0.456104, 0.911458], horizon: [0.134289, 0.111898, 0.171875], ground: [0.25, 0.173998, 0.091146] } as const;
 /** The part of its colour with which a thing glows at night. */
 const ALWAYS = 0.6;
@@ -57,6 +57,32 @@ export const SUN = new Vector3(-0.65, 0.75, 0.45).normalize();
 const WIDE = 0.035;
 
 type Three = readonly [number, number, number];
+/**
+ * At noon of a season, from the game's settings of the day: the light of the sky above, of the horizon and of the ground
+ * below, that of the sun, and how the colours of middle brightness are graded.
+ */
+type Season = { sky: Three; horizon: Three; ground: Three; sun: Three; saturation: Three; gamma: Three; gain: Three };
+const times = (by: number, c: Three): Three => [c[0] * by, c[1] * by, c[2] * by];
+const NOON = { sky: [0.460653, 0.689799, 1], horizon: [0.134289, 0.111898, 0.171875], ground: [0.252772, 0.364583, 0.053609], sun: times(1.7, [0.901042, 0.833525, 0.680474]) } as const;
+const ONE: Three = [1, 1, 1];
+export const SEASONS = {
+	spring: { ...NOON, saturation: times(1.05, [1.15, 1.1498, 1.1498]), gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]) },
+	summer: { ...NOON, saturation: [1.4, 0.8593, 1.12], gamma: ONE, gain: times(1.53, [0.66, 0.6402, 0.76]) },
+	winter: { ...NOON, saturation: times(1.3, ONE), gamma: [0.8894, 0.9092, 0.95], gain: times(0.83, [1.3572, 1.4654, 1.56]) }
+} satisfies Record<string, Season>;
+/** The one season of the 3D view. The leaves of the models have the colours of the same one. */
+export const SEASON: Season = SEASONS.spring;
+/** The even light that only the preview of a thing has. */
+const EVEN = 0.4;
+/** The dark colours of the preview, in every season. */
+const DARK = { until: 0.09, gamma: 1.26, gain: 1.15 } as const;
+const BRIGHT = { from: 0.5, until: 1 } as const;
+/** From linear sRGB to the space in which the engine grades (AP1), with its correction of strong blues, and back. */
+const GRADING = {
+	into: [[0.613094, 0.3395199, 0.0473777], [0.0701956, 0.9163569, 0.0134532], [0.0206156, 0.1095698, 0.8698154]],
+	back: [[1.7067034, -0.6269312, -0.0797541], [-0.1303857, 1.1502374, -0.0198594], [-0.0240262, -0.1300354, 1.1540611]],
+	luma: [0.2722287, 0.6740818, 0.0536895]
+} as const;
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const coded = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 const bent = (c: number) => (c < TONE.knee ? c : 1 - (1 - TONE.knee) * Math.exp((TONE.knee - c) / (1 - TONE.knee)));
@@ -71,8 +97,31 @@ export function held(colour: Three, strong: number): number {
 	const past = Math.min(Math.max((Math.max(...colour) - MEASURED.until) / (MEASURED.none - MEASURED.until), 0), 1);
 	return strong + (least - strong) * past;
 }
-/** A colour in sRGB, 0 to 1, as it is shown in the sun, or in so much `light`. The same as `toned` below. */
-export function lit(colour: Three, light: Three = [1, 1, 1], strong: number = STRONG.thing): Three {
+const step = (from: number, to: number, value: number) => {
+	const part = Math.min(Math.max((value - from) / (to - from), 0), 1);
+	return part * part * (3 - 2 * part);
+};
+const sum = (a: Three, b: Three) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const each = (make: (channel: 0 | 1 | 2) => number): Three => [make(0), make(1), make(2)];
+/** What falls on a face in the sun or away from it. `own`: what it gives of its colour by itself. `more`: so many times as much of the light that is not the sun's. */
+export function lightOn({ sunny = true, own = 0, more = 1, season = SEASON }: { sunny?: boolean; own?: number; more?: number; season?: Season } = {}): Three {
+	return each((i) => (season.horizon[i] + EVEN) * more + own + (sunny ? season.sun[i] : 0));
+}
+/** A colour in sRGB, 0 to 1, as it is shown in so much light: in the sun, if nothing is said. The same as `graded` below. */
+export function lit(colour: Three, light: Three = lightOn(), { saturation, gamma, gain }: Season = SEASON): Three {
+	const falling = each((i) => linear(colour[i]) * light[i]);
+	const into = each((i) => sum(GRADING.into[i], falling));
+	const luma = sum(GRADING.luma, into);
+	const dark = 1 - step(0, DARK.until, luma);
+	const bright = step(BRIGHT.from, BRIGHT.until, luma);
+	const seen = each((i) => {
+		const middle = Math.max(luma + (into[i] - luma) * saturation[i], 0) ** (1 / gamma[i]) * gain[i];
+		return Math.max(into[i], 0) ** (1 / DARK.gamma) * DARK.gain * dark + middle * (1 - dark - bright) + into[i] * bright;
+	});
+	return each((i) => Math.min(Math.max(coded(Math.max(sum(GRADING.back[i], seen), 0)), 0), 1));
+}
+/** A colour in sRGB, 0 to 1, by the measured tone, in the sun or in so much `light`. The same as `toned` below. */
+export function measured(colour: Three, light: Three = [1, 1, 1], strong: number = STRONG.thing): Three {
 	if (!TONE.linear) return colour.map((c, i) => bent(c * TONE.bright) * light[i]!) as unknown as Three;
 	const seen = colour.map((c, i) => linear(c) * light[i]! * TONE.bright);
 	const grey = seen.reduce((sum, c, i) => sum + c * PARTS[i]!, 0);
@@ -120,6 +169,73 @@ function glossOf({ parts = [], gives = [1, 0], edge = [0, 0, 0, 2], mirrors }: G
 	};
 }
 
+/**
+ * What the game's shader lays over the colours of a material (`userData.painted`, made in files.ts from what the model
+ * tells). `layers`: pictures by which the colour is multiplied, each over a set of places of its own (`uv`), maybe only on
+ * some columns of the strip, `times` as bright. `ink`: a picture of marks: a channel of it paints with a column of the
+ * strip where it is above the first of the `steps`, and that colour times `edge` down to the second; its green, over
+ * another set, is a line of the colour `line` above the third. `under`: the lines lie under what is painted.
+ * `up`: the sun shines on it as on level ground.
+ */
+export type Painted = {
+	layers: { map: Texture; uv: number; slots: number[] | null; times: number }[];
+	ink: { map: Texture; uv: [number, number]; paint: [channel: number, slot: number][]; steps: [number, number, number]; edge: number; line: Three; under: boolean } | null;
+	up: boolean;
+};
+const PAINTS = 2;
+/** The parts of a program that lay it over the colour. The numbers are uniforms, so that few programs are needed. */
+function paintingOf(painted: Painted | undefined) {
+	const { layers = [], ink = null, up = false } = painted ?? {};
+	const sets = [...new Set([...layers.map((l) => l.uv), ...(ink?.uv ?? [])])].sort();
+	const declared = sets.map((k) => `varying vec2 set${k};`).join('\n');
+	const line = 'colour = mix(colour, inkLine, past(inkSteps.z, texture2D(inkMap, set' + ink?.uv[1] + ').g));';
+	return {
+		key: [layers.map((l) => l.uv), ink && [...ink.uv, ink.under]].join('|'),
+		uniforms: {
+			sunAbove: { value: up },
+			...Object.fromEntries(layers.flatMap(({ map, slots, times }, i) => [[`layerMap${i}`, { value: map }], [`layerTimes${i}`, { value: times }], [`layerSlots${i}`, { value: slots ? slots.reduce((bits, slot) => bits | (1 << slot), 0) : -1 }]])),
+			...(ink && {
+				inkMap: { value: ink.map },
+				inkSteps: { value: new Vector3(...ink.steps) },
+				inkEdge: { value: ink.edge },
+				inkLine: { value: new Vector3(...ink.line) },
+				inkPaint: { value: Array.from({ length: PAINTS }, (_, i) => new Vector2(...(ink.paint[i] ?? [0, -1]))) }
+			})
+		},
+		vertex: {
+			head: sets.map((k) => `${k > 0 ? `#ifndef USE_UV${k}\nattribute vec2 uv${k};\n#endif\n` : ''}varying vec2 set${k};`).join('\n'),
+			body: sets.map((k) => `set${k} = uv${k > 0 ? k : ''};`).join('\n')
+		},
+		head: `${declared}
+${layers.map((_, i) => `uniform sampler2D layerMap${i};\nuniform float layerTimes${i};\nuniform int layerSlots${i};`).join('\n')}
+${ink ? `uniform sampler2D inkMap;\nuniform vec3 inkSteps;\nuniform float inkEdge;\nuniform vec3 inkLine;\nuniform vec2 inkPaint[${PAINTS}];` : ''}`,
+		body: layers.length === 0 && !ink ? '' : `{
+	vec3 colour = diffuseColor.rgb;
+	int column = 0;
+	#ifdef USE_MAP
+		column = int(vMapUv.x * float(textureSize(map, 0).x));
+	#endif
+	${ink?.under ? line : ''}
+	${
+		ink
+			? `#ifdef USE_MAP
+	vec4 marks = texture2D(inkMap, set${ink.uv[0]});
+	for (int i = 0; i < ${PAINTS}; i++) if (inkPaint[i].y >= 0.0) {
+		float mark = inkPaint[i].x < 0.5 ? marks.r : inkPaint[i].x < 1.5 ? marks.g : marks.b;
+		vec3 with = texelFetch(map, ivec2(int(inkPaint[i].y), 0), 0).rgb;
+		colour = mix(colour, with * mix(inkEdge, 1.0, past(inkSteps.x, mark)), past(inkSteps.y, mark));
+	}
+	#endif`
+			: ''
+	}
+	${ink && !ink.under ? line : ''}
+	${layers.map(({ uv }, i) => `if (((layerSlots${i} >> column) & 1) == 1) colour *= texture2D(layerMap${i}, set${uv}).rgb * layerTimes${i};`).join('\n\t')}
+	diffuseColor.rgb = colour;
+}
+`
+	};
+}
+
 const HEAD = `
 uniform int phase;
 uniform mat4 toBeam;
@@ -143,6 +259,8 @@ uniform float shineTimes;
 uniform bool shineInPattern;
 uniform float own;
 uniform float strongHere;
+uniform bool asRead;
+uniform bool sunAbove;
 uniform vec4 gloss[${PARTS_MOST}];
 uniform float glossSlot[${PARTS_MOST}];
 uniform float glossTimes[${PARTS_MOST}];
@@ -197,6 +315,21 @@ vec3 toned(vec3 colour, vec3 light, float strong) {
 	}
 }
 vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, strongHere); }
+/** What the rim shows of the sky, the horizon and the ground, by how far a face looks up. */
+vec3 aroundOn(float up) {
+	return clamp(up * ${vec(SEASON.sky)}, 0.0, 1.0) + clamp(-up * ${vec(SEASON.ground)}, 0.0, 1.0) + ${vec(SEASON.horizon)};
+}
+/** What is shown of all the light that comes from a point, in sRGB, as the game's engine grades it. */
+vec3 graded(vec3 falling) {
+	vec3 into = vec3(${GRADING.into.map((row) => `dot(falling, ${vec(row)})`).join(', ')});
+	float luma = dot(into, ${vec(GRADING.luma)});
+	float dark = 1.0 - smoothstep(0.0, ${n(DARK.until)}, luma);
+	float bright = smoothstep(${n(BRIGHT.from)}, ${n(BRIGHT.until)}, luma);
+	vec3 middle = pow(max(luma + (into - luma) * ${vec(SEASON.saturation)}, 0.0), ${vec(each((i) => 1 / SEASON.gamma[i]))}) * ${vec(SEASON.gain)};
+	vec3 seen = pow(max(into, 0.0), vec3(${n(1 / DARK.gamma)})) * ${n(DARK.gain)} * dark + middle * (1.0 - dark - bright) + into * bright;
+	vec3 back = vec3(${GRADING.back.map((row) => `dot(seen, ${vec(row)})`).join(', ')});
+	return clamp(sRGBTransferOETF(vec4(max(back, 0.0), 1.0)).rgb, 0.0, 1.0);
+}
 #ifdef USE_EMISSIVEMAP
 /**
  * The game's picture of the surroundings, which its metal reflects: the six sides of a cube beside each other, in the
@@ -241,8 +374,10 @@ if (phase == 2) {
 	return;
 }
 float light = sunAt();
-float open = smoothstep(0.35, 0.65, light);
-float sunny = open * past(0.2, dot(normal, sunFrom));
+float open = asRead ? 1.0 : smoothstep(0.35, 0.65, light);
+// For some leaves the sun shines as on level ground, whichever way they look.
+vec3 toSun = sunAbove ? upwards : normal;
+float sunny = open * past(0.2, dot(toSun, sunFrom));
 #ifdef IS_GROUND
 	if (night > 0.0) {
 		vec3 pool = lampsHere(normal);
@@ -254,7 +389,12 @@ float sunny = open * past(0.2, dot(normal, sunFrom));
 #else
 	vec3 colour = diffuseColor.rgb;
 	vec3 toEye = normalize(vViewPosition);
-	float facing = max(dot(normal, toEye), 0.0);
+	// The rim and what a metal mirrors go by the way its outer side looks, also where one sees the inner one.
+	vec3 outer = normal;
+	#ifdef DOUBLE_SIDED
+		if (asRead) outer *= faceDirection;
+	#endif
+	float facing = max(dot(outer, toEye), 0.0);
 	// Of the material in this point: how much of a metal, the shape of the gloss, the power and the strength of the rim.
 	vec4 of = vec4(0.0);
 	float times = 1.0;
@@ -268,27 +408,38 @@ float sunny = open * past(0.2, dot(normal, sunFrom));
 	#endif
 	for (int i = 0; i < ${PARTS_MOST}; i++) if (glossSlot[i] == ${n(ALL)} || glossSlot[i] == slotHere || (marked && glossSlot[i] == ${n(MARKED)})) { of = gloss[i]; times = glossTimes[i]; }
 	float metal = min(of.x * 0.5, 1.0);
-	float high = dot(normal, upwards);
+	float high = dot(outer, upwards);
 	float rest = 1.0 - of.x * 0.5;
 	float turned = clamp((pow(max(1.0 - facing, 0.0001), of.z) - of.x * 0.5) / (abs(rest) < 0.0001 ? 0.0001 : rest), 0.0, 1.0);
-	vec3 rim = (${vec(AROUND.horizon)} + max(high, 0.0) * ${vec(AROUND.sky)} + max(-high, 0.0) * ${vec(AROUND.ground)}) * of.w * smoothstep(0.0, 1.0, turned) * 0.25;
-	vec3 sunLight = 1.0 - ${vec(SHADE)};
+	vec3 rim = asRead ? aroundOn(high) : ${vec(AROUND.horizon)} + max(high, 0.0) * ${vec(AROUND.sky)} + max(-high, 0.0) * ${vec(AROUND.ground)};
+	rim *= of.w * smoothstep(0.0, 1.0, turned) * 0.25;
+	vec3 sunLight = asRead ? ${vec(SEASON.sun)} : 1.0 - ${vec(DIM)};
 	float part = 1.0;
 	vec3 spot = vec3(0.0);
 	if (of.y > 0.0) {
 		float shape = clamp(of.y, 0.001, 1.0);
 		vec3 between = normalize(sunFrom + toEye);
-		spot = mix(vec3(0.08 * shape), colour, metal) * past(0.9, pow(max(dot(normal, between), 0.0), 2.0 / shape - 2.0)) * (1.0 - shape) * 4.0 / (shape * PI);
-		vec3 leaning = normalize(normal + 0.1 * (normal - toEye * facing));
+		spot = mix(vec3(0.08 * shape), colour, metal) * past(0.9, pow(max(dot(toSun, between), 0.0), 2.0 / shape - 2.0)) * (1.0 - shape) * 4.0 / (shape * PI);
+		vec3 leaning = normalize(toSun + 0.1 * (toSun - toEye * dot(toSun, toEye)));
 		if (metal > 0.0) part = 1.0 - metal * 0.5 * past(0.85, pow(abs(dot(leaning, between)), 2.0 / shape - 2.0));
 	}
-	vec3 given = ${vec(SHADE)} * colour + rim;
+	vec3 given = (asRead ? ${vec(each((i) => SEASON.horizon[i] + EVEN))} : ${vec(DIM)}) * colour + rim;
 	#ifdef USE_EMISSIVEMAP
-		given += 2.0 * mix(colour + 0.2, mirrored.rgb, mirrored.a) * around(reflect(-toEye, normal)) * ${vec(AROUND.ground)} * of.x;
+		given += 2.0 * mix(colour + 0.2, mirrored.rgb, mirrored.a) * around(reflect(-toEye, outer)) * (asRead ? ${vec(SEASON.ground)} : ${vec(AROUND.ground)}) * of.x;
 	#endif
+	float alpha = diffuseColor.a;
+	// What glows by itself: the game makes all light but that of the sun so many times as strong.
+	float shining = 1.0;
+	#ifdef USE_MAP
+		if (shineInPattern) {
+			shining += (shineTimes - 1.0) * clamp((1.0 - alpha) * 255.0 / 127.0, 0.0, 1.0);
+			alpha = 1.0;
+		} else if (shineSlots != 0 && ((shineSlots >> int(slotHere)) & 1) == 1) shining = shineTimes;
+	#endif
+	if (asRead) times = max(times, shining);
 	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + (colour * (1.0 - metal) * part * sunny + spot * open) * sunLight;
 	falling += edge.rgb * past(edge.a, 1.0 - facing);
-	vec3 shown = shownOf(falling, held(colour, strongHere));
+	vec3 shown = asRead ? graded(falling) : shownOf(falling, held(colour, strongHere));
 	if (night > 0.0) {
 		vec3 near = min(lampsHere(normal), vec3(1.0));
 		shown = shown * vec3(0.2, 0.23, 0.36) * (1.0 - near) + toned(diffuseColor.rgb, vec3(1.0)) * near;
@@ -299,19 +450,8 @@ float sunny = open * past(0.2, dot(normal, sunFrom));
 			}
 		#endif
 	}
-	float alpha = diffuseColor.a;
-	#ifdef USE_MAP
-		if (shineSlots != 0 || shineInPattern) {
-			times = 1.0;
-			if (shineInPattern) {
-				times += (shineTimes - 1.0) * clamp((1.0 - alpha) * 255.0 / 127.0, 0.0, 1.0);
-				alpha = 1.0;
-			} else if (((shineSlots >> int(vMapUv.x * float(textureSize(map, 0).x))) & 1) == 1) times = shineTimes;
-			// The game makes all light but that of the sun so many times as strong: by day that of the shade. The one lamp
-			// that was measured keeps more of its weakest channel than other things do.
-			if (times > 1.0) shown = max(shown, toned(diffuseColor.rgb * times, night > 0.0 ? vec3(${n(ALWAYS)}) : ${vec(SHADE)}, 1.0));
-		}
-	#endif
+	// The one lamp that was measured by night keeps more of its weakest channel than other things do.
+	if (!asRead && shining > 1.0) shown = max(shown, toned(diffuseColor.rgb * shining, night > 0.0 ? vec3(${n(ALWAYS)}) : ${vec(DIM)}, 1.0));
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, alpha);
 #endif
 `;
@@ -334,7 +474,19 @@ const MARKS = `
 #endif
 `;
 /**
- * Lines where the depth jumps or two faces meet in an edge. A round face turns too, but little from one point to the
+ * The lines of the game's preview, from its two shaders for them: in a picture that is 1024 points high, the radius in
+ * points; from where to where (in centimetres and in the difference of the ways to look) a line begins; how much of the
+ * distance is added to that; and how far away, in centimetres, there is none any more.
+ */
+const GAME = {
+	height: 1024,
+	depth: { radius: 1, from: 4, to: 5, share: 0.01 },
+	fine: { from: 0.5, to: 0.6, gone: 2000 },
+	edge: { radius: 1.5, from: 0.5, to: 1, gone: 4000 }
+} as const;
+/**
+ * `asRead`: those. Else, by night and for a resident, drawn after pictures of the game:
+ * lines where the depth jumps or two faces meet in an edge. A round face turns too, but little from one point to the
  * next. `shape`: the way each point faces and how far away it is. `colours`: of each point, in the sun.
  */
 const LINES = {
@@ -346,9 +498,34 @@ uniform vec2 size;
 uniform float wide;
 uniform float reach;
 uniform float dim;
+uniform bool asRead;
+const float NOWHERE = 1000000.0;
+/** How far away a point is, in centimetres, and the way it looks: behind everything there is nothing. */
+vec4 behind(vec2 by) { vec4 one = texture2D(shape, (gl_FragCoord.xy + by) / size); return one.a > 0.0 ? vec4(one.xyz, one.a * 100.0) : vec4(vec3(-1.0), NOWHERE); }
+/** Four times this point without the four beside it. */
+vec4 against(vec4 here, float by) { return 4.0 * here - behind(vec2(by, 0.0)) - behind(vec2(-by, 0.0)) - behind(vec2(0.0, by)) - behind(vec2(0.0, -by)); }
 vec4 at(vec2 by) { return texture2D(shape, (gl_FragCoord.xy + by) / size); }
 void main() {
 	vec4 here = at(vec2(0.0));
+	if (asRead) {
+		if (here.a == 0.0) discard;
+		vec4 point = behind(vec2(0.0));
+		// The radius of the lines is that of the game, in a picture that is as high as its own.
+		float one = size.y / ${n(GAME.height)};
+		// Less than a point beside this one there is nothing else to see: then the line is as much paler as it is too wide.
+		vec2 beside = max(vec2(${n(GAME.depth.radius)}, ${n(GAME.edge.radius)}) * one, 1.0);
+		vec2 pale = min(vec2(${n(GAME.depth.radius)}, ${n(GAME.edge.radius)}) * one, 1.0);
+		vec4 near = against(point, beside.x);
+		float least = min(point.a, min(min(behind(vec2(beside.x, 0.0)).a, behind(vec2(-beside.x, 0.0)).a), min(behind(vec2(0.0, beside.x)).a, behind(vec2(0.0, -beside.x)).a)));
+		float jump = smoothstep(${n(GAME.depth.from)}, ${n(GAME.depth.to)}, near.a - least * ${n(GAME.depth.share)}) * pale.x;
+		float fine = max(1.0 - smoothstep(${n(GAME.fine.from)}, ${n(GAME.fine.to)}, length(near.xyz)) * pale.x, min(point.a / ${n(GAME.fine.gone)}, 1.0));
+		float edge = max(1.0 - smoothstep(${n(GAME.edge.from)}, ${n(GAME.edge.to)}, length(against(point, beside.y).xyz)) * pale.y, min(point.a / ${n(GAME.edge.gone)}, 1.0));
+		float left = (1.0 - jump) * fine * edge;
+		if (left > 0.999) discard;
+		// It takes light away, and what is here is no longer light but a colour.
+		gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - pow(left, 1.0 / 2.2));
+		return;
+	}
 	float outer = 0.0;
 	float inner = 0.0;
 	// A line has the colour of what is in front.
@@ -403,6 +580,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		sunFrom: { value: new Vector3() },
 		upwards: { value: new Vector3() },
 		night: { value: 0 },
+		asRead: { value: who === 'thing' },
 		lampOn: { value: 0 },
 		lampAt: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
 		lampColour: { value: Array.from({ length: LAMPS }, () => new Color()) },
@@ -423,8 +601,10 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	let night: Night | null = null;
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
 		if (!glosses.has(material)) glosses.set(material, glossOf(material.userData.gloss));
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material));
-		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
+		const over = paintingOf(material.userData.painted);
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), over.uniforms);
+		shader.vertexShader = shader.vertexShader.replace('void main() {', `${over.vertex.head}\nvoid main() {\n${over.vertex.body}`);
+		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\n${over.head}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}\n${over.body}`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
 	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });
@@ -433,7 +613,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	const ground = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floor);
 	ground.renderOrder = -1;
 	const eye = new OrthographicCamera();
-	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 }, dim: { value: 1 } } });
+	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 }, dim: { value: 1 }, asRead: { value: false } } });
 	const sheet = new Mesh(new PlaneGeometry(2, 2), lines);
 	sheet.frustumCulled = false;
 	const over = new Scene().add(sheet);
@@ -455,6 +635,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		if (ready.has(material)) return;
 		ready.add(material);
 		material.onBeforeCompile = (shader) => patch(shader, material);
+		// Materials with other pictures over their colour have another program.
+		material.customProgramCacheKey = () => paintingOf(material.userData.painted).key;
 		material.needsUpdate = true;
 	};
 	/**
@@ -525,6 +707,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		uniforms.sunFrom.value.copy(inView(SUN.clone().transformDirection(turn)));
 		uniforms.upwards.value.copy(inView(new Vector3(0, 1, 0)));
 		uniforms.night.value = night ? 1 : 0;
+		uniforms.asRead.value = who === 'thing' && !night;
 		uniforms.lampOn.value = night?.on ?? 0;
 		for (let i = 0; i < LAMPS; i++) {
 			const lamp = night?.lamps[i];
@@ -595,7 +778,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		uniforms.phase.value = 3;
 		uniforms.beamDepth.value = null;
 		uniforms.lightHere.value = light.texture;
-		Object.assign(lines.uniforms, { shape: { value: shape.texture }, colours: { value: colours.texture }, size: { value: size }, wide: { value: Math.max((size.y / 1000) * line, 0.75) }, reach: { value: radius }, dim: { value: night ? 0.12 : 1 } });
+		Object.assign(lines.uniforms, { shape: { value: shape.texture }, colours: { value: colours.texture }, size: { value: size }, wide: { value: Math.max((size.y / 1000) * line, 0.75) }, reach: { value: radius }, dim: { value: night ? 0.12 : 1 }, asRead: { value: uniforms.asRead.value } });
 		scene.add(ground);
 		ground.visible = floorAt !== null;
 		renderer.clear();

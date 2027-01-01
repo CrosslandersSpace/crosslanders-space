@@ -1,6 +1,7 @@
 import { type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Colouring } from '../lib/models/outfit.ts';
+import type { Painted } from './light.ts';
 
 /** A material of a file, by its number, with the picture and the colour that it came with. */
 export type Loadable = { material: MeshStandardMaterial; own: Texture | null; colour: Color };
@@ -15,6 +16,27 @@ export const kept = <T>(map: Map<string, Promise<T>>, key: string, make: () => P
 	}
 	return map.get(key)!;
 };
+
+/** What a model tells of the pictures over the colours of a material (glTF `extras`): textures by their number in the file. */
+type Told = {
+	layers?: { texture: number; uv: number; slots?: number[]; times?: number }[];
+	/** `plain`: its numbers are not colours in sRGB. */
+	ink?: { texture: number; uv: [number, number]; paint: [number, number][]; steps: [number, number, number]; edge: number; line: [number, number, number]; under?: true; plain?: true };
+	up?: true;
+};
+async function paintedOf({ layers = [], ink, up }: Told, texture: (number: number) => Promise<Texture>): Promise<Painted | null> {
+	if (layers.length === 0 && !ink && !up) return null;
+	const seen = async (number: number, colour: boolean) => {
+		const map = await texture(number);
+		if (colour && map.colorSpace !== SRGBColorSpace) Object.assign(map, { colorSpace: SRGBColorSpace, needsUpdate: true });
+		return map;
+	};
+	return {
+		layers: await Promise.all(layers.map(async (l) => ({ map: await seen(l.texture, true), uv: l.uv, slots: l.slots ?? null, times: l.times ?? 1 }))),
+		ink: ink ? { map: await seen(ink.texture, !ink.plain), uv: ink.uv, paint: ink.paint, steps: ink.steps, edge: ink.edge, line: ink.line, under: ink.under === true } : null,
+		up: up === true
+	};
+}
 
 /** Models and strips of colours, each loaded once. */
 export function openFiles() {
@@ -42,6 +64,12 @@ export function openFiles() {
 				moved.renderOrder = number ?? 0;
 				worn.add(moved);
 			});
+			await Promise.all(
+				[...materials.values()].map(async ({ material }) => {
+					const painted = await paintedOf(material.userData, (number) => parser.getDependency('texture', number) as Promise<Texture>);
+					if (painted) material.userData.painted = painted;
+				})
+			);
 			return { group: skeleton ? worn : file, materials, primitives };
 		});
 	const picture = ({ path, pattern }: Colouring) =>
@@ -60,6 +88,9 @@ export function openFiles() {
 			material.emissiveMap?.dispose();
 			material.aoMap?.dispose();
 			material.metalnessMap?.dispose();
+			const painted = material.userData.painted as Painted | undefined;
+			for (const { map } of painted?.layers ?? []) map.dispose();
+			painted?.ink?.map.dispose();
 			material.dispose();
 		}
 	};

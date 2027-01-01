@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
 import { type ModelFile, type Shown, START } from '../../src/lib/models/scene.ts';
 import { modelsEn as m } from '../../src/lib/messages-models.ts';
-import { type Gloss, lit, SHADE } from '../../src/viewer/light.ts';
+import { type Gloss, lightOn, lit, SUN } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { card, look, openModel, rgb } from '../fixtures/drawn.ts';
@@ -245,11 +245,11 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
-	it.each([[77, 97, 145], [102, 242, 109]] as const)('has the two tones that were measured in pictures of the game, and shadows, with the colour %i %i %i', { timeout: PATIENCE }, async (...colour) => {
+	it.each([[77, 97, 145], [102, 242, 109]] as const)('has two tones, in the sun and away from it, and no shadow of a thing on itself, with the colour %i %i %i', { timeout: PATIENCE }, async (...colour) => {
 		const block = (least: Block['least'], most: Block['most']): Block => ({ least, most, material: 0, colour: 0 });
 		/** The colours that are drawn in more than some points of the picture. */
 		const drawn = async (blocks: Block[]) => {
-			const { bytes, box } = model(blocks, [strip([[...colour]])]);
+			const { bytes, box } = model(blocks, [strip([[...colour], [40, 40, 40]])], 2);
 			const shown: Shown = { id: '2', name: 'Block', models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/block': Buffer.from(bytes).toString('base64') };
 			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
@@ -267,8 +267,8 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			await tab.close();
 			const like = (wanted: number[]) => Object.entries(many).reduce((sum, [c, points]) => sum + (c.split(',').every((v, i) => Math.abs(Number(v) - wanted[i]!) <= 2) ? points : 0), 0);
 			const [r, g, b] = colour.map((c) => c / 255) as [number, number, number];
-			const tone = (light?: typeof SHADE) => like(lit([r, g, b], light).map((c) => c * 255));
-			return { size, sunny: tone(), shady: tone(SHADE) };
+			const tone = (light?: ReturnType<typeof lightOn>) => like(lit([r, g, b], light).map((c) => c * 255));
+			return { size, sunny: tone(), shady: tone(lightOn({ sunny: false })) };
 		};
 		// From the start its front and its top are in the sun, and its right side is not.
 		const cube = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5])]);
@@ -291,10 +291,10 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			expect(points).toBeLessThan(area);
 			expect(points).toBeGreaterThan(area - 1.6 * edge);
 		}
-		// The same block with a roof over it: the shadow of the roof takes a part of the sun away.
-		const roofed = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5]), block([-0.8, 1.4, -0.8], [0.8, 1.45, 0.8])]);
-		expect(roofed.sunny).toBeGreaterThan(0);
-		expect(roofed.sunny).toBeLessThan(cube.sunny * 0.8);
+		// The same block with another one between its front and the sun, beside it in the picture: nothing gets darker, as in the game's preview.
+		const between = SUN.clone().applyAxisAngle(new Vector3(0, 1, 0), turn).multiplyScalar(2.2).add(new Vector3(0, 0.5, 0.5)).toArray() as [number, number, number];
+		const behind = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5]), { ...block(between.map((c) => c - 0.4) as Block['least'], between.map((c) => c + 0.4) as Block['most']), colour: 1 }]);
+		expect(behind.sunny / behind.shady).toBeGreaterThan((cube.sunny / cube.shady) * 0.9);
 	});
 
 	it('takes the light of a material as its model tells it, only for the colours that it names', { timeout: PATIENCE }, async () => {
@@ -311,7 +311,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 			const all = Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width)));
-			return (which: 0 | 1, light?: typeof SHADE) => {
+			return (which: 0 | 1, light?: ReturnType<typeof lightOn>) => {
 				const wanted = lit([first, second][which]!.map((c) => c / 255) as [number, number, number], light).map((c) => c * 255);
 				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 2)).length / all.length;
 			};
@@ -319,18 +319,18 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const most = 0.05, none = 0.002;
 		// A metal without a picture of its surroundings has nothing of the sun but its gloss, and here it has none.
 		const metal = await drawn({ parts: [[0, 2, 0, 1, 0]] });
-		expect(metal(0, SHADE)).toBeGreaterThan(most);
+		expect(metal(0, lightOn({ sunny: false }))).toBeGreaterThan(most);
 		expect(metal(0)).toBeLessThan(none);
 		expect(metal(1)).toBeGreaterThan(most);
 		// More of the light around it, and the sun as before.
 		const more = await drawn({ parts: [[1, 0, 0, 1, 0, 3]] });
-		expect(more(1, SHADE.map((c) => 1 + 2 * c) as unknown as typeof SHADE)).toBeGreaterThan(most);
+		expect(more(1, lightOn({ more: 3 }))).toBeGreaterThan(most);
 		expect(more(1)).toBeLessThan(none);
 		expect(more(0)).toBeGreaterThan(most);
 		// What a material gives of its colour without any light is for all of its colours.
 		const gives = await drawn({ gives: [1, 0.6] });
 		for (const which of [0, 1] as const) {
-			expect(gives(which, [1.6, 1.6, 1.6])).toBeGreaterThan(most);
+			expect(gives(which, lightOn({ own: 0.6 }))).toBeGreaterThan(most);
 			expect(gives(which)).toBeLessThan(none);
 		}
 	});
@@ -363,6 +363,45 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		}
 	});
 
+	it('lays the pictures and the marks that a model tells of over its colours, where it tells', { timeout: PATIENCE }, async () => {
+		const [first, second, line] = [[150, 110, 90], [77, 97, 145], [40, 90, 60]] as const;
+		const light = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+		const times = (colour: readonly number[], by: number) => colour.map((c) => 255 * (1.055 * (light(c / 255) * by) ** (1 / 2.4) - 0.055));
+		/** Six walls side by side, by the column of the strip and that of the sheet. Answers how much of the picture has a colour. */
+		const area = async (sheet: [number, number, number][], walls: [colour: number, mark: number][], extras: object) => {
+			const blocks = walls.map(([colour, mark], i): Block => ({ least: [(i - 2) / 2, 0, -0.1], most: [(i - 1) / 2, 1, 0.1], material: 0, colour, mark }));
+			const { bytes, box } = model(blocks, [strip([[...first], [...second]])], 2, extras, { sheet: strip(sheet), width: sheet.length, told: true });
+			const shown: Shown = { id: '2', name: 'Walls', models: [{ path: '/invented/walls', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
+			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/walls': Buffer.from(bytes).toString('base64') };
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			await show(tab);
+			const picture = await look(tab);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			const all = Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width)));
+			return (colour: readonly number[], falling?: ReturnType<typeof lightOn>) => {
+				const wanted = lit(colour.map((c) => c / 255) as [number, number, number], falling).map((c) => c * 255);
+				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 3)).length / all.length;
+			};
+		};
+		const most = 0.02, none = 0.002;
+		// Marks: nothing, painted with the second colour, the edge of that, a line. The numbers of the sheet are light.
+		const told = { texture: 1, uv: [1, 1], paint: [[0, 1]], steps: [0.6, 0.1, 0.2], edge: 0.25, line: line.map((c) => light(c / 255)) };
+		const marked = await area([[0, 0, 0], [255, 0, 0], [150, 0, 0], [0, 255, 0]], [[0, 0], [0, 1], [0, 2], [0, 3]], { ink: told });
+		for (const colour of [first, second, times(second, 0.25), line]) expect(marked(colour), String(colour)).toBeGreaterThan(most);
+		expect(marked(times(first, 0.25))).toBeLessThan(none);
+		// A picture over the second colour only, and twice as bright.
+		const grey = 137;
+		const over = await area([[grey, grey, grey], [255, 255, 255]], [[0, 0], [1, 0]], { layers: [{ texture: 1, uv: 1, slots: [1], times: 1.5 }] });
+		expect(over(first)).toBeGreaterThan(most);
+		expect(over(times(second, light(grey / 255) * 1.5))).toBeGreaterThan(most);
+		expect(over(second)).toBeLessThan(none);
+		// Leaves on which the sun shines as on level ground have no side away from it.
+		const shade = lightOn({ sunny: false });
+		expect((await area([[0, 0, 0]], [[0, 0]], {}))(first, shade)).toBeGreaterThan(none);
+		expect((await area([[0, 0, 0]], [[0, 0]], { up: true }))(first, shade)).toBeLessThan(none / 10);
+	});
+
 	it('has the light on the side that is seen, also of a wall that is shown from behind', { timeout: PATIENCE }, async () => {
 		// Only its back takes the dye, so that is what one sees first.
 		const wall = (only: 'front' | 'back', material: number): Block => ({ least: [-1, 0, -0.1], most: [1, 2, 0.1], material, colour: 0, only });
@@ -372,12 +411,12 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
 		await show(tab);
 		const picture = await look(tab);
-		const like = (light?: typeof SHADE) => {
+		const like = (light?: ReturnType<typeof lightOn>) => {
 			const wanted = lit([77 / 255, 97 / 255, 145 / 255], light).map((c) => c * 255);
 			return Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width))).filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 2)).length;
 		};
 		expect(like()).toBeGreaterThan(picture.width * picture.height * 0.1);
-		expect(like(SHADE)).toBeLessThan(like() / 50);
+		expect(like(lightOn({ sunny: false }))).toBeLessThan(like() / 50);
 		await tab.close();
 	});
 

@@ -15,7 +15,7 @@ import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, re
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { held, lit, OWN, SHADE, STRONG } from '../../src/viewer/light.ts';
+import { DIM, held, lightOn, lit, measured, OWN, SEASONS, STRONG } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
 import { tooMuch } from '../../tools/test-site/build.ts';
@@ -429,9 +429,10 @@ describe('pictures of a thing in several forms', () => {
 	});
 });
 describe('the light of the 3D view', () => {
-	/** Colours of dyes, and what the running game showed of them in its menus. The tone was fitted to furniture in the sun; the worn things below were not part of that. */
+	/** Colours of dyes, and what the running game showed of them in its menus, in winter. The measured tone was fitted to furniture in the sun; the worn things below were not part of that. The read one is fitted to none of them. */
 	type Colour = [number, number, number];
-	const away = (dye: Colour, drawn: Colour, ...how: [Colour?, number?]) => lit(dye.map((c) => c / 255) as Colour, ...how).map((c, i) => Math.abs(c - drawn[i]! / 255));
+	const read = (dye: Colour, drawn: Colour, how: Parameters<typeof lightOn>[0] = {}) => lit(dye.map((c) => c / 255) as Colour, lightOn({ ...how, season: SEASONS.winter }), SEASONS.winter).map((c, i) => Math.abs(c - drawn[i]! / 255));
+	const away = (dye: Colour, drawn: Colour, ...how: [Colour?, number?]) => measured(dye.map((c) => c / 255) as Colour, ...how).map((c, i) => Math.abs(c - drawn[i]! / 255));
 	it.each<[Colour, Colour]>([
 		[[87, 27, 33], [128, 12, 33]],
 		[[88, 60, 47], [113, 58, 30]],
@@ -443,6 +444,7 @@ describe('the light of the 3D view', () => {
 		[[207, 149, 55], [255, 199, 2]]
 	])('shows the dye %j about as the game does, %j', (dye, drawn) => {
 		for (const [i, off] of away(dye, drawn).entries()) expect(off, String(i)).toBeLessThan(0.11);
+		for (const [i, off] of read(dye, drawn).entries()) expect(off, String(i)).toBeLessThan(0.11);
 	});
 	it.each<[Colour, Colour]>([
 		[[147, 90, 56], [244, 136, 28]],
@@ -450,25 +452,28 @@ describe('the light of the 3D view', () => {
 		[[125, 108, 93], [197, 173, 147]]
 	])('shows what a person wears brighter, %j as %j', (dye, drawn) => {
 		for (const [i, off] of away(dye, drawn, [1 + OWN, 1 + OWN, 1 + OWN]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+		for (const [i, off] of read(dye, drawn, { own: OWN }).entries()) expect(off, String(i)).toBeLessThan(0.08);
 	});
 	it.each<[Colour, Colour]>([
 		[[158, 151, 151], [108, 109, 130]],
 		[[125, 149, 132], [60, 113, 108]],
 		[[193, 192, 174], [135, 147, 145]]
 	])('has a shade like that of the game, %j out of the sun as %j', (dye, shady) => {
-		for (const [i, off] of away(dye, shady, [...SHADE]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+		for (const [i, off] of away(dye, shady, [...DIM]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+		for (const [i, off] of read(dye, shady, { sunny: false }).entries()) expect(off, String(i)).toBeLessThan(0.08);
 	});
 	it('spreads the colours of a resident less than those of a thing', () => {
-		const spread = (strong: number) => { const c = lit([0.3, 0.4, 0.5], [1, 1, 1], strong); return c[2] - c[0]; };
+		const spread = (strong: number) => { const c = measured([0.3, 0.4, 0.5], [1, 1, 1], strong); return c[2] - c[0]; };
 		expect(spread(STRONG.resident)).toBeLessThan(spread(STRONG.thing));
 		expect(spread(STRONG.resident)).toBeGreaterThan(spread(1));
-		expect(lit([0.4, 0.4, 0.4], [1, 1, 1], STRONG.resident)).toEqual(lit([0.4, 0.4, 0.4]));
+		expect(measured([0.4, 0.4, 0.4], [1, 1, 1], STRONG.resident)).toEqual(measured([0.4, 0.4, 0.4]));
 	});
 	it('shows what glows as the lamp of the game', () => {
-		for (const off of away([249, 213, 77], [255, 255, 125], SHADE.map((c) => 5 * c) as Colour, 1)) expect(off).toBeLessThan(0.05);
+		for (const off of away([249, 213, 77], [255, 255, 125], DIM.map((c) => 5 * c) as Colour, 1)) expect(off).toBeLessThan(0.05);
+		for (const off of read([249, 213, 77], [255, 255, 125], { sunny: false, more: 5 })) expect(off).toBeLessThan(0.05);
 	});
 	it('takes a weak channel away as the game does, but not from a colour stronger than the measured ones', () => {
-		const shown = (...c: Colour) => lit(c.map((v) => v / 255) as Colour).map((v) => Math.round(v * 255));
+		const shown = (...c: Colour) => measured(c.map((v) => v / 255) as Colour).map((v) => Math.round(v * 255));
 		expect(shown(207, 149, 55)[2]).toBe(0);
 		for (const strong of [[102, 242, 109], [235, 53, 40], [255, 131, 54]] as Colour[]) {
 			for (const [i, c] of shown(...strong).entries()) expect(c, strong.join()).toBeGreaterThanOrEqual(Math.min(strong[i]!, 250));
@@ -477,13 +482,27 @@ describe('the light of the 3D view', () => {
 	});
 	it('fades that out without a jump', () => {
 		// Just above black the numbers of sRGB are steep: one step of the dye is up to 0.08 there.
-		const all = Array.from({ length: 256 }, (_, i) => lit([(0.42 * i) / 255, i / 255, (0.45 * i) / 255]));
+		const all = Array.from({ length: 256 }, (_, i) => measured([(0.42 * i) / 255, i / 255, (0.45 * i) / 255]));
 		for (let i = 1; i < all.length; i++) for (const c of [0, 1, 2]) expect(Math.abs(all[i]![c]! - all[i - 1]![c]!), `${i}`).toBeLessThan(0.08);
 	});
 	it('gets brighter without a step and never reaches full white', () => {
-		const all = Array.from({ length: 101 }, (_, i) => lit([i / 100, i / 100, i / 100])[0]);
+		const all = Array.from({ length: 101 }, (_, i) => measured([i / 100, i / 100, i / 100])[0]);
 		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.05);
 		expect(all.at(-1)).toBeLessThan(1);
+	});
+	it('gets brighter without a step in every season, but for less than one can see where the grades of dark and middle colours meet', () => {
+		for (const [name, season] of Object.entries(SEASONS)) for (const sunny of [true, false]) {
+			const all = Array.from({ length: 256 }, (_, i) => lit([i / 255, i / 255, i / 255], lightOn({ sunny, season }), season));
+			for (let i = 1; i < all.length; i++) for (const c of [0, 1, 2]) expect(all[i]![c]! - all[i - 1]![c]!, `${name} ${i}`).toSatisfy((d: number) => d > -0.001 && d < 0.05);
+		}
+	});
+	it('has all light but that of the sun more often where a thing glows', () => {
+		const [sun, shade] = [lightOn(), lightOn({ sunny: false })];
+		for (const c of [0, 1, 2] as const) {
+			expect(sun[c]).toBeGreaterThan(shade[c]);
+			expect(lightOn({ sunny: false, more: 5 })[c]).toBeCloseTo(5 * shade[c]);
+			expect(lightOn({ more: 5 })[c]).toBeCloseTo(sun[c] + 4 * shade[c]);
+		}
 	});
 });
 
