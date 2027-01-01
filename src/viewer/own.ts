@@ -15,9 +15,11 @@ export type OwnKind = keyof typeof KINDS;
 type Code = { head?: string; colour?: string; facing?: string; seen?: string };
 
 /** Places in centimetres along the axes of the game: x to the front, y to the right, z up. */
-const BY_PLACE = `
+const PLACE = `
 vec3 ownToGame(vec3 v) { return vec3(v.z, -v.x, v.y); }
 vec3 ownAt() { return ownToGame(ownPoint * place.w + place.xyz) * 100.0; }
+`;
+const BY_PLACE = `${PLACE}
 /** 0 where the sheets for near things are seen, 1 where those for far ones are. */
 float ownFarAt(float away) { return clamp((away * 100.0 + blend.x) / blend.y, 0.0, 1.0); }
 float ownFar() { return ownFarAt(vViewPosition.z); }
@@ -152,7 +154,7 @@ const KINDS = {
 	},
 	/** The pipes of the spirits. What rises in them rises with \`ownTime\`, in seconds. */
 	pipes: {
-		head: BY_PLACE.replace(/\/\*\* 0 where[^]*$/, ''),
+		head: PLACE,
 		seen: `{
 	float away = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
 	float edged = away * 0.96 + 0.04;

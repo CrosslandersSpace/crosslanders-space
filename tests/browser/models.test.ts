@@ -408,7 +408,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		expect((await area([[0, 0, 0]], [[0, 0]], { up: true }))(first, shade)).toBeLessThan(none / 10);
 	});
 
-	it('calculates the colour of a material of its own kind from the pictures and numbers that come with it', { timeout: PATIENCE }, async () => {
+	describe('a material of its own kind, whose colour comes from the pictures and numbers that come with it', () => {
 		const [wall, glass] = [[150, 110, 90], [77, 97, 145]] as const;
 		const light = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 		const times = (colour: readonly number[], by: number) => colour.map((c) => 255 * (1.055 * (light(c / 255) * by) ** (1 / 2.4) - 0.055));
@@ -427,15 +427,23 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 3)).length / all.length;
 			};
 		};
-		// Strokes: the sheet has 0.2 everywhere, so (0.2 + 0.5) * (0.2 + 0.3) of the colour is left.
-		const paper = await area({ kind: 'paper', uv: [1], plain: ['fine', 'marks'], pictures: { fine: 1, marks: 1 }, values: { often: 1, markColour: [0.3, 0.3, 0.3] } });
-		expect(paper(times(wall, 0.35))).toBeGreaterThan(0.05);
-		expect(paper(wall)).toBeLessThan(0.002);
-		// Glass has colours of its own, whatever the strip says.
 		const own = glass.map((c) => light(c / 255));
-		const pane = await area({ kind: 'glass', pictures: { mirror: 1 }, values: { first: own, second: own, sun: [0, 0, 0], moon: [0, 0, 0] } });
-		expect(pane(glass)).toBeGreaterThan(0.05);
-		expect(pane(wall)).toBeLessThan(0.002);
+		const none = [0, 0, 0];
+		it.each(
+			Object.entries({
+				// Strokes: the sheet has 0.2 everywhere, so (0.2 + 0.5) * (0.2 + 0.3) of the colour is left.
+				paper: { colour: times(wall, 0.35), with: { uv: [1], plain: ['fine', 'marks'], pictures: { fine: 1, marks: 1 }, values: { often: 1, markColour: [0.3, 0.3, 0.3] } } },
+				// The others have colours of their own, whatever the strip says.
+				glass: { colour: glass, with: { pictures: { mirror: 1 }, values: { first: own, second: own, sun: none, moon: none } } },
+				bark: { colour: glass, with: { plain: ['near', 'far'], pictures: { mask0: 1, mask1: 1, mask2: 1, mask3: 1, near: 1, far: 1 }, values: { colours: [own, own, own, own], sizes: [100, 100, 100, 100], bumps: [100, 100], blend: [-500, 1000], place: [0, 0, 0, 1] } } },
+				pipes: { colour: glass, with: { uv: [1], pictures: { bubbles: 1 }, values: { rise: [0, 1], body: own, bubble: own, speck: own, rimTint: none, low: none, top: none, rims: [0.084, 0.392, 0.75], moves: [0.05, 0.05, 0.1, 0.2], place: [0, 0, 0, 1] } } }
+			})
+		)('%s', { timeout: PATIENCE }, async (kind, { colour, with: given }) => {
+			const seen = await area({ kind, ...given });
+			// The sheet tilts a trunk too, so its light is another one: here it only counts that it is drawn.
+			if (kind !== 'bark') expect(seen(colour)).toBeGreaterThan(0.05);
+			expect(seen(wall)).toBeLessThan(0.002);
+		});
 	});
 
 	it('has the light on the side that is seen, also of a wall that is shown from behind', { timeout: PATIENCE }, async () => {
