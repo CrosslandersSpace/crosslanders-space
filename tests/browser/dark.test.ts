@@ -138,13 +138,13 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const picture = await look(tab);
 		const on = eye(picture, [0, 0.025, 0], Math.hypot(1, 0.05, 1) / 2);
 		const at = (x: number, y: number, z: number) => rgb(picture, ...(on(x, y, z).map(Math.floor) as [number, number]));
-		// On the upper side of the plate. What spreads over the picture is a little more light, about the same in all these points.
+		// On the upper side of the plate. What spreads over the picture is a little more light, nearly the same in all these points.
 		const spots = ([[0, 0], [0.15, 0], [0.25, 0.1], [0.35, 0], [0.4, 0.2], [-0.4, 0.3]] as const).map(([x, z]) => ({ here: at(x, 0.05, z), falls: light.strength * reaches(Math.hypot(x, 0.25, z), light) }));
 		const night = lightOn({ night: true });
 		const grey = ((120 / 255 + 0.055) / 1.055) ** 2.4;
 		const off = (more: number) => Math.max(...spots.flatMap(({ here, falls }) => lit([120 / 255, 120 / 255, 120 / 255], night.map((n) => n + falls + more / grey) as Colour, SEASON, true).map((c, i) => Math.abs(c * 255 - here[i]!))));
 		const least = Math.min(...Array.from({ length: 41 }, (_, i) => off(i / 400)));
-		expect(least, JSON.stringify(spots)).toBeLessThan(5);
+		expect(least, JSON.stringify(spots)).toBeLessThan(6);
 		expect(spots[0]!.here[1]).toBeGreaterThan(spots.at(-1)!.here[1] + 20);
 		// Beside the plate there is at most what spreads, so nothing that is as bright as the plate near by.
 		expect(at(0.7, 0, 0)[1]).toBeLessThan(ROOM[1]! + 30);
@@ -250,9 +250,10 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await press(tab, 'dark');
 		const dark = { bright: await dyed('7'), plain: await dyed('8') };
 		for (const { plain, bright } of [day, dark]) {
-			expect(plain[1]).toEqual(plain[0]);
-			// Beside it nothing changes.
-			expect(bright[0]).toEqual(plain[0]);
+			// The same dye, but not quite as much light that spreads.
+			for (const [i, c] of plain[1].entries()) expect(Math.abs(c - plain[0][i]!), `${plain}`).toBeLessThanOrEqual(1);
+			// Beside it there is at most a little of what spreads.
+			for (const [i, c] of bright[0].entries()) expect(c - plain[0][i]!, `${bright} instead of ${plain}`).toSatisfy((more: number) => more >= 0 && more <= 2);
 			// By day it is little: the sun is almost as strong.
 			// At night the light around is blue, so that its red hardly changes.
 			for (const at of [1, 2] as const) {

@@ -15,7 +15,7 @@ import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, re
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { BLOOM, DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, spreads, STRONG } from '../../src/viewer/light.ts';
+import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, OWN, reaches, SEASONS, spreads, STRONG } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
 import { tooMuch } from '../../tools/test-site/build.ts';
@@ -518,7 +518,10 @@ describe('the light of the 3D view', () => {
 		expect(spreads([0, 1, 0])[1]).toBeGreaterThan(spreads([0, 0, 1])[2]);
 		const all = [0, 1, 2].map((c) => BLOOM.bells.reduce((sum, { strong }) => sum + strong[c as 0 | 1 | 2], 0));
 		for (const c of all) expect(c).toSatisfy((n: number) => n > 0.2 && n < 0.35);
-		expect(BLOOM.bells.map(({ wide }) => wide)).toEqual(BLOOM.bells.map(({ wide }) => wide).toSorted((a, b) => a - b));
+	});
+	it('spreads in six widths, the wide ones less far in a picture with more points', () => {
+		for (const [points, wanted] of [[1024, [0.03, 0.1, 0.2, 0.484, 0.969, 1.938]], [1920, [0.03, 0.065, 0.129, 0.258, 0.517, 1.033]], [100, [0.03, 0.1, 0.2, 1, 3, 6.4]]] as const)
+			for (const [i, wide] of bellsOf(points).entries()) expect(wide, `${points} points, bell ${i}`).toBeCloseTo(wanted[i]!, 3);
 	});
 	it('lets a lamp get weaker to nothing at its radius, sooner with a large exponent', () => {
 		const lamp = { radius: 2.5, exponent: 1 };

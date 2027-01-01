@@ -165,21 +165,27 @@ const CONTACT = { points: 256, high: 0.5, soft: 0.25, dark: 0.6, fades: 0.1 } as
 const n = (value: number) => value.toFixed(6);
 const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
 /**
- * How light spreads over the picture: of each colour the part `(brightness + 0.5) / 2`, at most all of it, goes into six
- * bells, each so strong and as far as so much of the width of the picture (`wide`, from its middle to its end). The engine of the game has a
- * most for the two widest, so that they are about even over the picture.
+ * How light spreads over the picture, READ from the program and the shaders of the game: of each colour the part
+ * `(brightness + 0.5) / 2`, at most all of it, goes into six bells. Each has a strength and a width in parts of the width of
+ * the picture (`wide`, from end to end). Each is drawn in a picture half as wide as the one before, the first in half of the
+ * whole one, and may not go further there than `most` points. So the wide ones depend on the width of the whole picture in
+ * points (`drawn`): that of the preview is fixed. In the world it is the reader's own screen; here a usual one stands for it.
  */
 export const BLOOM = {
 	from: -0.5,
+	most: 31,
+	drawn: { day: 1024, night: 1920 },
 	bells: [
-		{ wide: 0.03, strong: [0.0712, 0.0712, 0.0712] },
-		{ wide: 0.1, strong: [0.066, 0.066, 0.066] },
-		{ wide: 0.2, strong: [0.0451, 0.0451, 0.0451] },
-		{ wide: 1, strong: [0.0382, 0.0382, 0.0382] },
-		{ wide: 2.12, strong: [0.042, 0.042, 0.042] },
-		{ wide: 4.23, strong: [0, 0.0082, 0.0417] }
+		{ wide: 0.06, strong: [0.0712, 0.0712, 0.0712] },
+		{ wide: 0.2, strong: [0.066, 0.066, 0.066] },
+		{ wide: 0.4, strong: [0.0451, 0.0451, 0.0451] },
+		{ wide: 2, strong: [0.0382, 0.0382, 0.0382] },
+		{ wide: 6, strong: [0.042, 0.042, 0.042] },
+		{ wide: 12.8, strong: [0, 0.0082, 0.0417] }
 	] as { wide: number; strong: Three }[]
 };
+/** How far each bell goes from its middle to its end, in parts of the width of a picture that is so many points wide. */
+export const bellsOf = (points: number): number[] => BLOOM.bells.map(({ wide }, i) => Math.min(wide / 2, BLOOM.most / (points / 2 ** (i + 1))));
 /** What goes into the bells of a linear colour. The same as `spreads` below. */
 export const spreads = (c: Three): Three => times(Math.min(Math.max((0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] - BLOOM.from) / 2, 0), 1), c);
 /** What is behind a thing, in sRGB: the dark room, and about the paper of the pages. Only the light beside a thing needs it. */
@@ -690,18 +696,23 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		fragmentShader: `
 varying vec2 at;
 uniform sampler2D from;
+// From the middle of the bell to its end, and how many points of it count on each side: 20 are all.
 uniform vec2 by;
+uniform int count;
 void main() {
 	float all = 0.0;
 	vec4 much = vec4(0.0);
-	for (int i = -8; i <= 8; i++) {
-		float weight = exp(-float(i * i) / 24.0);
+	for (int i = -12; i <= 12; i++) {
+		if (i < -count || i > count) continue;
+		// The game's own bell.
+		float r = 0.05 * float(i);
+		float weight = exp(-16.7 * r * r);
 		all += weight;
-		much += weight * texture2D(from, at + by * float(i) / 8.0);
+		much += weight * texture2D(from, at + by * r);
 	}
 	gl_FragColor = much / all;
 }`,
-		uniforms: { from: { value: null }, by: { value: new Vector2() } },
+		uniforms: { from: { value: null }, by: { value: new Vector2() }, count: { value: 12 } },
 		blending: NoBlending,
 		depthTest: false,
 		depthWrite: false
@@ -893,7 +904,8 @@ void main() {
 			uniforms.toContact.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(camera.matrixWorld);
 			const [seen, across] = [targetOf('contact', CONTACT.points, CONTACT.points), targetOf('contact-across', CONTACT.points, CONTACT.points)];
 			into(seen, 5, eye, true);
-			const far = (radius * CONTACT.soft) / (half * 2);
+			const far = (radius * CONTACT.soft) / (half * 2) / 0.4;
+			blur.uniforms.count!.value = 8;
 			for (const [from, to, x, y] of [[seen, across, far, 0], [across, seen, 0, far]] as const) {
 				blur.uniforms.from!.value = from.texture;
 				blur.uniforms.by!.value.set(x, y);
@@ -938,13 +950,13 @@ void main() {
 			renderer.clear();
 			renderer.render(scene, camera);
 			uniforms.lightSize.value.copy(size);
-			bells.uniforms.from!.value = BLOOM.bells.map(({ wide }, i) => {
+			// Beyond this, at 0.6 of its end, nothing is left of a bell (one part in 400).
+			blur.uniforms.count!.value = 12;
+			bells.uniforms.from!.value = bellsOf(BLOOM.drawn[night ? 'night' : 'day']).map((wide, i) => {
 				// As many points as the bell needs to be even: its middle part has about two.
 				const points = small(size, Math.min(Math.ceil(13 / wide), 400));
 				const [across, both] = [targetOf(`bell-across-${i}`, ...points), targetOf(`bell-${i}`, ...points)];
-				// The program of the blur ends where almost nothing is left of the bell, at 0.4 of its end.
-				const far = wide * 0.4;
-				for (const [from, to, x, y] of [[source, across, far, 0], [across, both, 0, (far * size.x) / size.y]] as const) {
+				for (const [from, to, x, y] of [[source, across, wide, 0], [across, both, 0, (wide * size.x) / size.y]] as const) {
 					blur.uniforms.from!.value = from.texture;
 					blur.uniforms.by!.value.set(x, y);
 					renderer.setRenderTarget(to);
