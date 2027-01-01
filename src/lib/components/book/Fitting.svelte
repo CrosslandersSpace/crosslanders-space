@@ -132,6 +132,13 @@
 	canvas:global([data-free]) {
 		touch-action: none;
 	}
+	canvas:global([data-dark]) {
+		border-radius: 1.2rem;
+		background: var(--night-sky);
+	}
+	canvas:global([data-dark]) ~ .turns button {
+		background: var(--paper);
+	}
 	canvas:global([data-held]) {
 		cursor: grabbing;
 	}

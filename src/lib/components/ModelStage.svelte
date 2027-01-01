@@ -67,7 +67,7 @@
 		min-width: 0;
 	}
 	canvas:global([data-dark]) {
-		background: #1d2336;
+		background: var(--night-sky);
 	}
 	.window {
 		position: relative;

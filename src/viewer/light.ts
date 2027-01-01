@@ -188,8 +188,8 @@ export const BLOOM = {
 export const bellsOf = (points: number): number[] => BLOOM.bells.map(({ wide }, i) => Math.min(wide / 2, BLOOM.most / (points / 2 ** (i + 1))));
 /** What goes into the bells of a linear colour. The same as `spreads` below. */
 export const spreads = (c: Three): Three => times(Math.min(Math.max((0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] - BLOOM.from) / 2, 0), 1), c);
-/** What is behind a thing by night, in sRGB: the dark room of this site. */
-const BEHIND = [29 / 255, 35 / 255, 54 / 255] as const;
+/** What is behind a thing by night, in sRGB: READ, the upper sky of that season's night, linear (0, 0.0057, 0.0260). The pages have it as `--night-sky`. */
+export const BEHIND = [0, 17 / 255, 45 / 255] as const;
 /** The size of a picture that is at most so wide or high, in the same form. */
 const small = ({ x, y }: Vector2, most: number): [number, number] => {
 	const part = Math.min(1, most / Math.max(x, y));

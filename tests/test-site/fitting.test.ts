@@ -145,6 +145,8 @@ describe.runIf(process.env.TEST_BROWSER)('the fitting room', () => {
 		await tab.until(`${PLACE}.dataset.look.includes('skin-1')`);
 		await press(tab, '[data-part=dark]');
 		await tab.until(`${PLACE}.querySelector('canvas').hasAttribute('data-dark')`);
+		// The sky behind is dark then, and no longer the paper.
+		expect(await tab.run(`getComputedStyle(${PLACE}.querySelector('canvas')).backgroundColor`)).toBe('rgb(0, 17, 45)');
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});

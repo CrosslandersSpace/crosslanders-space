@@ -18,7 +18,7 @@ const CANVAS = `${PLACE}.querySelector('canvas')`;
 const part = (name: string) => `${PLACE}.querySelector('[data-part="${name}"]')`;
 type Colour = [number, number, number];
 /** The room without any light. */
-const ROOM = [0x1d, 0x23, 0x36];
+const ROOM = [0x00, 0x11, 0x2d];
 
 describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	let site: Awaited<ReturnType<typeof openPreview>>;

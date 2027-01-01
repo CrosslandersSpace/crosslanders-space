@@ -23,6 +23,8 @@
 	--button: #f6e9cd;
 	/* Behind a model. */
 	--stage: #dfe3ea;
+	/* Behind a thing by night: the upper sky of the game's spring night. `BEHIND` of the viewer is the same. */
+	--night-sky: #00112d;
 	--mark: #ffe08a;
 	/* What there is only in a season or at a festival. */
 	--spring: #a8326f;
