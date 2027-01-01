@@ -2,6 +2,7 @@ import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
+import { shortPrograms } from './tools/site/short-programs.ts';
 import { NO_SERVER } from './tools/test-site/no-server.ts';
 import { wordsApart } from './tools/test-site/without-words.ts';
 import { defineConfig } from 'vitest/config';
@@ -23,6 +24,7 @@ export default defineConfig(({ mode }) => ({
 					adapter: adapter({ remoteBindings: false, inspectorPort: false, persistState: !process.env.TEST_PREVIEW })
 				})
 			],
+	worker: { format: 'es', plugins: () => [shortPrograms()] },
 	resolve: testing
 		? {
 				alias: [
