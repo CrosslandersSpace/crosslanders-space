@@ -867,7 +867,8 @@ uniform float night;
 uniform bool gathers;
 ${SHOWN}
 void main() {
-	vec4 front = texture2D(fire, at);
+	// What goes on beyond the picture at the top gets less towards it. How far below that begins is a number of this site.
+	vec4 front = texture2D(fire, at) * smoothstep(0.0, 0.2, 1.0 - at.y);
 	vec4 thing = texture2D(things, at);
 	if (gathers) {
 		gl_FragColor = vec4(spreads(thing.rgb * (1.0 - front.a) + front.rgb), max(thing.a, front.a));

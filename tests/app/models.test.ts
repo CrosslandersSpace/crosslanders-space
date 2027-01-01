@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine, type Emitter } from '../../src/lib/contracts/assets.ts';
+import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine, type Emitter, type Point } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
 import { bandsOf, birthsOf, curveAt, type Field, lengthOf, particlesOf, reachOf, wayAt, wentTo } from '../../src/viewer/particles.ts';
@@ -100,11 +100,11 @@ describe('the line of a file', () => {
 		expect([{ when: 'soon' }, { kind: 'spark' }, { things: { 2: [0, 1, 0] } }, { about: line.about }, { pictures: { flame: PICTURES.flame } }, { pictures: { ...PICTURES, noise: { ...PICTURES.noise, media: 'image/png' } } }, { parts: [] }].map((change) => problemOfLine({ ...burning, ...change }))).toEqual(['when', 'at', 'at', 'about', 'parts', 'pictures', 'parts']);
 		for (const wrong of [{ look: 'toString' }, { spawn: [{ rate: 500 }] }, { spawn: [{ at: 0, every: 1, count: 1 }] }, { life: null }, { life: [1, 60] }, { wide: [2, 1] }, { start: [0] }, { size_curve: { from: 1, to: 0, values: [1] } }, { cone: { speed: 1 } }, { stands: 1 }]) expect(problemOfLine({ ...burning, parts: [{ ...part, ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
 		// Bands, and what sways.
-		const streaks = { ...burning, pictures: { ...PICTURES, sway: PICTURES.noise, circle: PICTURES.noise }, parts: [{ ...part, sway: { much: 1, size: 2 }, mass: [1, 2], swirl: 1, pull: { much: 1, within: 2 }, push: 0.1, cylinder: { radius: 1, height: 2 }, jet: { speed: [1, 2], angle: 3 }, stretch: { speed: 5, wide: [1, 2], high: [1, 2], curve: { from: 0, to: 1, values: [0, 1] } }, apart: true, flip: true }, { ...part, look: 'trail', follows: 0, every: 0.1 }] };
+		const streaks = { ...burning, pictures: { ...PICTURES, sway: PICTURES.noise, circle: PICTURES.noise, dust: PICTURES.noise, dust_slopes: PICTURES.noise }, parts: [{ ...part, sway: { much: 1, size: 2 }, mass: [1, 2], swirl: 1, pull: { much: 1, within: 2 }, push: 0.1, cylinder: { radius: 1, height: 2 }, jet: { speed: [1, 2], angle: 3 }, stretch: { speed: 5, wide: [1, 2], high: [1, 2], curve: { from: 0, to: 1, values: [0, 1] } }, apart: true, flip: true }, { ...part, look: 'trail', follows: 0, every: 0.1, first: 0, skip: 0.01, joined: 'curve', along: 'length' }, { ...part, look: 'dust', disc: 1, colour_to: [1, 1, 1] }] };
 		expect(problemOfLine(streaks)).toBeNull();
 		expect(problemOfLine({ ...streaks, pictures: { ...streaks.pictures, sway: undefined } })).toBe('pictures');
-		for (const wrong of [{ follows: 1 }, { follows: 5 }, { follows: undefined }, { every: undefined }, { every: 0 }, { look: 'flame' }]) expect(problemOfLine({ ...streaks, parts: [streaks.parts[0], { ...streaks.parts[1], ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
-		for (const wrong of [{ mass: [0, 1] }, { sway: { much: 1, size: 0 } }, { jet: { speed: [1, 2], angle: 90 } }, { pull: { much: 1 } }, { stretch: { speed: 1 } }, { flip: 1 }]) expect(problemOfLine({ ...streaks, parts: [{ ...streaks.parts[0], ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
+		for (const wrong of [{ follows: 1 }, { follows: 5 }, { follows: undefined }, { every: undefined }, { every: 0 }, { first: undefined }, { skip: -1 }, { joined: undefined }, { along: 'number' }, { look: 'flame' }]) expect(problemOfLine({ ...streaks, parts: [streaks.parts[0], { ...streaks.parts[1], ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
+		for (const wrong of [{ mass: [0, 1] }, { sway: { much: 1, size: 0 } }, { jet: { speed: [1, 2], angle: 90 } }, { pull: { much: 1 } }, { stretch: { speed: 1 } }, { flip: 1 }, { disc: -1 }, { colour_to: 1 }, { skip: 0.1 }]) expect(problemOfLine({ ...streaks, parts: [{ ...streaks.parts[0], ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
 		const { index } = indexOf([burning as never], () => []);
 		expect(index.effects).toEqual({ hearth: { when: 'on', kind: 'candle', parts: [part], pictures: PICTURES } });
 	});
@@ -226,7 +226,7 @@ describe('what an effect is made of', () => {
 	const even: Field = { wide: 2, ways: Float32Array.from({ length: 24 }, (_, i) => (i % 3 === 0 ? 1 : 0)) };
 	it('is followed in small steps where forces act, which comes to the same as the formula where there is one', () => {
 		const rising = wentTo({ ...part, rise: 2 }, going);
-		const stepped = wentTo({ ...part, rise: 2 }, going, 0.1);
+		const stepped = wentTo({ ...part, rise: 2 }, going, { every: 0.1 });
 		expect(stepped.at).toEqual(near(rising.at));
 		expect(stepped.speed).toEqual(near(rising.speed));
 		expect(stepped.trace).toHaveLength(6);
@@ -261,15 +261,52 @@ describe('what an effect is made of', () => {
 		expect([same!.every((p) => p.wide === p.high), apart!.every((p) => p.wide === p.high)]).toEqual([true, false]);
 		expect(new Set(particlesOf({ ...many, flip: true }, 0.5, 0).map((p) => Math.sign(p.high)))).toEqual(new Set([1, -1]));
 	});
-	it('has bands behind it, whose last points go first', () => {
+	const band: Emitter = { look: 'trail', spawn: [], life: [0.5, 0.5], start: [0, 0, 0], wide: [0.1, 0.2], colour: [1, 1, 1], follows: 0, every: 0.1, first: 0.1, skip: 0.01, joined: 'curve', along: 'length' };
+	it('has one band behind it, whose first points go first', () => {
 		const flying = { ...part, life: [2, 2] as [number, number], up: [3, 3] as [number, number], spawn: [{ at: 0, count: 1 }] };
-		const band: Emitter = { look: 'trail', spawn: [], life: [0.5, 0.5], start: [0, 0, 0], wide: [0.1, 0.2], colour: [1, 1, 1], follows: 0, every: 0.1 };
-		const pieces = bandsOf(band, particlesOf(flying, 1.05, 0, null, 0.1));
-		// Points of the first 1.05 seconds that stay (1 - f) * 0.5 seconds each: those from 0.8 on.
-		expect(pieces.map((p) => p.at[1])).toEqual([3.55, 3.85].map((y) => expect.closeTo(y + 0, 0)));
-		expect(pieces.map((p) => [p.chance, p.age])).toEqual([[0, 0.5], [0.5, 1]]);
-		expect(pieces[0]!.ends![1]! * pieces[0]!.wide).toBeCloseTo(pieces[1]!.ends![0]! * pieces[1]!.wide);
-		expect(bandsOf(band, particlesOf(flying, 2.5, 0, null, 0.1))).toEqual([]);
+		const went = particlesOf(flying, 1.05, 0, null, band);
+		// The first point is not at the birth.
+		expect(went[0]!.trace![0]).toEqual([expect.closeTo(part.start[0]!, 1), expect.closeTo(part.start[1]! + 0.3, 1), expect.anything()]);
+		const pieces = bandsOf(band, went);
+		// A straight way needs one piece between two points. Points stay (1 - f) * 0.5 seconds, so those from 0.8 on are there.
+		expect(pieces).toHaveLength(2);
+		expect([pieces[0]!.chance, pieces[0]!.age, pieces[1]!.chance, pieces[1]!.age]).toEqual([0, 0.5, 0.5, 1].map((n) => expect.closeTo(n)));
+		expect(pieces[0]!.cuts![1]).toEqual(pieces[1]!.cuts![0]);
+		expect(bandsOf(band, particlesOf(flying, 2.5, 0, null, band))).toEqual([]);
+	});
+	it('has a band that bends, with its picture along the length of it', () => {
+		const trace: Point[] = [[0, 0, 0], [1, 0, 0], [1.005, 0, 0], [1, 3, 0], [1, 3.001, 0]];
+		const one = { ...particlesOf({ ...part, spawn: [{ at: 0, count: 1 }], life: null }, 0, 0)[0]!, trace, age: 0.25, life: 4 };
+		const pieces = bandsOf({ ...band, life: [9, 9] }, [one]);
+		// The third is too near to the second. The last one stays, however near it is.
+		expect(Math.max(...pieces.map((p) => p.age))).toBeCloseTo(1);
+		const corner = pieces.findIndex((p) => Math.abs(p.age - 1 / 4.001) < 1e-6);
+		expect(corner).toBeGreaterThan(2);
+		const ends = pieces.map(({ at, speed }) => [0.5, -0.5].map((k) => at.map((n, i) => n - speed[i]! * k)));
+		expect(ends[corner]![1]).toEqual([1, 0, 0].map((n) => expect.closeTo(n)));
+		// It goes on in the middle of both ways there, and no piece leaves a gap.
+		const { way } = pieces[corner]!.cuts![1];
+		expect(way).toEqual([Math.SQRT1_2, Math.SQRT1_2, 0].map((n) => expect.closeTo(n)));
+		for (const [i, [begin]] of ends.slice(1).entries()) {
+			expect(begin).toEqual(ends[i]![1]!.map((n) => expect.closeTo(n)));
+			expect(pieces[i + 1]!.cuts![0]).toEqual(pieces[i]!.cuts![1]);
+		}
+		expect(pieces.length).toBeLessThanOrEqual(3 * 16);
+	});
+	it('begins on a level disc, in a colour between two', () => {
+		const all = particlesOf({ ...part, start: [0, 1, 0], disc: 2, colour: [0, 1, 0], colour_to: [1, 3, 0], spawn: [{ at: 0, count: 80 }] }, 0, 0);
+		const away = all.map(({ at: [x, , z] }) => Math.hypot(x, z));
+		expect(Math.max(...away)).toBeLessThanOrEqual(2);
+		// Most of them are at the edge: an eighth of them only within a quarter of the disc's own area.
+		expect(away.filter((n) => n > 1).length).toBeGreaterThan(60);
+		expect(new Set(all.map(({ at }) => at[1]))).toEqual(new Set([1]));
+		for (const { colour } of all) expect(colour[1]).toBeCloseTo(1 + 2 * colour[0]!);
+		expect(new Set(all.map(({ colour }) => colour[0])).size).toBeGreaterThan(20);
+	});
+	it('says how far its smoke goes apart from the rest', () => {
+		const fire = { parts: [{ ...part, look: 'flame' as const, life: null, spawn: [{ at: 0, count: 1 }], wide: [1, 1] as [number, number] }, { ...part, look: 'smoke' as const, spawn: [{ rate: 5 }], up: [5, 5] as [number, number], wide: [1, 1] as [number, number] }] };
+		expect(reachOf(fire, true)![1][1]).toBeGreaterThan(reachOf(fire)![1][1] + 1);
+		expect(reachOf({ parts: [fire.parts[0]!] }, true)).toBeNull();
 	});
 	it('ends, or goes on', () => {
 		expect(lengthOf({ parts: [part, { ...part, spawn: [{ rate: 9, after: 1, lasts: 2 }] }] })).toBe(5);

@@ -271,17 +271,17 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await moving.close();
 	});
 
+	const svg = (inner: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128">${inner}</svg>`)}`;
+	const all = (colour: string) => svg(`<rect width="256" height="128" fill="${colour}"/>`);
+	// A ball: red goes from left to right, green from the bottom to the top.
+	const ball = svg('<linearGradient id="x"><stop stop-color="#000"/><stop offset="1" stop-color="#f00"/></linearGradient><linearGradient id="y" x2="0" y2="1"><stop stop-color="#0f0"/><stop offset="1" stop-color="#000"/></linearGradient><rect width="256" height="128" fill="url(#x)"/><rect width="256" height="128" fill="url(#y)" style="mix-blend-mode:screen"/>');
 	it('has smoke that is lighter on the side of the light, and bands behind what flies', { timeout: PATIENCE }, async () => {
-		const svg = (inner: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128">${inner}</svg>`)}`;
-		const all = (colour: string) => svg(`<rect width="256" height="128" fill="${colour}"/>`);
-		// A ball: red goes from left to right, green from the bottom to the top.
-		const ball = svg('<linearGradient id="x"><stop stop-color="#000"/><stop offset="1" stop-color="#f00"/></linearGradient><linearGradient id="y" x2="0" y2="1"><stop stop-color="#0f0"/><stop offset="1" stop-color="#000"/></linearGradient><rect width="256" height="128" fill="url(#x)"/><rect width="256" height="128" fill="url(#y)" style="mix-blend-mode:screen"/>');
 		const one = { life: null, wide: [0.5, 0.5] as [number, number], colour: [1, 1, 1] as Point };
 		const what = burns({ flames: [] });
 		const at: Point[] = [[0, 0, 0]];
 		what.change.effects = {
 			cloud: { pictures: { noise: white, noise_slopes: all('#808080'), puff: ball, glow: white }, parts: [{ ...one, look: 'thin_smoke', spawn: [{ at: 0, count: 1 }], start: [0, 0.5, 0] }] },
-			flight: { pictures: { drop: white, circle: white, sway: all('#ff8080') }, parts: [{ ...one, look: 'streak', spawn: [{ rate: 5 }], life: [1, 1], start: [-0.4, 0.1, 0], up: [1, 1], wide: [0.01, 0.01], sway: { much: 0.1, size: 1 }, colour: [0, 4, 0] }, { ...one, look: 'trail', spawn: [], start: [0, 0, 0], life: [0.9, 0.9], wide: [0.05, 0.05], colour: [0, 4, 0], alpha: 1, follows: 0, every: 0.05 }] }
+			flight: { pictures: { drop: white, circle: white, sway: all('#ff8080') }, parts: [{ ...one, look: 'streak', spawn: [{ rate: 5 }], life: [1, 1], start: [-0.4, 0.1, 0], up: [1, 1], wide: [0.01, 0.01], sway: { much: 0.1, size: 1 }, colour: [0, 4, 0] }, { ...one, look: 'trail', spawn: [], start: [0, 0, 0], life: [0.9, 0.9], wide: [0.05, 0.05], colour: [0, 4, 0], alpha: 1, follows: 0, every: 0.05, first: 0.05, skip: 0.01, joined: 'curve', along: 'length' }] }
 		};
 		what.change.models![0]!.effects = [{ effect: 'cloud', when: 'always', at }, { effect: 'flight', when: 'always', at }];
 		const tab = await visit(what);
@@ -292,6 +292,54 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await press(tab, 'dark');
 		expect(points(await look(tab), green)).toBeGreaterThan(200);
 		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('has dust that is lighter where it faces the light', { timeout: PATIENCE }, async () => {
+		const what = burns({ flames: [] });
+		const part = { look: 'dust' as const, spawn: [{ at: 0, count: 1 }], start: [0, 0, 0] as Point, life: null, wide: [0.3, 0.3] as [number, number], colour: [0.3, 0.3, 0.3] as Point };
+		// The second number of a slope goes down the picture.
+		what.change.effects = { up: { pictures: { dust: white, dust_slopes: all('#800080') }, parts: [part] }, down: { pictures: { dust: white, dust_slopes: all('#80ff80') }, parts: [part] }, gone: { pictures: { dust: all('#101010'), dust_slopes: all('#808080') }, parts: [part] } };
+		const at = (x: number): Point[] => [[x, 0.3, 0]];
+		what.change.models![0]!.effects = [{ effect: 'up', when: 'always', at: at(-0.35) }, { effect: 'down', when: 'always', at: at(0) }, { effect: 'gone', when: 'always', at: at(0.35) }];
+		const tab = await visit(what);
+		const picture = await look(tab);
+		const on = eye(picture, [0, 0.025, 0], Math.hypot(1, 1, 0.05) / 2);
+		const light = (x: number, y = 0.3) => rgb(picture, ...(on(x, y, 0).map(Math.floor) as [number, number])).reduce((a, b) => a + b);
+		expect(light(-0.35)).toBeGreaterThan(light(0) + 60);
+		// As bright as the page beside it.
+		expect(light(0.35)).toBe(light(0.35, 0.5));
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('keeps its first view on the thing, lets smoke fade that goes on beyond it, and shows all of it from farther away', { timeout: PATIENCE }, async () => {
+		const shown = async (high: number[]) => {
+			const what = burns({ flames: [] });
+			what.change.effects = { cloud: { pictures: { noise: white, noise_slopes: all('#808080'), puff: ball, glow: white }, parts: high.map((y) => ({ look: 'smoke' as const, spawn: [{ at: 0, count: 1 }], start: [0, y, 0] as Point, life: null, wide: [0.4, 0.4] as [number, number], colour: [1, 1, 1] as Point })) } };
+			what.change.models![0]!.effects = high.length > 0 ? [{ effect: 'cloud', when: 'always', at: [[0, 0, 0]] }] : undefined;
+			return visit(what);
+		};
+		const [plain, tab] = [await shown([]), await shown([0.3, 0.6, 0.9, 1.2, 1.5, 1.8])];
+		const [without, near] = [await look(plain), await look(tab)];
+		const on = eye(near, [0, 0.025, 0], Math.hypot(1, 1, 0.05) / 2);
+		const corner = on(0.45, 0.05, 0.45).map(Math.floor) as [number, number];
+		expect(rgb(near, ...corner)).toEqual(rgb(without, ...corner));
+		/** How far the middle of a row is from the colour of the page. */
+		const there = (picture: Picture, share: number) => Math.abs(rgb(picture, picture.width >> 1, Math.floor(picture.height * share)).reduce((a, b, i) => a + b - rgb(picture, 3, picture.height >> 1)[i]!, 0));
+		expect(there(near, 0.004)).toBeLessThan(20);
+		expect(there(near, 0.1)).toBeGreaterThan(there(near, 0.03));
+		expect(there(near, 0.25)).toBeGreaterThan(there(near, 0.1) + 60);
+		for (let i = 0; i < 6; i++) await tab.run(`${PLACE}.querySelector('[data-step=farther]').click()`);
+		await tab.run('new Promise((done) => setTimeout(done, 600))');
+		const far = await look(tab);
+		const rows = Array.from({ length: 200 }, (_, i) => there(far, i / 200));
+		const first = rows.findIndex((n) => n > 20);
+		expect(first).toBeGreaterThan(10);
+		// Its own edge, not one that fades.
+		expect(rows[first + 2]).toBeGreaterThan(150);
+		expect([...plain.complaints, ...tab.complaints]).toEqual([]);
+		await plain.close();
 		await tab.close();
 	});
 

@@ -158,7 +158,7 @@ export type Flame = {
 };
 export type FlameLine = Flame & { about: { type: 'effect'; id: string }; use: 'flame'; kind: FlameKind; stands_on_point: true };
 /** The pictures that each kind of particle is drawn with. */
-export const PICTURES_OF = { flame: ['flame', 'noise', 'gradient'], candle: ['flame', 'noise', 'gradient'], glow: ['glow'], flare: ['flare'], ring: ['ring'], flash: ['flash'], sparkle: ['sparkle'], wisp: ['wisp', 'bubbles'], smoke: ['noise', 'noise_slopes', 'puff', 'glow'], thin_smoke: ['noise', 'noise_slopes', 'puff', 'glow'], streak: ['drop'], trail: ['circle'] } as const;
+export const PICTURES_OF = { flame: ['flame', 'noise', 'gradient'], candle: ['flame', 'noise', 'gradient'], glow: ['glow'], flare: ['flare'], ring: ['ring'], flash: ['flash'], sparkle: ['sparkle'], wisp: ['wisp', 'bubbles'], smoke: ['noise', 'noise_slopes', 'puff', 'glow'], thin_smoke: ['noise', 'noise_slopes', 'puff', 'glow'], streak: ['drop'], trail: ['circle'], dust: ['dust', 'dust_slopes'] } as const;
 export type Look = keyof typeof PICTURES_OF;
 /** Evenly spread values between two parts of a life. Beyond them the first and the last one hold. */
 export type Curve = { from: number; to: number; values: number[] };
@@ -189,6 +189,8 @@ export type Emitter = {
 	push?: number;
 	/** They begin in an upright one around `start`. */
 	cylinder?: { radius: number; height: number };
+	/** Or on a level disc around it, more of them at its edge. */
+	disc?: number;
 	/** They begin upwards, no more than `angle` degrees aside, the less aside the faster. */
 	jet?: { speed: [number, number]; angle: number };
 	/** Wider and higher by how fast it is now: `curve` of the share of `speed`, between the two numbers of each. */
@@ -215,10 +217,21 @@ export type Emitter = {
 	stands?: boolean;
 	/** It turns to the reader only around the upright axis. */
 	upright?: boolean;
-	/** It is no single picture but a band behind each particle of that part (its number), with a new point after each `every` seconds. `life`, `wide`: of its points. */
+	/**
+	 * It is no single picture but one band behind each particle of that part (its number). Its points are where that
+	 * particle was, the first `first` seconds after its birth and then one after each `every` seconds; one within `skip`
+	 * metres of the last one is left out. `life`, `wide`: of its points. They are joined by a smooth curve, and the picture
+	 * goes along its length: no other way is known.
+	 */
 	follows?: number;
 	every?: number;
+	first?: number;
+	skip?: number;
+	joined?: 'curve';
+	along?: 'length';
 	colour: Point;
+	/** Each has one between the two. */
+	colour_to?: Point;
 	colour_curve?: Curve;
 	alpha?: number;
 	alpha_curve?: Curve;
@@ -316,14 +329,14 @@ function problemOfParticles(l: Raw, about: Raw): string | null {
 	const isPart = (p: Raw) =>
 		Object.hasOwn(PICTURES_OF, String(p.look)) && PICTURES_OF[p.look as Look].every((name) => pictures[name]) &&
 		listOf(p.spawn, isSpawn, 4) && (p.life === null ? (p.spawn as Raw[]).every((s) => s.at !== undefined) : isRange(p.life) && (p.life as number[])[1]! <= 10 && (p.life as number[])[0]! > 0) &&
-		isPoint(p.start) && isPoint(p.colour) && isRange(p.wide) && [p.high, p.up].every((v) => maybe(v, isRange)) && maybe(p.turned, (v) => isRange(v, -360)) &&
+		isPoint(p.start) && isPoint(p.colour) && maybe(p.colour_to, isPoint) && maybe(p.disc, (v) => isNumber(v)) && isRange(p.wide) && [p.high, p.up].every((v) => maybe(v, isRange)) && maybe(p.turned, (v) => isRange(v, -360)) &&
 		[p.ball, p.rise, p.drag, p.turn, p.alpha].every((v) => maybe(v, isSome)) && maybe(p.grows, (v) => isNumber(v, 0.01, 60)) &&
 		[p.size_curve, p.wide_curve, p.high_curve, p.colour_curve, p.alpha_curve].every((v) => maybe(v, isCurve)) &&
 		maybe(p.cone, (v) => listOf([v], (c) => isNumber(c.speed) && isNumber(c.angle, 0, 180))) && maybe(p.outward, (v) => listOf([v], (o) => isRange(o.speed) && isPoint(o.from))) &&
 		maybe(p.mass, (v) => isRange(v, 0.01)) && [p.swirl, p.push].every((v) => maybe(v, isSome)) && maybe(p.sway, (v) => Boolean(pictures[FIELD.name]) && listOf([v], (s) => isNumber(s.much) && isNumber(s.size, 0.01))) &&
 		maybe(p.pull, (v) => listOf([v], (s) => isNumber(s.much) && isNumber(s.within))) && maybe(p.cylinder, (v) => listOf([v], (s) => isNumber(s.radius) && isNumber(s.height))) &&
 		maybe(p.jet, (v) => listOf([v], (s) => isRange(s.speed) && isNumber(s.angle, 0, 89))) && maybe(p.stretch, (v) => listOf([v], (s) => isNumber(s.speed, 0.01) && isRange(s.wide) && isRange(s.high) && isCurve(s.curve))) &&
-		(p.look === 'trail') === (p.follows !== undefined) && (p.follows === undefined) === (p.every === undefined) && maybe(p.every, (v) => isNumber(v, 0.01, 1)) && maybe(p.follows, (v) => { const before = (l.parts as Raw[])[v as number]; return before?.life != null && before.follows === undefined; }) &&
+		(p.look === 'trail') === (p.follows !== undefined) && (p.look === 'trail' ? isNumber(p.every, 0.01, 1) && isNumber(p.first, 0, 1) && isNumber(p.skip, 0, 1) && p.joined === 'curve' && p.along === 'length' : [p.every, p.first, p.skip, p.joined, p.along].every((v) => v === undefined)) && maybe(p.follows, (v) => { const before = (l.parts as Raw[])[v as number]; return before?.life != null && before.follows === undefined; }) &&
 		[p.mirror, p.flip, p.apart, p.along_motion, p.stands, p.upright].every((v) => maybe(v, (b) => typeof b === 'boolean'));
 	return listOf(l.parts, isPart, 12) && (l.parts as Raw[]).length > 0 ? null : 'parts';
 }

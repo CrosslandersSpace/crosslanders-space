@@ -357,7 +357,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				() => {
 					button.ariaPressed = String(button.ariaPressed !== 'true');
 					// Beside a figure all is seen, not only the piece.
-					if (from.closer && button === sameButton) look = { ...look, near: button.ariaPressed === 'true' ? 1 : start.near };
+					if ((from.closer || start.near > 1) && button === sameButton) look = { ...look, near: button.ariaPressed === 'true' ? 1 : start.near };
 					rearrange();
 				},
 				{ signal }

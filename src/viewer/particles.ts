@@ -14,7 +14,7 @@ import { HEAD, LIT } from './light.ts';
 /** A moment when all that goes on is there, in seconds: for who wants it calm, and where nobody has just switched anything. */
 export const SETTLED = 10;
 /** No effect needs more at once. */
-const MOST = 400;
+const MOST = 400, MOST_PIECES = 4000;
 
 /** The same numbers, 0 to 1, for the same particle, as many as are asked for. */
 function chances(...of: number[]): () => number {
@@ -50,8 +50,10 @@ export function* birthsOf(spawn: Spawn, seconds: number, back: number): Generato
 	}
 }
 
-/** `ends`: how wide it is below and above, as shares. `trace`: where it was, every so often since it began. `life`: in seconds. */
-export type Particle = { at: Point; speed: Point; wide: number; high: number; turned: number; mirrored: boolean; colour: Point; alpha: number; chance: number; age: number; ends?: [number, number]; trace?: Point[]; life?: number | null };
+/** Where a piece of a band begins or ends: which way the band goes there, and how wide it is. */
+type Cut = { way: Point; wide: number };
+/** `cuts`: of a piece of a band. `trace`: where it was, every so often since it began. `life`: in seconds. */
+export type Particle = { at: Point; speed: Point; wide: number; high: number; turned: number; mirrored: boolean; colour: Point; alpha: number; chance: number; age: number; cuts?: [Cut, Cut]; trace?: Point[]; life?: number | null };
 const between = ([least, most]: [number, number], part: number) => least + (most - least) * part;
 /** The ways of the field that lets sparks sway: x, y and z of each place, x first. */
 export type Field = { wide: number; ways: Float32Array };
@@ -74,15 +76,16 @@ export function wayAt({ wide, ways }: Field, at: Point): Point {
 }
 /** One picture of the game, in seconds. */
 const STEP = 1 / 60;
+type Notes = Pick<Emitter, 'every' | 'first'>;
 type Going = { begin: Point; speed: Point; age: number; mass: number; drift: number; field: Field | null };
 /**
  * The way of one particle. Where forces act that depend on its place there is no formula, so it is followed from its birth
- * in small steps, each time the same. `every`: notes the places after each so many seconds.
+ * in small steps, each time the same. `notes`: the places after each `every` seconds, the first after `first`.
  */
-export function wentTo(part: Emitter, { begin, speed: first, age, mass, drift, field }: Going, every?: number): { at: Point; speed: Point; trace: Point[] } {
+export function wentTo(part: Emitter, { begin, speed: first, age, mass, drift, field }: Going, notes?: Notes): { at: Point; speed: Point; trace: Point[] } {
 	const { rise = 0, drag = 0, sway, swirl, pull, push = 0 } = part;
 	const trace: Point[] = [];
-	if (!(sway && field) && !swirl && !pull && !push && every === undefined) {
+	if (!(sway && field) && !swirl && !pull && !push && !notes) {
 		// What slows it down takes the same part of its speed in every moment.
 		const kept = Math.exp(-drag * age);
 		const far = drag ? (1 - kept) / drag : age;
@@ -95,7 +98,7 @@ export function wentTo(part: Emitter, { begin, speed: first, age, mass, drift, f
 	const [at, speed] = [[...begin] as Point, [...first] as Point];
 	const steps = Math.floor(age / STEP);
 	for (let i = 0; i <= steps; i++) {
-		if (every !== undefined && Math.floor((i * STEP) / every + 1e-6) >= trace.length) trace.push([...at]);
+		if (notes && (i * STEP - (notes.first ?? 0)) / notes.every! + 1e-6 >= trace.length) trace.push([...at]);
 		const time = i < steps ? STEP : age - steps * STEP;
 		const force: Point = [0, 0, 0];
 		if (sway && field) {
@@ -115,8 +118,8 @@ export function wentTo(part: Emitter, { begin, speed: first, age, mass, drift, f
 	}
 	return { at, speed, trace };
 }
-/** All particles of a part that are there `seconds` after it began. `which`: the same part at another point is not the same. `every`: with their traces. */
-export function particlesOf(part: Emitter, seconds: number, which: number, field: Field | null = null, every?: number): Particle[] {
+/** All particles of a part that are there `seconds` after it began. `which`: the same part at another point is not the same. `notes`: with their traces. */
+export function particlesOf(part: Emitter, seconds: number, which: number, field: Field | null = null, notes?: Notes): Particle[] {
 	const all: Particle[] = [];
 	const drift = chances(which)();
 	for (const [number, spawn] of part.spawn.entries()) {
@@ -135,6 +138,11 @@ export function particlesOf(part: Emitter, seconds: number, which: number, field
 			};
 			const away = (part.ball ?? 0) * Math.cbrt(chance());
 			const begin = toward(-1).map((n, i) => part.start[i]! + n * away) as Point;
+			if (part.disc) {
+				const [out, around] = [part.disc * Math.sqrt(1 - (2 * chance() - 1) ** 2), chance() * 2 * Math.PI];
+				begin[0] += out * Math.cos(around);
+				begin[2] += out * Math.sin(around);
+			}
 			if (part.cylinder) {
 				const [out, around] = [part.cylinder.radius * Math.sqrt(chance()), chance() * 2 * Math.PI];
 				begin[0] += out * Math.cos(around);
@@ -156,12 +164,13 @@ export function particlesOf(part: Emitter, seconds: number, which: number, field
 				add(way, between(part.outward.speed, chance()) / Math.max(Math.hypot(...way), 1e-6));
 			}
 			const mass = part.mass ? between(part.mass, chance()) : 1;
-			const { at, speed, trace } = wentTo(part, { begin, speed: first, age, mass, drift, field }, every);
+			const { at, speed, trace } = wentTo(part, { begin, speed: first, age, mass, drift, field }, notes);
 			const size = chance();
 			const over = part.grows ? Math.min(age / part.grows, 1) : share;
 			const grown = part.size_curve ? curveAt(part.size_curve, over) : 1;
 			const fast = part.stretch ? curveAt(part.stretch.curve, Math.min(Math.hypot(...speed) / part.stretch.speed, 1)) : 0;
 			const bright = part.colour_curve ? curveAt(part.colour_curve, share) : 1;
+			const tint = part.colour_to ? chance() : 0;
 			all.push({
 				at,
 				speed,
@@ -169,49 +178,83 @@ export function particlesOf(part: Emitter, seconds: number, which: number, field
 				high: between(part.high ?? part.wide, part.apart ? chance() : size) * grown * (part.high_curve ? curveAt(part.high_curve, share) : 1) * (part.stretch ? between(part.stretch.high, fast) : 1) * (part.flip && chance() < 0.5 ? -1 : 1),
 				turned: (((part.turned ? between(part.turned, chance()) : 0) + (part.turn ?? 0) * age) * Math.PI) / 180,
 				mirrored: part.mirror === true && chance() < 0.5,
-				colour: part.colour.map((c) => c * bright) as Point,
+				colour: part.colour.map((c, i) => between([c, part.colour_to?.[i] ?? c], tint) * bright) as Point,
 				alpha: part.alpha_curve ? curveAt(part.alpha_curve, share) : (part.alpha ?? 1),
 				chance: chance(),
 				age: share,
-				...(every !== undefined && { trace, life })
+				...(notes && { trace, life })
 			});
 		}
 	}
 	return all;
 }
-/** The bands behind some particles, as one piece between every two points. `chance` and `age` of a piece: where on the whole band it begins and ends. */
+const sum = (a: Point, b: Point, times = 1) => a.map((n, i) => n + b[i]! * times) as Point;
+const longOf = (a: Point) => Math.hypot(...a);
+const unit = (a: Point) => sum([0, 0, 0], a, 1 / Math.max(longOf(a), 1e-9));
+/** The bend between two points is followed as closely as this, in metres, and by no more pieces than the game takes. */
+const BEND = 0.001, PIECES = 16;
+/**
+ * The bands behind some particles, in pieces. `speed` of a piece: from its beginning to its end. `chance` and `age`: where
+ * on the whole band, by its length, these are. What is between two points is a curve (Hermite) whose ways at both are the
+ * middle of the ways to the points beside them.
+ */
 export function bandsOf(band: Emitter, before: Particle[]): Particle[] {
-	const every = band.every!;
+	const { every = 1, first = 0, skip = 0 } = band;
 	return before.flatMap(({ trace = [], life, age, chance: own }): Particle[] => {
 		const bright = band.colour_curve ? curveAt(band.colour_curve, age) : 1;
 		const lived = age * (life ?? 0);
-		const points = trace.flatMap((at, i) => {
+		const there = trace.flatMap((at, i) => {
 			const chance = chances(own * 2 ** 32, i);
+			const born = first + i * every;
 			// The later in the life of the particle, the sooner a point is gone.
-			const stays = band.life ? (1 - (i * every) / (life ?? Infinity)) * between(band.life, chance()) : Infinity;
-			return lived - i * every < stays ? [{ at, wide: between(band.wide, chance()) }] : [];
+			const stays = band.life ? (1 - born / (life ?? Infinity)) * between(band.life, chance()) : Infinity;
+			return lived - born < stays ? [{ at, wide: between(band.wide, chance()) }] : [];
 		});
-		return points.slice(1).map((to, i) => {
-			const from = points[i]!;
-			const way = to.at.map((n, k) => n - from.at[k]!) as Point;
-			const wide = Math.max(from.wide, to.wide);
-			const pieces = points.length - 1;
-			return { at: to.at.map((n, k) => (n + from.at[k]!) / 2) as Point, speed: way, wide, high: Math.hypot(...way), turned: 0, mirrored: false, colour: band.colour.map((c) => c * bright) as Point, alpha: band.alpha ?? 1, chance: i / pieces, age: (i + 1) / pieces, ends: [from.wide / wide, to.wide / wide] };
+		const points: typeof there = [];
+		// The newest one stays, however near it is.
+		for (const [i, one] of there.entries()) if (points.length === 0 || longOf(sum(one.at, points.at(-1)!.at, -1)) > skip || (i === there.length - 1 && points.length > 1)) points.push(one);
+		const ways = points.slice(1).map(({ at }, i) => sum(at, points[i]!.at, -1));
+		const whole = ways.reduce((all, way) => all + longOf(way), 0);
+		const inside = points.map((_, i) => unit(sum(unit(ways[i - 1] ?? [0, 0, 0]), unit(ways[i] ?? [0, 0, 0]))));
+		const colour = band.colour.map((c) => c * bright) as Point;
+		let done = 0;
+		return ways.flatMap((way, i) => {
+			const long = longOf(way);
+			const [from, to, a, b] = [points[i]!, points[i + 1]!, inside[i]!, inside[i + 1]!];
+			const turns = longOf(sum(a, unit(way), -1)) + longOf(sum(b, unit(way), -1));
+			const many = Math.min(Math.max(Math.ceil(Math.sqrt((long * turns) / BEND)), 1), PIECES);
+			const cuts = Array.from({ length: many + 1 }, (_, k): Cut & { at: Point; along: number } => {
+				const t = k / many;
+				return {
+					at: sum(sum(sum(from.at, way, t * t * (3 - 2 * t)), a, t * (1 - t) ** 2 * long), b, t * t * (t - 1) * long),
+					way: sum(sum([0, 0, 0], a, 1 - t), b, t),
+					wide: between([from.wide, to.wide], t),
+					along: (done + t * long) / Math.max(whole, 1e-9)
+				};
+			});
+			done += long;
+			return cuts.slice(1).map((end, k) => {
+				const begin = cuts[k]!;
+				return { at: sum(sum([0, 0, 0], begin.at, 0.5), end.at, 0.5), speed: sum(end.at, begin.at, -1), wide: 1, high: 1, turned: 0, mirrored: false, colour, alpha: band.alpha ?? 1, chance: begin.along, age: end.along, cuts: [begin, end] as [Cut, Cut] };
+			});
 		});
 	});
 }
 /** When the last particle of an effect is gone. Infinity: it goes on. */
 export const lengthOf = ({ parts }: Pick<ShownEffect, 'parts'>): number =>
 	Math.max(0, ...parts.flatMap(({ spawn, life }) => spawn.map((s) => ('at' in s ? s.at : 'every' in s || s.lasts === undefined || s.pause !== undefined ? Infinity : (s.after ?? 0) + s.lasts) + (life?.[1] ?? Infinity))));
-/** The room that an effect takes while it goes on: of its flames and of what is all around, not of single sparks. */
-export function reachOf({ parts }: Pick<ShownEffect, 'parts'>): [Point, Point] | null {
+/** What the first view shows of an effect, and what may go on beyond it. */
+const NEAR: readonly Look[] = ['flame', 'candle', 'sparkle'], FAR: readonly Look[] = ['smoke', 'thin_smoke'];
+/** The room that an effect takes while it goes on: of its flames and of what is all around, not of single sparks. `far`: of its smoke. */
+export function reachOf({ parts }: Pick<ShownEffect, 'parts'>, far = false): [Point, Point] | null {
 	const least: Point = [Infinity, Infinity, Infinity], most: Point = [-Infinity, -Infinity, -Infinity];
 	for (const part of parts) {
-		if (!['flame', 'candle', 'sparkle'].includes(part.look)) continue;
+		if (!(far ? FAR : NEAR).includes(part.look)) continue;
 		for (let i = 0; i < 30; i++)
 			for (const { at, wide, high, alpha } of particlesOf(part, SETTLED + i * 0.2, 0))
 				if (alpha > 0.25) for (const k of [0, 1, 2] as const) {
-					const half = (k === 1 ? high : wide) / 2;
+					// Smoke does not fill its picture: as far as it was seen in the game's numbers, at the most.
+					const half = Math.abs(k === 1 ? high : wide) * (far ? 0.4 : 0.5);
 					least[k] = Math.min(least[k], at[k] - half);
 					most[k] = Math.max(most[k], at[k] + half);
 				}
@@ -236,8 +279,7 @@ const SMOKE = (speed: string, warp: string, top: string, bottom: string) => `
 	a = past(0.25, n * n * texture2D(glow, vec2(x, at.y)).r * 2.0 * paint.a);
 	vec2 ball = texture2D(puff, at).rg * 2.0 - 1.0;
 	vec2 rough = (texture2D(noise_slopes, q).rg * 2.0 - 1.0) * 0.5;
-	vec3 front = cross(rightward, downward);
-	vec3 facing = normalize((ball.x + rough.x) * normalize(rightward) + (rough.y - ball.y) * normalize(downward) + sqrt(max(1.0 - dot(ball, ball), 0.0)) * normalize(front) * sign(front.z));
+	vec3 facing = turnedBy(vec3(ball.x + rough.x, rough.y - ball.y, sqrt(max(1.0 - dot(ball, ball), 0.0))));
 	colour = litHere(mix(${top}, ${bottom}, at.y * at.y) * paint.rgb, facing) * a;`;
 /** Each sets `colour`, which is added, and `a`, how much it hides of what is behind it. */
 const LOOKS: Record<Look, string> = {
@@ -260,18 +302,21 @@ const LOOKS: Record<Look, string> = {
 	smoke: SMOKE('1.0', '0.5', 'vec3(0.0833, 0.081, 0.0807)', 'vec3(0.1146, 0.0698, 0.0698)'),
 	thin_smoke: SMOKE('0.25', '0.33', 'vec3(0.505208, 0.49124, 0.489421)', 'vec3(0.380208, 0.299017, 0.299017)'),
 	streak: 'a = past(0.1, clamp(texture2D(drop, at).r - (1.0 - paint.a), 0.0, 1.0)); colour = paint.rgb * a;',
-	trail: 'colour = texture2D(circle, vec2(mix(chance, age, 1.0 - at.y), at.x)).r * paint.a * paint.rgb;'
+	trail: 'colour = texture2D(circle, vec2(mix(chance, age, 1.0 - at.y), at.x)).r * paint.a * paint.rgb;',
+	dust: `a = past(0.1, clamp(texture2D(dust, at).r - (1.0 - paint.a), 0.0, 1.0));
+	vec2 bend = texture2D(dust_slopes, at).rg * 2.0 - 1.0;
+	colour = litHere(paint.rgb, turnedBy(vec3(bend, sqrt(max(1.0 - dot(bend, bend), 0.0))))) * a;`
 };
-const isLit = (look: Look) => look === 'smoke' || look === 'thin_smoke';
+const isLit = (look: Look) => look === 'smoke' || look === 'thin_smoke' || look === 'dust';
 /** These hide what is behind them as things do: they are drawn first, and of two the nearer one is seen. */
-const SOLID: readonly Look[] = ['flame', 'candle', 'wisp', 'smoke', 'thin_smoke', 'streak'];
+const SOLID: readonly Look[] = ['flame', 'candle', 'wisp', 'smoke', 'thin_smoke', 'dust', 'streak'];
 const VERTEX = `
 attribute vec3 middle;
 attribute vec3 across;
 attribute vec3 over;
 attribute vec4 tinted;
 attribute vec2 more;
-attribute vec2 ends;
+attribute vec3 top;
 varying vec2 at;
 varying vec4 paint;
 varying float chance;
@@ -286,7 +331,7 @@ void main() {
 	paint = tinted;
 	chance = more.x;
 	age = more.y;
-	vec4 seen = viewMatrix * vec4(middle + across * position.x * mix(ends.x, ends.y, position.y + 0.5) + over * position.y, 1.0);
+	vec4 seen = viewMatrix * vec4(middle + mix(across, top, position.y + 0.5) * position.x + over * position.y, 1.0);
 	away = -seen.z;
 	vViewPosition = -seen.xyz;
 	rightward = mat3(viewMatrix) * across;
@@ -300,7 +345,12 @@ const EDGE = `float past(float edge, float value) {
 const LIGHTS = `varying vec3 rightward;
 varying vec3 downward;
 varying vec3 vViewPosition;
-${HEAD}${LIT}`;
+${HEAD}${LIT}
+/** On the picture to the right, down it and towards the eye: as the camera sees it. */
+vec3 turnedBy(vec3 way) {
+	vec3 front = cross(rightward, downward);
+	return normalize(way.x * normalize(rightward) + way.y * normalize(downward) + way.z * normalize(front) * sign(front.z));
+}`;
 const fragmentOf = (look: Look) => `
 #include <common>
 varying vec2 at;
@@ -321,14 +371,14 @@ void main() {
 	if ((behind > 0.0 && behind < away) || (a <= 0.0 && colour.r + colour.g + colour.b <= 0.0)) discard;
 	gl_FragColor = vec4(colour, a);
 }`;
-const FIELDS = { middle: 3, across: 3, over: 3, tinted: 4, more: 2, ends: 2 } as const;
+const FIELDS = { middle: 3, across: 3, over: 3, tinted: 4, more: 2, top: 3 } as const;
 
 type Playing = { part: Emitter; field: Field | null; before: Playing | null; which: number; when: PlacedEffect['when']; points: Vector3[]; mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>; now: { particle: Particle; from: Vector3 }[] };
 /** Seconds since each kind began. null: it is not there. */
 export type Times = Record<PlacedEffect['when'], number | null>;
 
 /** Pictures whose numbers are no colours. */
-const PLAIN = ['noise', 'noise_slopes', 'puff', 'drop'];
+const PLAIN = ['noise', 'noise_slopes', 'puff', 'drop', 'dust', 'dust_slopes'];
 const isField = (one: string) => one.startsWith(`${FIELD.name} `);
 function fieldOf(image: HTMLImageElement): Field {
 	const { wide, beside } = FIELD;
@@ -342,7 +392,7 @@ function fieldOf(image: HTMLImageElement): Field {
 }
 /** `point`: the number of its place. A band goes by the same particles as the part that it follows. */
 const momentOf = ({ part, before, field, which }: Playing, seconds: number, point: number): Particle[] =>
-	before ? bandsOf(part, particlesOf(before.part, seconds, point * 101 + before.which, before.field, part.every)) : particlesOf(part, seconds, point * 101 + which, field);
+	before ? bandsOf(part, particlesOf(before.part, seconds, point * 101 + before.which, before.field, part)) : particlesOf(part, seconds, point * 101 + which, field);
 
 export function openParticles(picture: (path: string) => Promise<Texture>) {
 	const scene = new Scene();
@@ -383,7 +433,7 @@ export function openParticles(picture: (path: string) => Promise<Texture>) {
 					const geometry = new InstancedBufferGeometry();
 					geometry.index = corner.index;
 					geometry.setAttribute('position', corner.attributes.position!);
-					for (const [name, size] of Object.entries(FIELDS)) geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(MOST * size), size));
+					for (const [name, size] of Object.entries(FIELDS)) geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array((part.follows === undefined ? MOST : MOST_PIECES) * size), size));
 					const uniforms = { gone: { value: 0 }, shape: { value: null }, size: { value: new Vector2() }, ...Object.fromEntries(PICTURES_OF[part.look].map((name) => [name, { value: maps.get(`${name} ${pictures[name]}`)! }])) };
 					// What is added and what hides something are one: light, and the part of what is behind it that stays.
 					const material = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: fragmentOf(part.look), uniforms, side: DoubleSide, transparent: true, depthTest: true, depthWrite: SOLID.includes(part.look), blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
@@ -430,27 +480,29 @@ export function openParticles(picture: (path: string) => Promise<Texture>) {
 				});
 				// The farthest one first.
 				quads.sort((a, b) => a.far - b.far);
-				for (const [i, { particle, middle }] of quads.slice(0, MOST).entries()) {
+				for (const [i, { particle, middle }] of quads.slice(0, geometry.attributes.middle!.count).entries()) {
 					let [x, y] = [right, above];
 					if (part.upright) [x, y] = [new Vector3(0, 1, 0).cross(camera.position.clone().sub(middle).setY(0)).normalize(), new Vector3(0, 1, 0)];
-					if (part.along_motion || part.follows !== undefined) {
+					if (part.along_motion) {
 						const way = new Vector3(...particle.speed);
 						way.addScaledVector(back, -way.dot(back));
 						if (way.lengthSq() > 1e-12) [x, y] = [way.clone().cross(back).normalize(), way.normalize()];
 					}
 					const [c, s] = [Math.cos(particle.turned), Math.sin(particle.turned)];
 					const across = x.clone().multiplyScalar(c).addScaledVector(y, s).multiplyScalar(particle.wide * (particle.mirrored ? -1 : 1));
-					const over = y.clone().multiplyScalar(c).addScaledVector(x, -s).multiplyScalar(particle.high);
+					const over = particle.cuts ? new Vector3(...particle.speed) : y.clone().multiplyScalar(c).addScaledVector(x, -s).multiplyScalar(particle.high);
+					// A band turns to the eye at each place by itself, so what two pieces share is the same for both.
+					const [below, top] = particle.cuts?.map(({ way, wide }, k) => camera.position.clone().sub(middle).addScaledVector(over, 0.5 - k).cross(new Vector3(...way)).normalize().multiplyScalar(wide)) ?? [across, across];
 					if (part.stands) middle.addScaledVector(over, 0.5);
 					put('middle', i, ...middle.toArray());
-					put('across', i, ...across.toArray());
+					put('across', i, ...below!.toArray());
 					put('over', i, ...over.toArray());
 					put('tinted', i, ...particle.colour, particle.alpha);
 					put('more', i, particle.chance, particle.age);
-					put('ends', i, ...(particle.ends ?? [1, 1]));
+					put('top', i, ...top!.toArray());
 				}
 				for (const name of Object.keys(FIELDS)) geometry.attributes[name]!.needsUpdate = true;
-				geometry.instanceCount = Math.min(quads.length, MOST);
+				geometry.instanceCount = Math.min(quads.length, geometry.attributes.middle!.count);
 			}
 			renderer.render(scene, camera);
 		},

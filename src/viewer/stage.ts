@@ -630,6 +630,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 			bounds.union(around);
 			inView.union(around);
 		}
+		// Smoke goes on beyond the first view, which stays as it is. Beside a figure everything has one size.
+		const first = whole(camera.aspect);
+		if (!guest) for (const { effect, when, at } of placed) {
+			const reach = when === 'off' ? null : reachOf(from.effects![effect]!, true);
+			if (reach) for (const [x, y, z] of at) inView.union(new Box3(new Vector3(...reach[0]), new Vector3(...reach[1])).translate(new Vector3(x, y + up, z)));
+		}
 		others = [...clothes.map((c) => c.group), ...(guest ? [guest.root] : []), ...(behind ? [back] : [])];
 		await light.prepare(camera);
 		if (mine !== asked) return look;
@@ -644,6 +650,11 @@ export function openStage(canvas: HTMLCanvasElement) {
 			piece.set(new Vector3(...near[0]), new Vector3(...near[1])).translate(new Vector3(0, up, 0));
 			// As large as if there were nothing else. Zooming out shows all.
 			look = turned({ ...look, near: (whole(camera.aspect).radius * 2) / Math.max(piece.getSize(new Vector3()).length(), 0.1) }, {});
+			nearest = look.near;
+			fitted = { ...fitted, near: look.near };
+		} else if (made !== from && whole(camera.aspect).radius > first.radius) {
+			piece.set(first.middle, first.middle);
+			look = turned({ ...look, near: whole(camera.aspect).radius / first.radius }, {});
 			nearest = look.near;
 			fitted = { ...fitted, near: look.near };
 		}
