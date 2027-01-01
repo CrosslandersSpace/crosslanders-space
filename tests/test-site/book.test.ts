@@ -322,6 +322,46 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await decor.close();
 	});
 
+	it.each([['a wide screen', WIDE], ['a phone', PHONE]] as const)('has room for each part of the quick view on %s: nothing lies over another, and the name stands still', { timeout: PATIENCE }, async (_, size) => {
+		const tab = await visit('/en/book/decor', size);
+		/** What touches what, and what is cut off at a side. */
+		const crowded = () => tab.run<string[]>(`(() => {
+			const side = document.querySelector('[data-part=look]');
+			const all = [...side.querySelectorAll('.doors button, canvas, [data-part=size], [data-part=views] button, .bar a, .rest summary, [data-part=facts] h2')].filter((e) => e.checkVisibility()).map((e) => [e.dataset.part || e.className || e.tagName, e.getBoundingClientRect()]);
+			const whole = side.getBoundingClientRect();
+			return all.flatMap(([name, a], i) => [
+				...(a.left < whole.left || a.right > whole.right || a.width === 0 ? [name + ' is cut off'] : []),
+				...all.slice(i + 1).filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1).map(([other]) => name + ' and ' + other)
+			]);
+		})()`);
+		const height = () => tab.run<number>(`Math.round(document.querySelector('[data-part=facts] h2').getBoundingClientRect().top)`);
+		await press(tab, `${card('11')} .open`);
+		// Without a graphics card it waits to be asked for.
+		const [asks, there] = ['[data-part=look] [data-part=open]:not(:disabled)', `document.querySelector('[data-part=look] canvas[data-shown]')`];
+		await tab.until(`document.querySelector('${asks}')?.checkVisibility() || ${there}`);
+		if (!(await tab.run(`Boolean(${there})`))) await press(tab, asks);
+		await tab.until(there);
+		const first = await height();
+		expect(await crowded()).toEqual([]);
+		await tab.run(`void (document.querySelector('[data-part=look] [data-part=cells]').hidden = false)`);
+		for (const part of ['cells', 'same', 'dark']) {
+			if (!(await tab.run(`document.querySelector('[data-part=look] [data-part=${part}]').checkVisibility()`))) continue;
+			await press(tab, `[data-part=look] [data-part=${part}]`);
+			expect(await crowded(), part).toEqual([]);
+		}
+		// All that moves the view stands in one row.
+		await press(tab, '[data-part=look] .rest summary');
+		expect(await tab.run(`new Set([...document.querySelectorAll('[data-part=look] .steps button')].map((b) => Math.round(b.getBoundingClientRect().top))).size`)).toBe(1);
+		expect(await height()).toBe(first);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+		// A thing without a model and with little to say has its name there too.
+		const other = await visit('/en/book/emotes', size);
+		await press(other, `${card('9032')} .open`);
+		expect(await other.run(`Math.round(document.querySelector('[data-part=facts] h2').getBoundingClientRect().top)`)).toBe(first);
+		await other.close();
+	});
+
 	it('has a list for every kind, with its things and without a mark on what is used up', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book');
 		for (const [kind, ids, marks] of [['tools', ['9035', '9037'], 0], ['materials', ['9028', '9029', '9030'], 0], ['currencies', ['9031'], 0], ['supplies', ['9036'], 0], ['dyes', ['9024', '9025'], 2], ['emotes', ['9032'], 1], ['music', ['9033'], 1], ['gifts', ['9027'], 1], ['quests', ['9034'], 0]] as const) {

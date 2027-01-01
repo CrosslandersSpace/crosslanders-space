@@ -40,7 +40,7 @@
 		<ModelView {id} facts={model} {systems} {page}>
 			{#snippet extra()}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a page of this site -->
-		<a class="dye" href="/{page.locale}/dyes/{id}" data-dye-open="/{page.locale}/dyes/{id}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500c3.500 4.500 6 7.700 6 11a6 6 0 0 1-12 0c0-3.300 2.500-6.500 6-11z" /></svg>{page.m.screen.dye}</a>
+		<a class="dye" href="/{page.locale}/dyes/{id}" data-dye-open="/{page.locale}/dyes/{id}" title={page.m.screen.dye} hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500c3.500 4.500 6 7.700 6 11a6 6 0 0 1-12 0c0-3.300 2.500-6.500 6-11z" /></svg><span>{page.m.screen.dye}</span></a>
 			{/snippet}
 		</ModelView>
 		{#if shownOn}<p class="on">{page.m.models.shownOn(shownOn)}</p>{/if}
@@ -51,6 +51,8 @@
 
 <style>
 	.look {
+		/* What stands below the picture: nothing, the buttons of a model, or these and its size. */
+		--foot: 0rem;
 		position: relative;
 		height: 100%;
 		overflow: clip;
@@ -63,9 +65,15 @@
 		inset: 0 0 auto;
 		display: block;
 		width: 100%;
-		height: calc(100% - 3.25rem);
+		height: calc(100% - var(--foot));
 		object-fit: contain;
 		filter: drop-shadow(0 0.6rem 0.4rem var(--shadow));
+	}
+	.look:has(:global(.model)) {
+		--foot: 3.25rem;
+	}
+	.look:has(:global([data-part='cells']:not([hidden]))) {
+		--foot: 4.75rem;
 	}
 	.many {
 		display: flex;
@@ -139,7 +147,7 @@
 		pointer-events: none;
 	}
 	.many:has(:global(.model)) .still {
-		height: calc(100% - 6.5rem);
+		height: calc(100% - var(--foot) - 3.25rem);
 	}
 	/* Above its buttons too. */
 	.many:has(:global(.model)) .name {
@@ -172,6 +180,18 @@
 	}
 	.dye:is(:hover, :global([aria-expanded='true'])) {
 		background: var(--chosen);
+	}
+	/* Where all of them would need a second row, the drop alone stands for it. */
+	@container (max-width: 23rem) {
+		.look:has(:global([data-part='lamp']:not([hidden]))) .dye {
+			width: 2.75rem;
+			padding: 0;
+			justify-content: center;
+		}
+		.look:has(:global([data-part='lamp']:not([hidden]))) .dye span {
+			position: absolute;
+			clip-path: inset(50%);
+		}
 	}
 	.dye svg {
 		width: 1.3rem;
@@ -246,7 +266,7 @@
 		}
 		.look .model:has(.rest[open]) .window {
 			flex: none;
-			height: calc(100cqh - 3.25rem);
+			height: calc(100cqh - var(--foot));
 		}
 		/* What opens below the picture then moves the colours down, and lies over none of them. */
 		[data-dyeing] .look .model.model:has(.rest[open]),
@@ -255,11 +275,11 @@
 		}
 		[data-dyeing] .look .model:has(.rest[open]) .window.window {
 			flex: none;
-			height: calc(50cqh - 3.25rem);
+			height: calc(50cqh - var(--foot));
 		}
 		/* A model comes by itself, and who wears it is chosen with the other rare things. */
 		.look .model [data-part='close'],
-		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .bar) {
+		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .measure, .bar) {
 			display: none;
 		}
 		[data-dyeing] .look,
@@ -270,7 +290,7 @@
 		.look .model > [data-part='status'] {
 			position: absolute;
 			z-index: 1;
-			inset: 0.5rem 0 auto;
+			inset: auto 0 calc(var(--foot) + 0.4rem);
 			width: fit-content;
 			margin: 0 auto;
 			padding: 0 0.9rem;
@@ -278,7 +298,7 @@
 			background: var(--paper);
 			pointer-events: none;
 		}
-		.look .model > [data-part='status']:not(.waits, :has(> :not(.raw))) {
+		.look .model > [data-part='status']:is(.waits, :not(:has(> :not(.raw)))) {
 			background: none;
 		}
 		.look .model > h2 {
@@ -318,7 +338,7 @@
 			background: var(--chosen);
 			box-shadow: 0 0.2rem 0 var(--shadow);
 		}
-		.look .model [data-part='stage'] > :not(.window, .bar) {
+		.look .model [data-part='stage'] > :not(.window, .measure, .bar) {
 			margin-inline: auto;
 			padding: 0.5rem 1rem;
 			border: 0;
@@ -329,10 +349,9 @@
 	@media (max-width: 52rem) {
 		.still,
 		.sign {
-			inset: 0;
-			height: 100%;
+			inset: 0 0 auto;
 		}
-		.many .still {
+		.many:not(:has(:global(.model))) .still {
 			height: calc(100% - 2.75rem);
 		}
 	}

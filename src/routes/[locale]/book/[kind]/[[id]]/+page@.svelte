@@ -233,10 +233,12 @@
 		grid-row: 2;
 		grid-column: 3;
 		display: grid;
-		grid-template-rows: minmax(9rem, 1fr) auto;
+		/* The name stands at the same height for every thing, however much there is to say. */
+		grid-template-rows: auto minmax(0, 45fr) minmax(0, 55fr);
+		gap: 0.3rem;
 		width: 23rem;
 		min-height: 0;
-		padding: 1rem;
+		padding: 0.6rem 1rem 0;
 		border-left: 3px solid var(--tint);
 		background: var(--paper);
 	}
@@ -262,29 +264,28 @@
 		min-height: 0;
 	}
 	.facts {
-		overflow: auto;
-		max-height: 55dvh;
+		overflow: hidden auto;
+		padding-bottom: 1rem;
+		scrollbar-width: thin;
 	}
+	/* A row of its own: nothing of the thing lies under it. */
 	.doors {
-		position: absolute;
-		z-index: 5;
-		top: 0.6rem;
-		right: 0.6rem;
 		display: flex;
 		gap: 0.4rem;
+		margin-inline: -0.4rem;
 	}
 	.doors .shut {
 		position: static;
 	}
-	/* The thing itself stands between them. */
-	.look-side .doors {
-		left: 0.6rem;
-	}
 	.look-side .shut {
 		margin-left: auto;
 	}
-	.broad .look-side .doors {
-		left: auto;
+	.broad .doors {
+		position: absolute;
+		z-index: 5;
+		top: 0.6rem;
+		right: 0.6rem;
+		margin: 0;
 	}
 	.widen,
 	.onward {
@@ -341,9 +342,6 @@
 		height: min(26rem, 46dvh);
 	}
 	/* What the quick view says in short stands in the parts beside it. */
-	.broad .facts {
-		max-height: none;
-	}
 	.broad .facts :global(:is(dl, h2 + p)) {
 		display: none;
 	}
@@ -1391,7 +1389,8 @@
 		}
 		.fact {
 			display: grid;
-			grid-template-columns: 5.5rem 1fr;
+			grid-template-columns: 5.3rem 1fr;
+			column-gap: 0.8rem;
 			align-items: center;
 			min-height: 2.2rem;
 			border-top: 2px solid var(--card);
@@ -1584,7 +1583,7 @@
 			position: absolute;
 			inset: 0;
 			width: 100%;
-			height: calc(100% - 3.25rem);
+			height: calc(100% - var(--foot, 0rem));
 		}
 		/* The pose and the skin in one line: the thing needs the height. */
 		.stage fieldset[data-part='person'] {
@@ -1607,6 +1606,13 @@
 			position: absolute;
 			inset: 0;
 			height: 100%;
+		}
+		/* The rarer choices open over what is said below: one sees on the thing what one chooses. */
+		.stage:not([data-dyeing] *) .look:has(.rest[open]) {
+			overflow: visible;
+		}
+		.stage:not([data-dyeing] *) .rest .more {
+			inset: 100% 0 auto;
 		}
 
 		.board-side button:focus-visible,
@@ -2065,7 +2071,7 @@
 			font-size: 0.9rem;
 		}
 		.look-side {
-			width: 19rem;
+			width: 21rem;
 		}
 		.board-side {
 			width: 24rem;
@@ -2170,9 +2176,6 @@
 		}
 		.broad .stage {
 			height: 17rem;
-		}
-		.broad .facts {
-			max-height: none;
 		}
 		.broad .all {
 			overflow: visible;

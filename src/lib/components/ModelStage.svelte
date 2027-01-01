@@ -23,13 +23,20 @@
 		<button type="button" class="about" popovertarget="model-about" aria-label={t.aboutView} title={t.aboutView}>?</button>
 	</div>
 {/snippet}
+<!-- Who wears it. -->
+{#snippet person()}
+	<fieldset data-part="person" hidden>
+		<legend>{t.person}</legend>
+		<div data-part="figure"></div>
+	</fieldset>
+{/snippet}
 <div data-part="stage" hidden class={{ quiet }}>
 	{#if !quiet}{@render views?.()}{/if}
 	<div class="window">
 	<!-- It takes the arrow keys itself, which screen readers pass on only to an application. -->
 	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 	<canvas tabindex="0" role="application" aria-describedby="model-how"></canvas>
-	{#if quiet}{@render size?.()}{:else}{@render moves()}{/if}
+	{#if !quiet}{@render moves()}{/if}
 	<div id="model-about" popover>
 		<p id="model-how">{t.how}</p>
 		{@render notes?.()}
@@ -37,17 +44,14 @@
 	</div>
 	</div>
 	{#if quiet}
+		<div class="measure">{@render size?.()}</div>
 		<div class="bar">
 			{@render views?.()}{@render extra?.()}
-			<details class="rest"><summary aria-label={t.controls} title={t.controls}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z" /></svg></summary>{@render moves()}</details>
+			<details class="rest"><summary aria-label={t.controls} title={t.controls}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z" /></svg></summary><div class="more">{@render person()}{@render children()}{@render moves()}</div></details>
 		</div>
 	{/if}
 	{#if !quiet}{@render size?.()}{/if}
-	{@render children()}
-	<fieldset data-part="person" hidden>
-		<legend>{t.person}</legend>
-		<div data-part="figure"></div>
-	</fieldset>
+	{#if !quiet}{@render children()}{@render person()}{/if}
 	<button type="button" data-part="close">{t.close}</button>
 </div>
 
@@ -73,7 +77,7 @@
 		pointer-events: none;
 	}
 	.window button,
-	.rest button {
+	.more button {
 		width: 2.75rem;
 		height: 2.75rem;
 		padding: 0;
@@ -89,13 +93,43 @@
 		cursor: pointer;
 	}
 	.window button:hover,
-	.rest button:hover {
+	.more button:hover {
 		background: var(--chosen);
 	}
 	/* The picture, and below it one row. */
 	.quiet .window {
 		flex: 1 1 0;
 		min-height: 6rem;
+		border-radius: 1.2rem;
+	}
+	/* Inside the picture, where nothing cuts it off. */
+	.quiet .window:has(:global(canvas:focus-visible)) {
+		outline: 3px solid var(--link);
+		outline-offset: -3px;
+	}
+	.quiet canvas:focus-visible {
+		outline: 0;
+	}
+	/* What goes on below the picture, as the legs of a figure, fades out. */
+	.quiet:has([data-part='person']:not([hidden])) canvas:not(:global([data-dark])) {
+		mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+	}
+	/* How large it is. The line keeps its room, so that the buttons stay under a hand that presses twice. */
+	.measure {
+		display: none;
+		flex: none;
+		height: 1.5rem;
+	}
+	.quiet:has(:global([data-part='cells']:not([hidden]))) .measure {
+		display: block;
+	}
+	.measure > :global([data-part='size']) {
+		margin: 0;
+		font-size: 0.875rem;
+		font-weight: 700;
+		line-height: 1.5rem;
+		white-space: nowrap;
+		text-align: center;
 	}
 	.bar {
 		position: relative;
@@ -106,7 +140,14 @@
 		justify-content: center;
 		gap: 0.3rem;
 		min-height: 3.25rem;
-		padding-inline: 0.5rem;
+		padding-block-start: 0.25rem;
+	}
+	/* All of them have one form. */
+	.bar :global(:is([data-part='views'] button, a):not([aria-pressed='true'], [aria-expanded='true'], :hover)) {
+		background: var(--card, var(--paper));
+	}
+	.bar :global(:is([data-part='views'] button, a)) {
+		border-color: transparent;
 	}
 	.bar > :global([data-part='views']) {
 		margin: 0;
@@ -115,7 +156,6 @@
 	@media (max-width: 52rem) {
 		.bar {
 			gap: 0.2rem;
-			padding-inline: 0.25rem;
 		}
 		.bar :global(a) {
 			padding-inline: 0.6rem;
@@ -129,7 +169,7 @@
 		height: 2.75rem;
 		border-radius: 50%;
 		list-style: none;
-		background: var(--paper);
+		background: var(--card, var(--paper));
 		cursor: pointer;
 	}
 	.rest summary::-webkit-details-marker {
@@ -143,16 +183,48 @@
 		width: 1.5rem;
 		fill: var(--ink);
 	}
-	.rest .steps {
+	/* One sheet over the lower edge of the picture, with all of them in one row. */
+	.more {
 		position: absolute;
 		z-index: 2;
 		inset: auto 0 100%;
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0.15rem;
-		width: fit-content;
+		max-width: 24rem;
 		margin-inline: auto;
+		padding: 0.25rem;
+		border-radius: 1.6rem;
+		background: var(--paper);
+		box-shadow: 0 0 0 2px var(--card, var(--line)), 0 0.3rem 0.8rem var(--shadow);
+	}
+	.more > :global(:not(.steps)) {
+		margin: 0;
+		padding: 0.3rem 0.5rem;
+		border: 0;
+	}
+	.more > :global([hidden]) {
+		display: none;
+	}
+	.more :global(select) {
+		min-height: 2.5rem;
+		padding-inline: 0.7rem;
+		border: 0;
+		border-radius: 1.2rem;
+		font: inherit;
+		color: var(--ink);
+		background: var(--card, var(--paper));
+	}
+	.more .steps {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 0;
+		margin: 0;
+	}
+	.more button {
+		grid-area: auto;
+		width: 100%;
+		border-radius: 1.2rem;
+		background: none;
+		box-shadow: none;
 	}
 	.about {
 		grid-area: about;
@@ -194,19 +266,6 @@
 		margin-block: 0.4rem;
 		font-weight: 700;
 		text-align: center;
-	}
-	/* On the picture: a line of its own would move the buttons away from a hand that presses twice. In a corner, where no cells lie. */
-	.quiet .window > :global([data-part='size']) {
-		position: absolute;
-		inset: 0.6rem auto auto 0.6rem;
-		width: fit-content;
-		max-width: 45%;
-		margin: 0;
-		padding: 0.15rem 0.9rem;
-		text-align: start;
-		border-radius: 1.2rem;
-		background: var(--paper);
-		pointer-events: none;
 	}
 	/* While it waits: three dots, and words only for who does not see them. */
 	:global([data-viewer] [data-part='status'].waits)::before {
