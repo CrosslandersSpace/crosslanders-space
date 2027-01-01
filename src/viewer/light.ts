@@ -3,7 +3,7 @@ import {
 	OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
-import { type Grade, GRADES, seasonOfPage } from '../lib/season.ts';
+import { type Grade, GRADES, seasonOfPage, type SeasonName } from '../lib/season.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
@@ -26,7 +26,7 @@ import { type Grade, GRADES, seasonOfPage } from '../lib/season.ts';
  * 14 colours of the game's menus were measured before any of this was read. They were seen in winter, and with that
  * season's numbers all of them come out within 0.11 (0 to 1): see the tests.
  *
- * The night and the lamps are READ in the same places (`NIGHT`, `reaches`, `lit`):
+ * The night and the lamps are READ in the same places (`NIGHTS`, `reaches`, `lit`):
  * - The night is that of the game's world, because its preview of a thing has none. The moon is the sun's own light in
  *   another colour, so it has the same edge; here it has shadows, as in the world. The other light is that of the horizon.
  *   The dark colours are graded only in the preview, so not here.
@@ -69,14 +69,19 @@ type Three = readonly [number, number, number];
 /** From the game's settings of the day: the light of the sky above, of the horizon and of the ground below, and that of the sun. */
 type Around = { sky: Three; horizon: Three; ground: Three; sun: Three };
 const times = (by: number, c: Three): Three => [c[0] * by, c[1] * by, c[2] * by];
-/** At noon. It stays so in every season, and the night too: the season only grades the colours (see season.ts). */
+/** At noon. It stays so in every season: by day the season only grades the colours (see season.ts). */
 const NOON: Around = { sky: [0.460653, 0.689799, 1], horizon: [0.134289, 0.111898, 0.171875], ground: [0.252772, 0.364583, 0.053609], sun: times(1.7, [0.901042, 0.833525, 0.680474]) };
-/** From dusk to dawn, in the world: the moon is in the place of the sun and as strong as it. */
-export const NIGHT: Around = { sky: [0.129117, 0.374633, 0.627604], horizon: [0.053738, 0.214011, 0.491319], ground: [0.152808, 0.403358, 0.512153], sun: times(1.7, [0.266152, 0.590553, 0.675347]) };
+const DUSK: Around = { sky: [0.129117, 0.374633, 0.627604], horizon: [0.053738, 0.214011, 0.491319], ground: [0.152808, 0.403358, 0.512153], sun: times(1.7, [0.266152, 0.590553, 0.675347]) };
+const FALLEN: Around = { ...DUSK, horizon: [0.172148, 0.154125, 0.182292] };
+const COLD: Around = { ...DUSK, horizon: [0.014874, 0.195642, 0.407986], sun: times(1.7, [0.207822, 0.553692, 0.644097]) };
+/** From dusk to dawn of each season, in the world: the moon is in the place of the sun and as strong as it. */
+export const NIGHTS: Record<SeasonName, Around> = { spring: DUSK, summer: DUSK, autumn: FALLEN, early_winter: FALLEN, winter: COLD, late_winter: COLD };
+const SEASON = seasonOfPage();
+const NIGHT = NIGHTS[SEASON];
 /** How bright the colour of the moon is without the strength of its light: what some leaves shine by. */
 const MOONLIT = (0.2126 * NIGHT.sun[0] + 0.7152 * NIGHT.sun[1] + 0.0722 * NIGHT.sun[2]) / 1.7;
 /** The one of the page. The leaves of the models have the colours of the same season. */
-const GRADE: Grade = GRADES[seasonOfPage()];
+const GRADE: Grade = GRADES[SEASON];
 /** The even light that only the preview of a thing has. */
 export const EVEN = 0.4;
 /** The dark colours of the preview, in every season. */
@@ -108,9 +113,9 @@ const step = (from: number, to: number, value: number) => {
 };
 const sum = (a: Three, b: Three) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const each = (make: (channel: 0 | 1 | 2) => number): Three => [make(0), make(1), make(2)];
-/** What falls on a face in the sun or away from it. `own`: what it gives of its colour by itself. `more`: so many times as much of the light that is not the sun's. `night`: the moon is there instead. */
-export function lightOn({ sunny = true, own = 0, more = 1, night = false }: { sunny?: boolean; own?: number; more?: number; night?: boolean } = {}): Three {
-	const { horizon, sun } = night ? NIGHT : NOON;
+/** What falls on a face in the sun or away from it. `own`: what it gives of its colour by itself. `more`: so many times as much of the light that is not the sun's. `night`: the moon is there instead, as in this `season`. */
+export function lightOn({ sunny = true, own = 0, more = 1, night = false, season = SEASON }: { sunny?: boolean; own?: number; more?: number; night?: boolean; season?: SeasonName } = {}): Three {
+	const { horizon, sun } = night ? NIGHTS[season] : NOON;
 	return each((i) => (horizon[i] + (night ? 0 : EVEN)) * more + own + (sunny ? sun[i] : 0));
 }
 /** How much of a lamp comes so far. The same as in `lampsOn` below. */

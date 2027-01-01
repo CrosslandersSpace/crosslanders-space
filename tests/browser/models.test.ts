@@ -12,7 +12,7 @@ import { modelsEn as m } from '../../src/lib/messages-models.ts';
 import { bellsOf, BLOOM, type Gloss, lightOn, lit, spreads, SUN } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { card, eye, look, openModel, rgb } from '../fixtures/drawn.ts';
+import { card, click, eye, look, openModel, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -417,7 +417,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		/** What is of the season of the page, and everything else. */
 		const year = (now: readonly number[]) => Object.fromEntries(SEASON_NAMES.map((name) => [name, name === seasonAt(Date.now()) ? now : other]));
 		const table = { seasons: GRADES, colours: { c1: year(one), c2: year(two) } };
-		const area = async (extras: object, seasons?: string, page?: SeasonName) => {
+		const area = async (extras: object, seasons?: string, page?: SeasonName, night = false) => {
 			const { bytes, box } = model([{ least: [-1, 0, -0.1], most: [1, 2, 0.1], material: 0, colour: 0, mark: 0 }], [strip([[...wall]])], 1, extras, { sheet: strip([[51, 102, 0]]), width: 1, told: true });
 			const shown: Shown = { id: '2', name: 'Wall', models: [{ path: '/invented/wall', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null, ...(seasons && { seasons }) };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/wall': Buffer.from(bytes).toString('base64'), '/invented/year': btoa(JSON.stringify(table)) };
@@ -425,13 +425,14 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const saying = page ? `;new MutationObserver((_, all) => { if (document.body) { document.documentElement.dataset.season = '${page}'; all.disconnect(); } }).observe(document, { childList: true, subtree: true });` : '';
 			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) + saying }));
 			await show(tab);
+			if (night) await click(tab, `document.querySelector('[data-model] [data-part="dark"]')`);
 			const picture = await look(tab);
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 			const all = Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width)));
 			/** Of a linear colour. */
 			return (colour: readonly number[]) => {
-				const wanted = lit(colour.map((c) => coded(c) / 255) as [number, number, number], undefined, GRADES[page ?? seasonAt(Date.now())]).map((c) => c * 255);
+				const wanted = lit(colour.map((c) => coded(c) / 255) as [number, number, number], lightOn({ night, season: page ?? seasonAt(Date.now()) }), GRADES[page ?? seasonAt(Date.now())], night).map((c) => c * 255);
 				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 3)).length / all.length;
 			};
 		};
@@ -449,6 +450,10 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		it('are those of the season that the page says, whatever day it is', { timeout: PATIENCE }, async () => {
 			const another = SEASON_NAMES.find((name) => GRADES[name] !== GRADES[seasonAt(Date.now())])!;
 			expect((await area({ season: { colour: 'c1' } }, '/invented/year', another))(other.map((c, i) => c * own[i]!))).toBeGreaterThan(0.05);
+		});
+		it.each(['spring', 'autumn', 'winter'] as const)('by night too, in the light of the nights of that season: %s', { timeout: PATIENCE }, async (season) => {
+			const seen = await area({}, undefined, season, true);
+			expect(seen(own)).toBeGreaterThan(0.05);
 		});
 		it('stay those of the file without a table', { timeout: PATIENCE }, async () => {
 			expect((await area({ season: { colour: 'c1' } }))(own)).toBeGreaterThan(0.05);

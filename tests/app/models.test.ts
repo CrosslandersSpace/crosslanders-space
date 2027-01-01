@@ -20,7 +20,7 @@ import { model, strip } from '../../src/lib/models/make.ts';
 import { type Calendar, CALENDAR, coloursIn, GRADES, inSeason, isSeasonTable, problemOfCalendar, SEASON_NAMES, seasonAt, type SeasonName } from '../../src/lib/season.ts';
 import { forPage } from '../../src/lib/server/assets/season.ts';
 import { packed, unpacked } from '../../src/lib/test-site/pictures.ts';
-import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, NIGHT, OWN, reaches, shiningAt, spreads, STRONG, wavingAt } from '../../src/viewer/light.ts';
+import { bellsOf, BLOOM, DIM, held, lightOn, lit, measured, NIGHTS, OWN, reaches, shiningAt, spreads, STRONG, wavingAt } from '../../src/viewer/light.ts';
 import { withoutCovered } from '../../tools/assets/fewer.ts';
 import { readAssets, type Release } from '../../tools/assets/read.ts';
 import { tooMuch } from '../../tools/test-site/build.ts';
@@ -862,20 +862,27 @@ describe('the light of the 3D view', () => {
 			for (let i = 1; i < all.length; i++) for (const c of [0, 1, 2]) expect(all[i]![c]! - all[i - 1]![c]!, `${name} ${i}`).toSatisfy((d: number) => d > -0.001 && d < 0.05);
 		}
 	});
-	it('has the moon in the place of the sun by night, and nothing of the light and the grade of the preview', () => {
-		const shown = (light: Colour) => lit([0.6, 0.6, 0.6], light, GRADES.spring, true);
-		const [moon, shade] = [lightOn({ night: true }), lightOn({ night: true, sunny: false })] as [Colour, Colour];
-		expect(shade).toEqual(NIGHT.horizon);
-		for (const c of [0, 1, 2] as const) expect(moon[c] - shade[c]).toBeCloseTo(NIGHT.sun[c]);
-		// Blue, and darker than by day, in the shade much more so.
-		for (const light of [moon, shade]) expect(shown(light)).toEqual(shown(light).toSorted((a, b) => a - b));
-		const day = [lit([0.6, 0.6, 0.6]), lit([0.6, 0.6, 0.6], lightOn({ sunny: false }))] as const;
+	it('is the same at noon of every season, and the nights are of three kinds', () => {
+		const of = (how: Parameters<typeof lightOn>[0]) => SEASON_NAMES.map((season) => JSON.stringify([lightOn({ ...how, season }), lightOn({ ...how, season, sunny: false })]));
+		expect(new Set(of({})).size).toBe(1);
+		const [spring, summer, autumn, early, winter, late] = of({ night: true });
+		expect([summer, early, late]).toEqual([spring, autumn, winter]);
+		expect(new Set([spring, autumn, winter]).size).toBe(3);
+	});
+	it.each(SEASON_NAMES)('has the moon in the place of the sun by night, and nothing of the light and the grade of the preview: %s', (season) => {
+		const shown = (light: Colour) => lit([0.6, 0.6, 0.6], light, GRADES[season], true);
+		const [moon, shade] = [lightOn({ night: true, season }), lightOn({ night: true, sunny: false, season })] as [Colour, Colour];
+		expect(shade).toEqual(NIGHTS[season].horizon);
+		for (const c of [0, 1, 2] as const) expect(moon[c] - shade[c]).toBeCloseTo(NIGHTS[season].sun[c]);
+		// Blue, and darker than by day, in the shade much more so. Only where the moon does not shine it is nearly grey in two of them.
+		for (const light of GRADES[season] === GRADES.autumn ? [moon] : [moon, shade]) expect(shown(light)).toEqual(shown(light).toSorted((a, b) => a - b));
+		const day = [lit([0.6, 0.6, 0.6], lightOn(), GRADES[season]), lit([0.6, 0.6, 0.6], lightOn({ sunny: false }), GRADES[season])] as const;
 		const mean = (c: readonly number[]) => (c[0]! + c[1]! + c[2]!) / 3;
 		expect(mean(shown(moon))).toBeLessThan(mean(day[0]));
 		expect(mean(shown(shade))).toBeLessThan(mean(day[1]));
 		expect(mean(shown(moon)) - mean(shown(shade))).toBeGreaterThan(0.2);
 		const dark = [0.05, 0.05, 0.05] as Colour;
-		expect(lit(dark, [1, 1, 1], GRADES.spring, true)[1]).toBeLessThan(lit(dark, [1, 1, 1], GRADES.spring)[1]);
+		expect(lit(dark, [1, 1, 1], GRADES[season], true)[1]).toBeLessThan(lit(dark, [1, 1, 1], GRADES[season])[1]);
 	});
 	it('spreads the more of a light the brighter it is, at most all of it, and only a part of that over the picture', () => {
 		expect(spreads([0, 0, 0])).toEqual([0, 0, 0]);
