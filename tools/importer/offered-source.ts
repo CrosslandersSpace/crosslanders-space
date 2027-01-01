@@ -8,6 +8,8 @@ import { day, exactly } from './recorded-source.ts';
 const BASES = ['named_on_screen', 'counts_match', 'candidate'] as const;
 const KINDS = ['unlock', 'friend_level', 'house_rank', 'club_place', 'not_said'] as const;
 const opening = exactly({ kind: oneOf(KINDS), key: optional(key), progression_id: optional(nullable(id)), level: optional(nullable(count)) });
+/** What somebody knows from playing, and neither the files nor the shop say. */
+const told = exactly({ told_on: day, state: oneOf(['confirmed_observation']), bought_once: flag, added_by_quest: optional(exactly({ quest_id: nullable(id), reference_state: referenceState })) });
 const good = exactly({
 	item_id: nullable(id),
 	reference_state: referenceState,
@@ -18,7 +20,8 @@ const good = exactly({
 	option: optional(count),
 	quantity: optional(count),
 	stock: optional(nullable(count)),
-	rotates: optional(flag)
+	rotates: optional(flag),
+	told: optional(told)
 });
 export const readingDatasets = {
 	game_readings: object({

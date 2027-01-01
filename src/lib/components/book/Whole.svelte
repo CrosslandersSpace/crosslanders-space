@@ -107,8 +107,11 @@
 	});
 	const character = (id: string): Target => ({ state: 'resolved', ref: { type: 'character', id } });
 	const nameOfThe = (id: string) => page.nameOf({ type: 'character', id }) ?? `#${id}`;
-	const noteOf = ({ who, opening: o, turns }: BookSeller) => [
+	const questOf = (id: string) => page.nameOf({ type: 'quest', id });
+	const noteOf = ({ who, opening: o, turns, quest, once }: BookSeller) => [
 		...(o === undefined ? [] : typeof o === 'string' ? [words.opens[o]] : 'home' in o ? [words.opens.home.replace('{n}', String(o.home))] : [(o.who === who ? words.opens.friend : words.opens.with.replace('{who}', nameOfThe(o.who))).replace('{n}', String(o.friend))]),
+		...(quest && questOf(quest) ? [words.addedBy.replace('{quest}', questOf(quest)!)] : []),
+		...(once ? [words.once] : []),
 		...(turns ? [words.turns] : [])
 	];
 	const levelOf = (l: BookLevel) => ('home' in l ? words.levelOf.home : 'who' in l ? words.levelOf.who.replace('{who}', nameOfThe(l.who)) : words.levelOf.of.replace('{who}', page.nameOf({ type: 'progression', id: l.of }) ?? `#${l.of}`)).replace('{n}', String(l.level));

@@ -49,7 +49,9 @@ export function offeredReader(source: Pick<Source, 'game_readings' | 'progressio
 				if (reading.bench_basis === 'candidate') return [];
 				// A place whose thing changes has the condition, not the thing: on another day it may stand in a place that is open.
 				const opening = good.rotates ? undefined : openingOf(good, reading);
-				return [{ ...placeOf(reading), ...(good.rotates && { turns: true as const }), ...(opening && { opening }) }];
+				const { added_by_quest: by, bought_once: once } = good.told ?? {};
+				const quest = by && target(by.reference_state, by.quest_id, `${WHERE}.goods[].told`, 'quest');
+				return [{ ...placeOf(reading), ...(good.rotates && { turns: true as const }), ...(opening && { opening }), ...(quest?.state === 'resolved' && { quest }), ...(once && { once: true as const }) }];
 			})
 		);
 	const atLevels = (item: Source['items'][number]) =>

@@ -583,8 +583,9 @@ function openingShown(o: BookOpening, seller?: string): Node[] {
 	if ('home' in o) return around(w.opens.home, o.home);
 	return o.who === seller ? around(w.opens.friend, o.friend) : around(w.opens.with, o.friend, person(o.who));
 }
-function sellerShown({ who, thing, turns, opening }: BookSeller, nameless: string): Node[] {
-	const notes = [...(opening ? [openingShown(opening, who)] : []), ...(turns ? [[document.createTextNode(w.turns)]] : [])];
+function sellerShown({ who, thing, turns, opening, quest, once }: BookSeller, nameless: string): Node[] {
+	const added = quest && data.names.quests?.[quest];
+	const notes = [...(opening ? [openingShown(opening, who)] : []), ...(added ? [w.addedBy.split('{quest}').flatMap((text, i) => [...(i > 0 ? [named(added)] : []), document.createTextNode(text)])] : []), ...(once ? [[document.createTextNode(w.once)]] : []), ...(turns ? [[document.createTextNode(w.turns)]] : [])];
 	return [who || thing ? named(who ? person(who) : wordOf(thing!), 'b') : element('b', { textContent: nameless }), ...notes.map((note) => element('small', {}, ...note))];
 }
 function levelShown(l: BookLevel): Node[] {

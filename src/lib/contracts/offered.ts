@@ -19,6 +19,10 @@ export type OfferedIn = {
 	turns?: true;
 	/** Never with `turns`: there the place has the condition, and the thing may stand in another one. */
 	opening?: OfferOpening;
+	/** The quest that brings it there, as somebody who played it says. */
+	quest?: Target;
+	/** The same of this: one buys it once and no more. */
+	once?: true;
 };
 export const LISTED_HOW = ['given', 'unlocked'] as const;
 /** `of`: the levels. `with`: whose friendship they are. `home`: they are the ranks of the home. */

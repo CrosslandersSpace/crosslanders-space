@@ -14,7 +14,7 @@ export const OTHER_WAYS = ['quest', 'reward', 'level', 'shop', 'make'] as const;
 /** What opens it. `who`: with whom one is friends to that level. */
 export type BookOpening = { friend: number; who: string } | { home: number } | 'club' | 'other';
 /** A shop where somebody saw it, or a bench that makes it. `who`: a character; `thing`: what has the menu; neither: a machine, or it has no name here. */
-export type BookSeller = { who?: string; thing?: string; machine?: true; /** Not always there. */ turns?: true; opening?: BookOpening };
+export type BookSeller = { who?: string; thing?: string; machine?: true; /** Not always there. */ turns?: true; opening?: BookOpening; /** The quest that brings it there. */ quest?: string; /** One buys it once and no more. */ once?: true };
 /** `gives`: one gets it; without it, it is opened. `of`: a festival, by its levels. */
 export type BookLevel = { level: number; gives?: true } & ({ who: string } | { of: string } | { home: true });
 export type BookRow = Omit<BookClass, 'rank' | 'rarity'> & {
@@ -105,8 +105,8 @@ function openingOf({ opening: o }: OfferedIn): BookOpening | undefined {
 const needs = ({ opening: o }: BookSeller) => (o === undefined ? 0 : typeof o === 'string' ? 1000 : 'friend' in o ? o.friend : o.home);
 export const sellersOf = (item: Pick<WebItem, 'offeredIn' | 'seenInGame'>, kind: OfferedIn['kind']): BookSeller[] => {
 	const all = (item.offeredIn ?? []).filter((o) => o.kind === kind).map((o): BookSeller => {
-		const [who, thing, opening] = [refOf(o.at, 'character'), refOf(o.at, 'item'), openingOf(o)];
-		return { ...(who !== undefined && { who }), ...(thing !== undefined && { thing }), ...(o.machine && { machine: true as const }), ...(o.turns && { turns: true as const }), ...(opening && { opening }) };
+		const [who, thing, opening, quest] = [refOf(o.at, 'character'), refOf(o.at, 'item'), openingOf(o), o.quest && refOf(o.quest, 'quest')];
+		return { ...(who !== undefined && { who }), ...(thing !== undefined && { thing }), ...(o.machine && { machine: true as const }), ...(o.turns && { turns: true as const }), ...(opening && { opening }), ...(quest !== undefined && { quest }), ...(o.once && { once: true as const }) };
 	});
 	// Seen on a picture: that it is sold there, and nothing else.
 	const pictured = kind === 'bench' ? [] : (item.seenInGame ?? []).flatMap((f): BookSeller[] => {
@@ -245,7 +245,7 @@ export function namesOf(book: BookFile, locale: Locale, first: { texts: TextRow[
 	const named = (type: 'character' | 'quest' | 'progression', ids: Set<string>) => Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === type && t.field === 'name' && t.part === null && ids.has(t.ref.id) ? [[t.ref.id, word(t.text, t.locale)]] : [])));
 	const people = peopleIn(book.rows);
 	const levels = levelsIn(book.rows);
-	const quests = new Set(book.rows.flatMap((r) => r.quests ?? []));
+	const quests = new Set([...book.rows.flatMap((r) => r.quests ?? []), ...sellersIn(book.rows).flatMap((s) => s.quest ?? [])]);
 	return {
 		...(people.size > 0 && { people: named('character', people) }),
 		...(quests.size > 0 && { quests: named('quest', quests) }),

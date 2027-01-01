@@ -65,6 +65,14 @@ describe('what was read in shops', () => {
 		expect(itemOf(result).offeredIn).toEqual([{ kind: 'shop', at: { state: 'unavailable' }, machine: true }]);
 		expect(itemOf(result)).not.toHaveProperty('seenInGame');
 	});
+	it('says which quest brings a thing there, and that one buys it once', async () => {
+		const quest = (quest_id: number | null, reference_state: string) => load([reading('int_shop', { goods: [good(11, { told: { told_on: '2026-01-05', state: 'confirmed_observation', bought_once: true, added_by_quest: { quest_id, reference_state } } }), good(12)] })]);
+		const result = await quest(31, 'resolved');
+		expect(result.report.status).toBe('accepted');
+		expect(itemOf(result).offeredIn).toEqual([{ kind: 'shop', at: to('character', '21'), quest: to('quest', '31'), once: true }]);
+		expect(itemOf(result, '12').offeredIn).toEqual([{ kind: 'shop', at: to('character', '21') }]);
+		expect(itemOf(await quest(null, 'unavailable')).offeredIn).toEqual([{ kind: 'shop', at: to('character', '21'), once: true }]);
+	});
 	it('leaves out a bench that is only likely', async () => {
 		const bench = (basis: string) => load([reading('int_bench', { kind: 'bench', of: { item_id: 12, reference_state: 'resolved' }, friendship: null, bench_basis: basis, reasons: [], goods: [{ item_id: 11, reference_state: 'resolved', key: 'int_good', opened_by: null }] })]);
 		expect(itemOf(await bench('counts_match')).offeredIn).toEqual([{ kind: 'bench', at: to('item', '12') }]);
