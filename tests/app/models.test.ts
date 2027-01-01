@@ -119,6 +119,12 @@ describe('the line of a file', () => {
 		expect([size.length, about, use]).toEqual([3, line.about, 'turn']);
 		expect(indexOf([turning as never], () => []).index.turns).toEqual({ [model]: kept });
 	});
+	it('of the view of a picture is known, and refused where nobody can look from', () => {
+		const view = { about: line.about, use: 'view', turn: 312.5, lift: -27.5 };
+		expect(problemOfLine(view)).toBeNull();
+		expect([{ about: {} }, { turn: 360 }, { turn: -1 }, { turn: '1' }, { lift: LIFT.least - 1 }, { lift: 90 }, { lift: undefined }].map((change) => problemOfLine({ ...view, ...change }))).toEqual(['about', 'turn', 'turn', 'turn', 'lift', 'lift', 'lift']);
+		expect(indexOf([view as never], () => []).index.views).toEqual({ [`${line.about.type}|${line.about.id}`]: { turn: 312.5, lift: -27.5 } });
+	});
 	it('may say that parts swing as well, and is refused where that is no swing', () => {
 		const swing = { axis: [1, 0, 0], at: [0, 2, 0], arc: 0.2, often: 0.5, uneven: 0.03, inside: true, parts: [{ primitive: 0, triangles: [[0, 4]] }] };
 		expect(problemOfLine({ ...turning, swing })).toBeNull();
@@ -490,6 +496,13 @@ describe('something that is worn', () => {
 		// Free to turn: from there up to the usual height and over it.
 		expect(turned({ things: [], ...START_BELOW }, { lift: 60 }).lift).toBe(START_BELOW.lift + 60);
 	});
+	it('is seen at first as in its picture, in each of its forms', async () => {
+		const view = { about: { type: 'item', id: '2' }, use: 'view', turn: 190, lift: -12 };
+		expect((await shownOf([...lines, view as never]))!.view).toEqual({ turn: 190, lift: -12 });
+		expect((await shownOf(lines))!.view).toBeUndefined();
+		// Nothing that is there is out of reach for who turns it back.
+		expect(turned({ things: [], turn: 0, lift: LIFT.least, near: 1 }, {}).lift).toBe(LIFT.least);
+	});
 	it('is seen at first from the side that takes the dye', () => {
 		/** Upright squares, each seen from the front or from behind. `at`: how far to the front it stands. */
 		const wall = (...sides: { size: number; back?: boolean; dyed?: boolean; at?: number }[]) =>
@@ -593,6 +606,12 @@ describe('the folder of the makers', () => {
 		const turn = (model: string) => ({ about: one.about, use: 'turn', model, axis: [0, 1, 0], at: [0, 0, 0], speed: 1, parts: [{ primitive: 0, triangles: [[0, 1]] }] });
 		expect((await read([one, turn(one.file)], new Map([[one.file, made.bytes]]))).problems).toEqual([]);
 		expect((await read([one, turn(FILE)], new Map([[one.file, made.bytes]]))).problems).toEqual([`turning parts for models of another release: 1 of 1, the first ${FILE}`]);
+	});
+	it('is refused if a view is that of a thing without a model', async () => {
+		const one = lineOf(made.bytes);
+		const view = (id: string) => ({ about: { type: 'item', id }, use: 'view', turn: 20, lift: 5 });
+		expect((await read([one, view(one.about.id)], new Map([[one.file, made.bytes]]))).problems).toEqual([]);
+		expect((await read([one, view(one.about.id), view('1')], new Map([[one.file, made.bytes]]))).problems).toEqual(['views of things without a model: 1 of 2, the first item|1']);
 	});
 	it('is refused if the light was made for models of another release', async () => {
 		const one = lineOf(made.bytes);

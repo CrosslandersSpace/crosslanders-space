@@ -59,7 +59,7 @@ const ASSETS = {
 	'assets-signs': ['signs'],
 	'assets-models': ['models', 'lamps', 'poses', 'skins', 'fills'],
 	'assets-motions': ['motions', 'faces'],
-	'assets-dyes': ['dyes', 'markings', 'flames', 'effects', 'turns', 'season'],
+	'assets-dyes': ['dyes', 'markings', 'flames', 'effects', 'turns', 'views', 'season'],
 	'assets-songs': ['scores', 'instruments', 'sounds']
 } as const satisfies Record<string, (keyof AssetIndex)[]>;
 export type AssetFile = keyof typeof ASSETS;

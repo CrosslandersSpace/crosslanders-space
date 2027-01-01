@@ -31,12 +31,12 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 	}, PATIENCE);
 
 	/** The page of the sample's lamp, with a red block in its place. The button for the cells is shown, as the sample does not say where they lie. */
-	const visit = async ({ box, held = null, cells = null, width = 900, dyed, dye }: { box?: Box; /** Only this side takes the dye. */ dyed?: 'front' | 'back'; dye?: readonly [number, number, number]; held?: Surface | null; cells?: Cells | null; width?: number } = {}) => {
+	const visit = async ({ box, held = null, cells = null, width = 900, dyed, dye, view }: { view?: Shown['view']; box?: Box; /** Only this side takes the dye. */ dyed?: 'front' | 'back'; dye?: readonly [number, number, number]; held?: Surface | null; cells?: Cells | null; width?: number } = {}) => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
 		if (box) {
 			const made = model([{ least: box[0], most: box[1], material: 0, colour: 0, ...(dyed && { only: dyed }) }, ...(dyed ? [{ least: box[0], most: box[1], material: 1, colour: 0, only: dyed === 'front' ? ('back' as const) : ('front' as const) }] : [])], [strip([[...RED]]), strip([[...RED]])]);
-			const change: Partial<Shown> = { held, cells, models: [{ path: '/invented/block', bytes: 1, places: [{ place: 'item', material: 0, dyes: ['1'] }], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { 1: { name: 'A dye with a name that is longer than a phone is wide', colors: [], accent: null, ...(dye && { path: `data:image/png;base64,${Buffer.from(strip(Array.from({ length: 16 }, () => [...dye] as [number, number, number]))).toString('base64')}`, pattern: null }) } } as never };
+			const change: Partial<Shown> = { held, cells, ...(view && { view }), models: [{ path: '/invented/block', bytes: 1, places: [{ place: 'item', material: 0, dyes: ['1'] }], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { 1: { name: 'A dye with a name that is longer than a phone is wide', colors: [], accent: null, ...(dye && { path: `data:image/png;base64,${Buffer.from(strip(Array.from({ length: 16 }, () => [...dye] as [number, number, number]))).toString('base64')}`, pattern: null }) } } as never };
 			await tab.send('Page.addScriptToEvaluateOnNewDocument', {
 				source: `(() => {
 					const real = fetch;
@@ -135,6 +135,31 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		expect(front.share).toBeGreaterThan(0.15);
 		// As bright too: the sun comes with it.
 		expect(behind.share).toBeGreaterThan(front.share * 0.97);
+	});
+	it.each<[string, { turn: number; lift: number }, Surface | null]>([['from behind', { turn: 200, lift: 12 }, null], ['from below', { turn: 312, lift: -27.5 }, 'ceiling'], ['on a wall', { turn: 20, lift: 26.57 }, 'wall'], ['a ceiling from above', { turn: 20, lift: 26.57 }, 'ceiling']])('opens as in its picture and comes back to that, whatever it is and wherever its dye is: %s', { timeout: PATIENCE }, async (_, view, held) => {
+		const box: Box = [[-0.5, -0.4, -0.3], [0.5, 0.4, 0.3]];
+		const tab = await visit({ box, held, dyed: 'back', view });
+		await open(tab);
+		const picture = await look(tab);
+		const wanted = `~${view.turn},${view.lift},1`;
+		expect(await tab.run(`${PLACE}.dataset.look`)).toContain(wanted);
+		// The thing stands so in the picture too: the corners of the one side that is seen, for it has no other ones, are where that camera has them.
+		const on = eye(picture, [0, 0, 0], Math.hypot(1, 0.8, 0.6) / 2, { ...START, ...view });
+		const rows = [-0.5, 0.5].flatMap((x) => [-0.4, 0.4].map((y) => on(x, y, Math.cos((view.turn * Math.PI) / 180) > 0 ? 0.3 : -0.3)[1]));
+		// In the shade as well as in the sun.
+		const seen = Array.from({ length: picture.height }, (_, y) => y).filter((y) => Array.from({ length: picture.width }, (_, x) => rgb(picture, x, y)).some(([r, g, b]) => r > 1.5 * g && r > 1.5 * b && r > 30));
+		expect([Math.abs(seen[0]! - Math.min(...rows)), Math.abs(seen.at(-1)! - Math.max(...rows))].map((off) => off < 4), `${seen[0]} to ${seen.at(-1)}, not ${Math.min(...rows)} to ${Math.max(...rows)}`).toEqual([true, true]);
+		await openMoves(tab);
+		await click(tab, `${PLACE}.querySelector('[data-step=left]')`);
+		await click(tab, `${PLACE}.querySelector('[data-step=up]')`);
+		expect(await tab.run(`${PLACE}.dataset.look`)).not.toContain(wanted);
+		await click(tab, `${PLACE}.querySelector('[data-step=reset]')`);
+		expect(await tab.run(`${PLACE}.dataset.look`)).toContain(wanted);
+		// Another dye leaves it where it is.
+		await tab.run(`((select) => { select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })); })(${PLACE}.querySelector('[data-part=places] select'))`);
+		expect(await tab.run(`${PLACE}.dataset.look`)).toContain(wanted);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
 	});
 	it('gives a ceiling its light on the side that is seen, and a thing that hangs the usual one', { timeout: PATIENCE }, async () => {
 		const redOf = async (box: Box) => {

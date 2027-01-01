@@ -22,7 +22,7 @@ vec3 ownAt() { return ownToGame(ownPoint * place.w + place.xyz) * 100.0; }
 `;
 const BY_PLACE = `${PLACE}
 /** 0 where the sheets for near things are seen, 1 where those for far ones are. */
-float ownFarAt(float away) { return clamp((away * 100.0 + blend.x) / blend.y, 0.0, 1.0); }
+float ownFarAt(float away) { return clamp(((away - beyond) * 100.0 + blend.x) / blend.y, 0.0, 1.0); }
 float ownFar() { return ownFarAt(vViewPosition.z); }
 /** Nothing that is shown is near enough, or far enough, for the one kind: then it is not looked up at all. The same for the whole picture, so that all is asked as before. */
 bool ownNoNear() { return ownFarAt(reach.x) >= 1.0; }

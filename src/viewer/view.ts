@@ -145,7 +145,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		if (swapButton) swapButton.hidden = (acting?.roles.length ?? 0) < 2;
 		// What is on the back is seen from behind.
 		const isBehind = !given && shown.models[0]?.covers.length === 1 && shown.models[0].covers[0] === 'back';
-		let start = person ? { ...START_PERSON, turn: acting?.view ?? START_PERSON.turn + (isBehind ? 180 : 0) } : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
+		let start: Pick<Look, 'turn' | 'lift' | 'near'> = shown.view ? { ...(person ? START_PERSON : START), ...shown.view } : person ? { ...START_PERSON, turn: acting?.view ?? START_PERSON.turn + (isBehind ? 180 : 0) } : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
 		let look: Look = { things: acting ? [] : [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: figureIn({ ...keptFigure(), ...avatarOf('reader') }, person) }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {
@@ -178,13 +178,15 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		place.querySelector('[data-part="views"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-		if (!given && !person && start === START && shown.held !== 'wall') {
-			// A wall takes its dye on one side only. Who chooses one sees it at once.
-			from.side = await stage.face(look, from, START);
-			start = { ...START, turn: START.turn + from.side };
-			look = { ...look, ...start };
+		/** From where the small pictures of its dyes are seen. */
+		let dyedFrom: Pick<Look, 'turn' | 'lift'> = start;
+		if (!given && !person && shown.held !== 'wall' && shown.held !== 'ceiling' && !shown.below) {
+			// A wall takes its dye on one side only, and who chooses one has to see it. The view itself stays that of its picture.
+			dyedFrom = { ...start, turn: start.turn + (await stage.face(look, from, start)) };
+			if (!shown.view) look = { ...look, ...(start = { ...start, ...dyedFrom }) };
 			if (signal.aborted) return;
 		}
+		from.turn = start.turn;
 		look = await stage.show(look, from);
 		start = { ...start, near: look.near };
 		if (signal.aborted) return;
@@ -482,7 +484,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 					select.dispatchEvent(new Event('change', { bubbles: true }));
 				},
 				form: () => look.things[0]!.model,
-				draw: (dye, to, until) => stage.sample(dyedIn(dye), from, 0, start, to, AbortSignal.any([signal, until])),
+				draw: (dye, to, until) => stage.sample(dyedIn(dye), from, 0, dyedFrom, to, AbortSignal.any([signal, until])),
 				tints: () => stage.tints(0, at, new Map(dyes.map((id) => [id, shown.dyes[id]!.path])))
 			};
 			place.addEventListener('model-dyes', (event) => (event as CustomEvent<(dyeing: Dyeing) => void>).detail(dyeing), { signal });

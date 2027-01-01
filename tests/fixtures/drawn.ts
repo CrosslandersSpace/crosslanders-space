@@ -76,8 +76,8 @@ export const click = async (tab: Tab, element: string, then = `'still' in ${CANV
 
 /** The camera of the viewer at the start, calculated here again. */
 export const eye = ({ width, height }: Picture, at: readonly [number, number, number], radius: number, start = START) => {
-	const camera = new PerspectiveCamera(30, width / height);
-	const [turn, lift, half] = [start.turn, start.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
+	const camera = new PerspectiveCamera(10, width / height);
+	const [turn, lift, half] = [start.turn, start.lift, 5].map((a) => (a * Math.PI) / 180) as [number, number, number];
 	const away = radius / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
 	const middle = new Vector3(...at);
 	camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);

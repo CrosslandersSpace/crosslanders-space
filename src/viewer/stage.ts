@@ -37,7 +37,7 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 }
 
 /** What a look is made of. */
-export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; effects?: Shown['effects']; seasons?: Shown['seasons']; /** What `face` said. */ side?: 0 | 180;
+export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; effects?: Shown['effects']; seasons?: Shown['seasons']; /** So far the first view is turned, if it is not the usual one. */ turn?: number;
 	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean;
 	/** The figure is what one wants to see, so it is as large as the place lets it be. */
 	filled?: boolean;
@@ -100,8 +100,9 @@ export type Part = { file: ModelFile; thing: Loaded; colours: { material: number
 type Flames = ReturnType<typeof OpenFlames>;
 type Particles = ReturnType<typeof OpenParticles>;
 type Body = { root: Group; skeleton: Skeleton };
-const FIELD = 30;
-const HALF = (FIELD * Math.PI) / 360;
+/** How much is seen, up and down, in degrees. A thing is seen as in its picture: from far away, and only that much. Figures that move or try something on are seen as somebody who stands nearer. */
+const FIELD = { thing: 10, figure: 30 };
+const tallOf = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
 
 /**
@@ -112,7 +113,14 @@ export function openStage(canvas: HTMLCanvasElement) {
 	// Throws without WebGL.
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
-	const camera = new PerspectiveCamera(FIELD, 1, 0.01, 200);
+	const camera = new PerspectiveCamera(FIELD.thing, 1, 0.01, 200);
+	/** Half of what is seen up and down, at a distance of 1. */
+	let tall = 0;
+	const lens = (degrees: number) => {
+		camera.fov = degrees;
+		tall = tallOf(degrees);
+	};
+	lens(FIELD.thing);
 	/** Where the colours of the seasons are. The same for all things of the site. */
 	let seasons: string | null = null;
 	const files = openFiles(() => seasons);
@@ -214,8 +222,6 @@ export function openStage(canvas: HTMLCanvasElement) {
 	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
 	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
 	let arrangement: Arrangement = { held: null, cells: null, beside: null, tone: null, below: false };
-	/** The first view is turned so far, and the figure with it. */
-	let side: 0 | 180 = 0;
 	/** What stands in the scene, and what stands there only to compare it with or to hold it. */
 	let worn: Part[] = [];
 	let wearer: Body | null = null;
@@ -272,8 +278,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const middle = same ? new Vector3(...same.middle) : inView.getCenter(new Vector3());
 		const size = inView.getSize(new Vector3());
 		const radius = same ? same.radius : Math.max(size.length() / 2, 0.05);
-		if (fills) return { middle, radius, away: awayAround(size.toArray(), Math.tan(HALF), aspect) };
-		return { middle, radius, away: radius / Math.sin(Math.atan(Math.tan(HALF) * Math.min(1, aspect))) };
+		if (fills) return { middle, radius, away: awayAround(size.toArray(), tall, aspect) };
+		return { middle, radius, away: radius / Math.sin(Math.atan(tall * Math.min(1, aspect))) };
 	}
 	/** The camera where a look has it, about a point: of all things, if nothing else is said. Says how far away it is. */
 	function aim(look: Look, aspect: number, about?: Vector3, moved: Shift = { x: 0, y: 0 }): number {
@@ -282,7 +288,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const away = all.away / look.near;
 		const turn = (look.turn * Math.PI) / 180;
 		const lift = (look.lift * Math.PI) / 180;
-		const half = away * Math.tan(HALF);
+		const half = away * tall;
 		const middle = (about ?? all.middle).clone();
 		middle.addScaledVector(new Vector3(Math.cos(turn), 0, -Math.sin(turn)), -moved.x * half);
 		middle.addScaledVector(new Vector3(-Math.sin(turn) * Math.sin(lift), Math.cos(lift), -Math.cos(turn) * Math.sin(lift)), -moved.y * half);
@@ -292,6 +298,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		camera.far = away + radius * 2;
 		camera.lookAt(middle);
 		camera.updateProjectionMatrix();
+		light.stand(away * (1 - tall / tallOf(FIELD.figure)));
 		return away;
 	}
 	/**
@@ -309,7 +316,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		// As large as the box of the figure lets it be: the view itself leaves room for turning.
 		const { min, max } = bounds;
 		const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Point => [x, y, z])));
-		const [aspect, tall] = [width / height, Math.tan(HALF)];
+		const aspect = width / height;
 		const near = whole(aspect).away / awayFrom(corners, whole(aspect).middle.toArray(), other, tall, tall * aspect);
 		aim({ ...other, near }, aspect);
 		setSun();
@@ -337,7 +344,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		// What hangs has no ground under it, but the figure beside it stands on one.
 		const floorAt = now.person || arrangement.beside ? 0 : back.parent ? null : bounds.min.y;
 		/** About a point of the screen, wherever it is seen from. */
-		const wide = (away / height) * 0.9;
+		const wide = ((away * tall) / height) * 3.36;
 		light.night(room.dark);
 		const lights = lamp?.of.lights ?? [];
 		const since = !room.calm && lights.some(({ waves }) => waves) ? performance.now() / 1000 : null;
@@ -423,7 +430,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const { min, max } = alone;
 		const points = now.person ? pointsOf(parts[which]!) : [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Point => [x, y, z])));
 		const middle = new Box3().setFromPoints(points.map((p) => new Vector3(...p))).getCenter(new Vector3());
-		const [aspect, tall] = [width / height, Math.tan(HALF)];
+		const aspect = width / height;
 		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
 		const near = whole(aspect).away / awayFrom(points, middle.toArray(), view, tall, tall * aspect);
@@ -516,6 +523,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		lamp = null;
 		stirring = false;
 		fills = false;
+		lens(FIELD.figure);
 		others = [];
 		worn = [];
 		wearer = null;
@@ -542,13 +550,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const { clientWidth: width, clientHeight: height } = canvas;
 		if (made !== from && width > 0 && height > 0) {
 			// As near as the whole movement lets it be from the first side.
-			const [aspect, tall] = [width / height, Math.tan(HALF) * ROOM];
+			const [aspect, high] = [width / height, tall * ROOM];
 			const all = whole(aspect);
-			sides = awayAt(reached, all.middle.toArray(), look.lift, tall, tall * aspect);
+			sides = awayAt(reached, all.middle.toArray(), look.lift, high, high * aspect);
 			look = turned({ ...look, near: all.away / awayBetween(sides, look.turn) }, {});
 		}
 		nearest = 1;
-		side = 0;
 		fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
 		shift = { x: 0, y: 0 };
 		reflected = null;
@@ -594,6 +601,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
 		bounds.makeEmpty();
 		fills = who !== null && from.filled === true;
+		lens(fills ? FIELD.figure : FIELD.thing);
 		if (who) bounds.copy(stand(who, stands, all.map((a) => a.thing), [0, 0]));
 		const tone = person?.skins.find((s) => s.id === look.person!.skin)?.rgb;
 		colour(all);
@@ -625,7 +633,6 @@ export function openStage(canvas: HTMLCanvasElement) {
 		going = who ? [] : turning;
 		stirring = all.some(({ thing }) => thing.sheets?.stirs || [...thing.materials.values()].some(({ material }) => isStirring(material)));
 		if (made !== from) [gone, blown, tired, slow, began, switched, stopped] = [0, 0, false, 0, performance.now(), null, null];
-		side = from.side ?? 0;
 		bounds.translate(new Vector3(0, up, 0));
 		alone.copy(bounds);
 		if (behind) {
@@ -654,7 +661,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 				else skin?.material.color.copy(skin.colour);
 				scene.add(group);
 			}
-			const around = stand(guest, stood, clothes, besideAt(boxed(inView), START.turn + side));
+			const around = stand(guest, stood, clothes, besideAt(boxed(inView), from.turn ?? START.turn));
 			bounds.union(around);
 			inView.union(around);
 		}
@@ -695,7 +702,6 @@ export function openStage(canvas: HTMLCanvasElement) {
 			piece.setFromPoints(points.map((p) => new Vector3(...p)));
 			const { clientWidth: width, clientHeight: height } = canvas;
 			if (width > 0 && height > 0) camera.aspect = width / height;
-			const tall = Math.tan(HALF);
 			// One size for all that covers the same part, and room to go around it. Only what is larger is seen from farther away.
 			const frame = part && frameOf(part);
 			const distance = frame ? Math.max(...awayAt([...frame.points, ...points], frame.middle, fitted.lift, tall * 1.06, tall * 1.06 * camera.aspect)) : awayFrom(points, piece.getCenter(new Vector3()).toArray(), fitted, tall, tall * camera.aspect);

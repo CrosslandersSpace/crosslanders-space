@@ -1,4 +1,5 @@
 import { SEASON_NAMES, type SeasonName } from '../season.ts';
+import { LIFT } from '../models/scene.ts';
 import { SONG_PARTS, type SongPart } from './songs.ts';
 import type { EntityRef } from './web.ts';
 
@@ -145,6 +146,10 @@ type Spans = { primitive: number; triangles: [from: number, to: number][] }[];
 export type Swinging = { axis: Point; at: Point; arc: number; often: number; uneven?: number; inside: boolean; parts: Spans };
 /** It has no file either. */
 export type TurnLine = Turning & { about: EntityRef; use: 'turn'; model: string };
+/** From where a thing is seen in its pictures, in degrees around it and above it: its 3D view begins there too. 0 and 0: straight from the front. */
+export type Facing = { turn: number; lift: number };
+/** One for a thing with all its forms. */
+export type ViewLine = Facing & { about: EntityRef; use: 'view' };
 type FlameFile = { file: string; media: 'image/webp'; bytes: number };
 /** How a flame is drawn: `bands` by how much of it is left, from the inside, with sRGB colours. Its parts are times the colour at the top and at the bottom. */
 export type Flame = {
@@ -270,7 +275,7 @@ export type MotionLine = File & {
 export type Sheet = { file: string; bytes: number; width: number; height: number };
 /** How the face of a head changes: for its `material` the sheet with all eyes, or mouths. The eyebrows are a model of their own: material 0 is the left one, 1 the right one. */
 export type FaceLine = { about: OfFigure; use: 'face'; model: string; eyes: Sheet & { material: number }; mouth: Sheet & { material: number }; brows: { file: string; bytes: number; left: Sheet; right: Sheet } };
-export type AnyLine = SeasonLine | SignLine | MotionLine | FaceLine | LampLine | TurnLine | FlameLine | ParticlesLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
+export type AnyLine = SeasonLine | SignLine | MotionLine | FaceLine | LampLine | TurnLine | ViewLine | FlameLine | ParticlesLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
@@ -434,6 +439,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'face') return problemOfFace(l, about);
 	if (l.use === 'light') return problemOfLamp(l, about);
 	if (l.use === 'turn') return problemOfTurning(l, about);
+	if (l.use === 'view') return typeof about.type !== 'string' || typeof about.id !== 'string' ? 'about' : !isNumber(l.turn, 0, 360) || l.turn === 360 ? 'turn' : !isNumber(l.lift, LIFT.least, LIFT.most) ? 'lift' : null;
 	if (l.use === 'flame') return problemOfFlame(l, about);
 	if (l.use === 'particles') return problemOfParticles(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
@@ -492,6 +498,8 @@ export type AssetIndex = {
 	lamps: Record<string, Lamp>;
 	/** By the file of the model too. */
 	turns: Record<string, Turning>;
+	/** By the thing, as `models`: from where it is seen at first. */
+	views: Record<string, Facing>;
 	flames: Partial<Record<FlameKind, Flame>>;
 	/** By their names. */
 	effects: Record<string, Effect>;
@@ -509,11 +517,11 @@ export type AssetIndex = {
 export type Motion = Pick<MotionLine, 'file' | 'bytes' | 'skeleton' | 'roles' | 'box' | 'lacks'> & { view: number | null };
 export type FaceOfHead = Pick<FaceLine, 'eyes' | 'mouth' | 'brows'>;
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null, only: null };
+export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, views: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null, only: null };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null, only: null };
+	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, views: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null, only: null };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
@@ -571,6 +579,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 			};
 		else if (line.use === 'motion') index.motions[line.about.id] = { file: line.file, bytes: line.bytes, skeleton: line.skeleton, roles: line.roles.map(({ at, turn }) => ({ at, turn })), box: line.box, view: line.view ?? null, lacks: line.lacks };
 		else if (line.use === 'turn') index.turns[line.model] = { axis: line.axis, at: line.at, speed: line.speed, parts: line.parts.map(({ primitive, triangles }) => ({ primitive, triangles })), ...(line.swing && { swing: line.swing }) };
+		else if (line.use === 'view') index.views[key] = { turn: line.turn, lift: line.lift };
 		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null, ...(line.glow && { glow: line.glow }) });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);

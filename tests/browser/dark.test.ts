@@ -289,9 +289,9 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		what.change.models![0]!.effects = [{ effect: 'cloud', when: 'always', at }, { effect: 'flight', when: 'always', at }];
 		const tab = await visit(what);
 		const picture = await look(tab);
-		const on = eye(picture, [0, 0.4, 0], 1);
+		const on = eye(picture, [0, 0.025, 0], Math.hypot(1, 1, 0.05) / 2);
 		const light = (y: number) => rgb(picture, ...(on(0, y, 0).map(Math.floor) as [number, number])).reduce((a, b) => a + b);
-		expect(light(0.66)).toBeGreaterThan(light(0.42) + 30);
+		expect(light(0.5)).toBeGreaterThan(light(0.3) + 200);
 		await press(tab, 'dark');
 		expect(points(await look(tab), green)).toBeGreaterThan(200);
 		expect(tab.complaints).toEqual([]);
@@ -327,7 +327,9 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const [without, near] = [await look(plain), await look(tab)];
 		const on = eye(near, [0, 0.025, 0], Math.hypot(1, 1, 0.05) / 2);
 		const corner = on(0.45, 0.05, 0.45).map(Math.floor) as [number, number];
-		expect(rgb(near, ...corner)).toEqual(rgb(without, ...corner));
+		expect(Math.abs(rgb(without, ...corner)[0] - rgb(without, 3, corner[1])[0])).toBeGreaterThan(20);
+		// The thing stands at the same place, with its lines and its shadow: below the smoke no point changes by more than what its glow reaches, two of 255.
+		for (let y = corner[1]; y < near.height; y++) for (let x = 0; x < near.width; x++) if (rgb(near, x, y).some((c, i) => Math.abs(c - rgb(without, x, y)[i]!) > 2)) expect.fail(`${x}, ${y}: ${rgb(near, x, y)}, not ${rgb(without, x, y)}`);
 		/** How far the middle of a row is from the colour of the page. */
 		const there = (picture: Picture, share: number) => Math.abs(rgb(picture, picture.width >> 1, Math.floor(picture.height * share)).reduce((a, b, i) => a + b - rgb(picture, 3, picture.height >> 1)[i]!, 0));
 		expect(there(near, 0.004)).toBeLessThan(20);

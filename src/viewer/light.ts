@@ -358,6 +358,8 @@ uniform sampler2D lightHere;
 uniform vec2 lightSize;
 /** How far away the nearest and the farthest of all things are, in metres. */
 uniform vec2 reach;
+/** So much of a distance does not count, in metres: see "stand". */
+uniform float beyond;
 uniform vec3 sunFrom;
 uniform vec3 upwards;
 uniform float night;
@@ -647,10 +649,11 @@ uniform sampler2D colours;
 uniform vec2 size;
 uniform float wide;
 uniform float reach;
+uniform float beyond;
 uniform bool asRead;
 const float NOWHERE = 1000000.0;
 /** How far away a point is, in centimetres, and the way it looks: behind everything there is nothing. */
-vec4 behind(vec2 by) { vec4 one = texture2D(shape, (gl_FragCoord.xy + by) / size); return one.a > 0.0 ? vec4(one.xyz, one.a * 100.0) : vec4(vec3(-1.0), NOWHERE); }
+vec4 behind(vec2 by) { vec4 one = texture2D(shape, (gl_FragCoord.xy + by) / size); return one.a > 0.0 ? vec4(one.xyz, (one.a - beyond) * 100.0) : vec4(vec3(-1.0), NOWHERE); }
 /** Four times this point without the four beside it. */
 vec4 against(vec4 here, float by) { return 4.0 * here - behind(vec2(by, 0.0)) - behind(vec2(-by, 0.0)) - behind(vec2(0.0, by)) - behind(vec2(0.0, -by)); }
 vec4 at(vec2 by) { return texture2D(shape, (gl_FragCoord.xy + by) / size); }
@@ -740,6 +743,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		lightSize: { value: new Vector2() },
 		sunFrom: { value: new Vector3() },
 		reach: { value: new Vector2() },
+		beyond: { value: 0 },
 		upwards: { value: new Vector3() },
 		night: { value: 0 },
 		spreadHere: { value: null as WebGLRenderTarget['texture'] | null },
@@ -798,7 +802,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	const ground = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floor);
 	ground.renderOrder = -1;
 	const eye = new OrthographicCamera();
-	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 }, asRead: { value: false } } });
+	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 }, beyond: uniforms.beyond, asRead: { value: false } } });
 	const sheet = new Mesh(new PlaneGeometry(2, 2), lines);
 	sheet.frustumCulled = false;
 	const over = new Scene().add(sheet);
@@ -1188,6 +1192,13 @@ void main() {
 		/** From the next drawing on: the moon instead of the sun. */
 		night(dark: boolean): void {
 			night = dark;
+		},
+		/**
+		 * From the next drawing on: lines and sheets, which the game draws by how far away something is, are those of somebody
+		 * who stands so many metres nearer. For a lens that sees little, and is the farther away for that.
+		 */
+		stand(nearer: number): void {
+			uniforms.beyond.value = nearer;
 		},
 		/** From the next drawing on: what moves by itself is where it is after so many seconds. null: at rest. */
 		moment(seconds: number | null): void {

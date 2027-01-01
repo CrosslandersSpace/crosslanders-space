@@ -1,4 +1,4 @@
-import type { Difference, DyePlace, Effect, Flame, FlameKind, Form, Lamp, Point, Shine, Turning } from '../contracts/assets.ts';
+import type { Difference, DyePlace, Effect, Facing, Flame, FlameKind, Form, Lamp, Point, Shine, Turning } from '../contracts/assets.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { Acting, Face } from './acting.ts';
 import type { Cells } from './footprint.ts';
@@ -43,6 +43,8 @@ export type Shown = {
 	id: string;
 	name: string;
 	models: Model[];
+	/** From where it is seen in its pictures. */
+	view?: Facing;
 	/** Every dye that a place can take, once. */
 	dyes: Record<string, Dyed & { name: string }>;
 	/** With these from the start: a dye is shown on something that takes it. */
@@ -83,7 +85,8 @@ export const otherSide = (look: Look): Look => {
 	const front = Math.cos(((look.turn - START_PERSON.turn) * Math.PI) / 180) >= 0;
 	return { ...look, ...START_PERSON, turn: START_PERSON.turn + (front ? 180 : 0) };
 };
-export const LIFT = { least: -20, most: 85 };
+/** As far as the pictures go: some things are seen from a little below. */
+export const LIFT = { least: -30, most: 85 };
 export const NEAR = { least: 0.5, most: 6 };
 const between = (n: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, n));
 

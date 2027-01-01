@@ -169,6 +169,7 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 		id,
 		name: nameOf(id),
 		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }), ...(m.skeleton === null && index.turns[m.file] && { turning: index.turns[m.file] }), ...(effects.get(m.file)?.length && { effects: effects.get(m.file)! }) })),
+		...(index.views[`item|${id}`] && { view: index.views[`item|${id}`] }),
 		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && !burning.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
 		...(playing.size > 0 && { effects: Object.fromEntries([...playing].map((name) => [name, { parts: index.effects[name]!.parts, pictures: Object.fromEntries(Object.entries(index.effects[name]!.pictures).map(([of, file]) => [of, assetPath(file)])) }])) }),
 		...(index.season && { seasons: assetPath({ file: index.season, media: 'application/json' }) }),

@@ -280,8 +280,8 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		// From the start its front and its top are in the sun, and its right side is not.
 		const cube = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5])]);
 		// Each face has its whole area in its one tone, but for the lines, which take at most 1.6 points along each edge.
-		const camera = new PerspectiveCamera(30, cube.size[0] / cube.size[1]);
-		const [turn, lift, half] = [START.turn, START.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
+		const camera = new PerspectiveCamera(10, cube.size[0] / cube.size[1]);
+		const [turn, lift, half] = [START.turn, START.lift, 5].map((a) => (a * Math.PI) / 180) as [number, number, number];
 		const away = Math.sqrt(0.75) / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
 		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away);
 		camera.lookAt(0, 0, 0);

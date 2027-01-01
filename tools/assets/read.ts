@@ -97,7 +97,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const asked = new Map<string, string>();
 	let table: SeasonTable | null = null;
 	const wanted = fine.flatMap(({ line, directory }) => {
-		if (line.use === 'skin' || line.use === 'no_model' || line.use === 'light' || line.use === 'turn') return [];
+		if (line.use === 'skin' || line.use === 'no_model' || line.use === 'light' || line.use === 'turn' || line.use === 'view') return [];
 		if (line.use === 'face') {
 			const { eyes, mouth, brows } = line;
 			const pictures = [eyes, mouth, brows.left, brows.right].map((sheet) => ({ ...sheet, media: 'image/png' as const }));
@@ -149,6 +149,8 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	if (strange.length > 0) problems.push(`light for models of another release: ${strange.length} of ${Object.keys(index.lamps).length}, the first ${strange[0]}`);
 	const turning = Object.keys(index.turns).filter((file) => !models.has(file));
 	if (turning.length > 0) problems.push(`turning parts for models of another release: ${turning.length} of ${Object.keys(index.turns).length}, the first ${turning[0]}`);
+	const seen = Object.keys(index.views).filter((key) => !index.models[key]);
+	if (seen.length > 0) problems.push(`views of things without a model: ${seen.length} of ${Object.keys(index.views).length}, the first ${seen[0]}`);
 	// A file that several things share is not the one of a thing that has another. Then the thing would have no light, and others one that is not theirs.
 	const filesOfThing = new Map<string, Set<string>>();
 	const keyOf = ({ type, id }: { type: string; id: string }) => `${type} ${id}`;

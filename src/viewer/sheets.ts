@@ -40,7 +40,7 @@ void main() {
 	if (behind > 0.0 && behind < vViewPosition.z) discard;
 	${body}
 }`;
-const CARD = fragmentOf('uniform vec3 tint;\nuniform float far;', 'gl_FragColor = vec4(tint * clamp(vViewPosition.z / far, 0.0, 1.0), 0.0);');
+const CARD = fragmentOf('uniform vec3 tint;\nuniform float far;\nuniform float beyond;', 'gl_FragColor = vec4(tint * clamp((vViewPosition.z - beyond) / far, 0.0, 1.0), 0.0);');
 const FOAM = fragmentOf(
 	`uniform sampler2D foam;
 uniform float often;
@@ -73,7 +73,7 @@ export async function openSheets(parts: Mesh[], texture: (number: number) => Pro
 	const own = new Group();
 	const ends: (() => void)[] = [];
 	const made: { material: ShaderMaterial; foam: { often: number; rise: number[] } | null }[] = [];
-	const common = { shape: { value: null as Texture | null }, size: { value: new Vector2() } };
+	const common = { shape: { value: null as Texture | null }, size: { value: new Vector2() }, beyond: { value: 0 } };
 	const box = new Box3();
 	for (const part of parts) {
 		box.expandByObject(part);
@@ -108,6 +108,7 @@ export async function openSheets(parts: Mesh[], texture: (number: number) => Pro
 		draw(renderer: WebGLRenderer, camera: PerspectiveCamera, shape: Texture, size: Vector2, light: Record<string, { value: unknown }>): void {
 			common.shape.value = shape;
 			common.size.value.copy(size);
+			common.beyond.value = light.beyond!.value as number;
 			for (const { material, foam } of made) {
 				if (!foam) continue;
 				// The same numbers as those of the things, so they need to be given only once.
