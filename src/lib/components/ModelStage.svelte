@@ -257,6 +257,8 @@
 	.more button {
 		grid-area: auto;
 		width: 100%;
+		/* Five share the row, also with letters twice as large on the smallest phone. */
+		min-width: 0;
 		border-radius: 1.2rem;
 		background: none;
 		box-shadow: none;

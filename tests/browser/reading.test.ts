@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { openModel } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -103,6 +104,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await screen(320);
 		await media(['prefers-color-scheme', 'light']);
 		await open(address);
+		// The 3D view comes by itself sooner or later, or not at all without a graphics card. Its buttons are always looked at.
+		if (await tab.run(`Boolean(document.querySelector('[data-model]'))`)) await openModel(tab);
 		const found: Record<string, string[]> = {};
 		const look = async (name: string, least = 43.5) => (found[name] = await tab.run<string[]>(`${LOOK}(${least})`));
 		await look('light');
