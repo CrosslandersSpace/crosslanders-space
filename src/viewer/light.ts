@@ -5,6 +5,7 @@ import {
 import type { Shining } from '../lib/models/outfit.ts';
 import { flowingOf, flowOf } from './flowing.ts';
 import { movementOf, movingOf } from './moving.ts';
+import { type Own, ownOf } from './own.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
@@ -254,7 +255,7 @@ export const shiningAt = (seconds: number, { more, often }: { more: number; ofte
 /** What a light is at a moment whose brightness comes and goes in `waves`, in parts of its middle. */
 export const wavingAt = (seconds: number, waves: [much: number, often: number][] = []): number => waves.reduce((all, [much, often]) => all * (1 + much * Math.sin(often * seconds)), 1);
 /** Whether something of this material changes with time. */
-export const isStirring = (material: Material): boolean => movingOf(material) !== undefined || flowingOf(material) !== undefined || ((material.userData as OwnLight).shines?.more ?? 0) > 0;
+export const isStirring = (material: Material): boolean => movingOf(material) !== undefined || flowingOf(material) !== undefined || (material.userData.ownPainted as Own | undefined)?.kind === 'pipes' || ((material.userData as OwnLight).shines?.more ?? 0) > 0;
 /** The parts of a program that lay it over the colour. The numbers are uniforms, so that few programs are needed. */
 function paintingOf(painted: Painted | undefined) {
 	const { layers = [], ink = null, up = false } = painted ?? {};
@@ -311,6 +312,8 @@ ${ink ? `uniform sampler2D inkMap;\nuniform vec3 inkSteps;\nuniform float inkEdg
 /** A light by day or by night. */
 const byTime = (of: keyof Around) => `(night > 0.0 ? ${vec(SEASON.night[of])} : ${vec(SEASON[of])})`;
 const HEAD = `
+#define SUN_TINT ${vec(times(1 / 1.7, SEASON.sun))}
+#define MOON_TINT ${vec(times(1 / 1.7, SEASON.night.sun))}
 uniform int phase;
 uniform mat4 toBeam;
 uniform float beamShare;
@@ -531,11 +534,18 @@ vec3 toSun = sunAbove ? upwards : normal;
 			alpha = 1.0;
 		} else if (shineSlots != 0 && ((shineSlots >> int(slotHere)) & 1) == 1) shining = shineTimes;
 	#endif
+	#ifdef USE_ALPHATEST
+		// What is cut is there or it is not.
+		alpha = 1.0;
+	#endif
 	if (asRead) times = max(times, shining);
 	// What the lamp itself has of it, on and off: less than all of it where it is off.
 	for (int i = 0; i < 4; i++) if (glows[i].x == slotHere) times = mix(glows[i].z, glows[i].y, lampOn) * shining;
 	vec3 falling = given * givenOff.x * times + (givenOff.y + own) * colour + struck(colour, metal, of.y, toSun, sunFrom, toEye, 1.0) * open * sunLight;
 	falling += edge.rgb * past(edge.a, 1.0 - facing);
+	#ifdef OWN_GLOW
+		falling += ownGlow;
+	#endif
 	falling += lampsOn(colour, metal, of.y, normal, toEye);
 	if (phase == 6) { gl_FragColor = vec4(spreads(falling), alpha); return; }
 	if (isSpread) falling += texture2D(spreadHere, gl_FragCoord.xy / lightSize).rgb;
@@ -550,7 +560,7 @@ vec3 toSun = sunAbove ? upwards : normal;
  * over each other, in this order. Where one ends the game leaves a thin black line.
  */
 const MARKS = `
-#if defined(USE_AOMAP) && defined(USE_MAP)
+#if defined(USE_AOMAP) && defined(USE_MAP) && !defined(OWN_GLOW)
 {
 	vec3 marks = texture2D(aoMap, vAoMapUv).rgb;
 	vec3 soft = max(fwidth(marks), vec3(0.004));
@@ -705,9 +715,18 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		const over = paintingOf(material.userData.painted);
 		const moved = movementOf(movingOf(material));
 		const flow = flowOf(flowingOf(material), vec(times(1 / 1.7, SEASON.sun)));
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), ownLightOf(material.userData), over.uniforms, moved.uniforms, flow.uniforms);
-		shader.vertexShader = shader.vertexShader.replace('void main() {', `${over.vertex.head}\n${moved.head}\n${flow.vertex.head}\nvoid main() {\n${over.vertex.body}\n${flow.vertex.body}`).replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${moved.body}`);
-		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\n${over.head}\n${flow.head}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}\n${over.body}\n${flow.body}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${flow.normal}`).replace('#include <opaque_fragment>', BODY.replace('if (phase == 6)', `${flow.light}\n\tif (phase == 6)`)).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
+		const own = ownOf(material.userData.ownPainted, uniforms.seconds);
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), ownLightOf(material.userData), over.uniforms, moved.uniforms, flow.uniforms, own.uniforms);
+		const before = (where: string, head: string) => [`#include <${where}>`, `#include <${where}>\n${head}`] as const;
+		shader.vertexShader = shader.vertexShader
+			.replace('void main() {', `${over.vertex.head}\n${moved.head}\n${flow.vertex.head}\n${own.vertex.head}\nvoid main() {\n${over.vertex.body}\n${flow.vertex.body}\n${own.vertex.body}`)
+			.replace(...before('skinning_vertex', moved.body));
+		shader.fragmentShader = shader.fragmentShader
+			.replace('void main() {', `${own.key && '#define OWN_GLOW'}\n${HEAD}\n${over.head}\n${flow.head}\n${own.head}\nvoid main() {`)
+			.replace(...before('map_fragment', `${MARKS}\n${own.colour}\n${over.body}\n${flow.body}`))
+			.replace(...before('normal_fragment_maps', `${flow.normal}\n${own.facing}`))
+			.replace('#include <opaque_fragment>', `${own.seen}\n${BODY.replace('if (phase == 6)', `${flow.light}\n\tif (phase == 6)`)}`)
+			.replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
 	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });
@@ -805,7 +824,7 @@ void main() {
 		ready.add(material);
 		material.onBeforeCompile = (shader) => patch(shader, material);
 		// Materials with other pictures over their colour have another program.
-		material.customProgramCacheKey = () => `${paintingOf(material.userData.painted).key} ${movementOf(movingOf(material)).key} ${flowOf(flowingOf(material), '').key}`;
+		material.customProgramCacheKey = () => [paintingOf(material.userData.painted), movementOf(movingOf(material)), flowOf(flowingOf(material), ''), ownOf(material.userData.ownPainted, uniforms.seconds)].map(({ key }) => key).join(' ');
 		material.needsUpdate = true;
 	};
 	/**

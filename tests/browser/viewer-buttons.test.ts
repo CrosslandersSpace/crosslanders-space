@@ -98,11 +98,11 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		const tab = await visit('/ja/items/2', [390, 760]);
 		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
 		// Nothing lies over the picture until they are asked for.
-		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button')].filter((b) => b.checkVisibility()).length`)).toBe(0);
+		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button, .zooms button')].filter((b) => b.checkVisibility()).length`)).toBe(0);
 		await openMoves(tab);
 		expect(await outOfSight(tab, `${PLACE}.querySelectorAll('.steps button')`)).toEqual([]);
 		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button')].map((b) => b.ariaLabel)`)).toEqual([m.left, m.right, m.up, m.down, m.aboutView]);
-		// What is used most is always in sight, and the way back once there is one.
+		// What is used most stands over the picture, and the way back once there is one.
 		const always = `[...${PLACE}.querySelectorAll('.zooms button')].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.ariaLabel)`;
 		expect(await tab.run(always)).toEqual([m.nearer, m.farther]);
 		const view = () => tab.run<string>(`${PLACE}.dataset.look.split('~')[1]`);
@@ -130,6 +130,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 
 	it('comes closer with a double click and goes back with another, and the right button moves the picture without turning it', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/ja/items/2', [1366, 768]);
+		await openMoves(tab);
 		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
 		const view = () => tab.run<string>(`${PLACE}.dataset.look.split('~')[1]`);
 		const start = await view();

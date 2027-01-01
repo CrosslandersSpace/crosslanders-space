@@ -408,6 +408,36 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		expect((await area([[0, 0, 0]], [[0, 0]], { up: true }))(first, shade)).toBeLessThan(none / 10);
 	});
 
+	it('calculates the colour of a material of its own kind from the pictures and numbers that come with it', { timeout: PATIENCE }, async () => {
+		const [wall, glass] = [[150, 110, 90], [77, 97, 145]] as const;
+		const light = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+		const times = (colour: readonly number[], by: number) => colour.map((c) => 255 * (1.055 * (light(c / 255) * by) ** (1 / 2.4) - 0.055));
+		const area = async (own: object) => {
+			const { bytes, box } = model([{ least: [-1, 0, -0.1], most: [1, 2, 0.1], material: 0, colour: 0, mark: 0 }], [strip([[...wall]])], 1, { own }, { sheet: strip([[51, 51, 51]]), width: 1, told: true });
+			const shown: Shown = { id: '2', name: 'Wall', models: [{ path: '/invented/wall', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
+			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/wall': Buffer.from(bytes).toString('base64') };
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
+			await show(tab);
+			const picture = await look(tab);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			const all = Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width)));
+			return (colour: readonly number[]) => {
+				const wanted = lit(colour.map((c) => c / 255) as [number, number, number]).map((c) => c * 255);
+				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 3)).length / all.length;
+			};
+		};
+		// Strokes: the sheet has 0.2 everywhere, so (0.2 + 0.5) * (0.2 + 0.3) of the colour is left.
+		const paper = await area({ kind: 'paper', uv: [1], plain: ['fine', 'marks'], pictures: { fine: 1, marks: 1 }, values: { often: 1, markColour: [0.3, 0.3, 0.3] } });
+		expect(paper(times(wall, 0.35))).toBeGreaterThan(0.05);
+		expect(paper(wall)).toBeLessThan(0.002);
+		// Glass has colours of its own, whatever the strip says.
+		const own = glass.map((c) => light(c / 255));
+		const pane = await area({ kind: 'glass', pictures: { mirror: 1 }, values: { first: own, second: own, sun: [0, 0, 0], moon: [0, 0, 0] } });
+		expect(pane(glass)).toBeGreaterThan(0.05);
+		expect(pane(wall)).toBeLessThan(0.002);
+	});
+
 	it('has the light on the side that is seen, also of a wall that is shown from behind', { timeout: PATIENCE }, async () => {
 		// Only its back takes the dye, so that is what one sees first.
 		const wall = (only: 'front' | 'back', material: number): Block => ({ least: [-1, 0, -0.1], most: [1, 2, 0.1], material, colour: 0, only });
