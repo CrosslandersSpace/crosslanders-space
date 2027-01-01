@@ -41,7 +41,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }] });
-		if (step) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let time = 0; performance.now = () => (time += ${step}); }` });
+		if (step) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let time = 0; performance.now = () => (time += ${step}); window.letPass = (ms) => void (time += ms); }` });
 		if (what) {
 			const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }], [strip([[120, 120, 120]])]);
 			const { change, bytes }: { change: Partial<Shown>; bytes: Uint8Array } = 'change' in what ? what : { bytes: made.bytes, change: { flames: { candle: FLAME }, models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp: what }] } };
@@ -238,7 +238,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	const yellow = (r: number, g: number, b: number) => r > 200 && r - b > 80 && g > 80;
 	const green = (r: number, g: number, b: number) => g > 150 && g - r > 80 && g - b > 80;
 
-	it('has fire of particles that moves while the lamp is on, and one still moment of it where motion is not wanted', { timeout: PATIENCE }, async () => {
+	it('has one still moment of its fire of particles where motion is not wanted, and none without the lamp', { timeout: PATIENCE }, async () => {
 		const calm = await visit(burns());
 		expect(points(await look(calm), yellow), 'by day').toBeGreaterThan(200);
 		await press(calm, 'dark');
@@ -251,17 +251,20 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		expect([points(out, yellow), points(out, green)]).toEqual([0, 0]);
 		expect(calm.complaints).toEqual([]);
 		await calm.close();
+	});
 
+	it('has fire of particles that moves while the lamp is on, and another for a moment when it goes out', { timeout: PATIENCE }, async () => {
 		const moving = await visit(burns(), false, 2);
 		await press(moving, 'dark');
 		const seen = new Set<number>();
 		for (let i = 0; i < 6; i++) seen.add(points(await look(moving), yellow));
 		expect(seen.size).toBeGreaterThan(1);
-		// The other effect is there for a moment only, and then the drawing rests.
+		// The other effect is there for a moment only, here a second, and then the drawing rests.
 		await click(moving, part('lamp'), 'true');
 		const after = await look(moving);
 		expect(points(after, green)).toBeGreaterThan(200);
 		expect(points(after, yellow)).toBe(0);
+		await moving.run('letPass(1000)');
 		for (let i = 0; i < 40 && points(await look(moving), green) > 0; i++) await moving.run('new Promise((done) => setTimeout(done, 300))');
 		expect(points(await look(moving), green)).toBe(0);
 		expect(moving.complaints).toEqual([]);
@@ -389,7 +392,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.close();
 	});
 
-	it('moves the points that say so by themselves, and lets a light of its own come and go, but not for who wants it calm', { timeout: PATIENCE }, async () => {
+	describe('what moves by itself', () => {
 		const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }, { least: [-0.1, 0.1, -0.1], most: [0.1, 0.5, 0.1], material: 1, colour: 0 }], [strip([[120, 120, 120]]), strip([[200, 40, 40], ...Array.from({ length: 15 }, (_, i): [number, number, number] => (i % 2 ? [250, 200, 200] : [90, 20, 20]))])]);
 		const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] };
 		/** The same file, whose second material says something more, with one number for each of its corners. */
@@ -432,12 +435,13 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 			await tab.close();
 			return most;
 		};
-		expect(await changes({}, false)).toBe(0);
 		const aside = { part_moves: { ripple: { ...ripple.moves.ripple, from: [0.5, 0, 0], way: [1, 0, 0] } } };
-		for (const extras of [sway, ripple, aside, shines, water, fire]) expect(await changes(extras, false), JSON.stringify(extras).slice(0, 20)).toBeGreaterThan(300);
+
+		it('stands still when nothing in the file moves', { timeout: PATIENCE }, async () => expect(await changes({}, false)).toBe(0));
+		it.each(Object.entries({ sway, ripple, aside, shines, water, fire }))('goes on by itself: %s', { timeout: PATIENCE }, async (_, extras) => expect(await changes(extras, false)).toBeGreaterThan(300));
 		// The blocks have only one row of places for their pictures, so foam is only seen to be drawn.
-		await changes(foam, false);
-		expect(await changes({ ...sway, ...shines, ...water }, true)).toBe(0);
+		it('draws foam', { timeout: PATIENCE }, async () => void (await changes(foam, false)));
+		it('stands still for who wants it calm', { timeout: PATIENCE }, async () => expect(await changes({ ...sway, ...shines, ...water }, true)).toBe(0));
 	});
 
 	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {
