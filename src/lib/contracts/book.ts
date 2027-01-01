@@ -113,13 +113,15 @@ export type BookSource = {
 	tiles: Partial<Record<BookKind, TilePicture[]>>;
 	/** On what the dyes of a section, or of a part of it, are shown: `things`, `rooms.wallpaper`. */
 	samples?: Record<string, string[]>;
+	/** Items of the release that nobody has met in the game: they are nowhere on the site. */
+	unseen?: string[];
 };
 
 const isOne = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,17}$/.test(value);
 const all = <T extends string>(list: readonly T[], value: unknown) => value === undefined || (Array.isArray(value) && value.every((v) => isOne(list, v)));
 /** What is wrong in a file, in words for who makes it. */
-export function bookProblems({ items, library, faces, tiles, samples, upgrades = [], makings = {} }: BookSource): string[] {
+export function bookProblems({ items, library, faces, tiles, samples, upgrades = [], makings = {}, unseen = [] }: BookSource): string[] {
 	const wrong: string[] = [];
 	const kinds = new Map<string, BookKind>();
 	for (const c of items) {
@@ -154,5 +156,6 @@ export function bookProblems({ items, library, faces, tiles, samples, upgrades =
 		const [section = '', part] = place.split('.');
 		if (!sectionsOf('dyes').includes(section) || (part !== undefined && !(PARTS as Record<string, readonly string[]>)[section]?.includes(part)) || !things.every((id) => kinds.has(id))) wrong.push(`samples ${place}`);
 	}
+	if (!Array.isArray(unseen) || !unseen.every((id) => isId(id) && !kinds.has(id))) wrong.push('unseen');
 	return wrong;
 }

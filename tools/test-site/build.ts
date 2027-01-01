@@ -21,6 +21,7 @@ import { withoutCovered } from '../assets/fewer.ts';
 import { readAssets, type Release } from '../assets/read.ts';
 import { NO_SERVER } from './no-server.ts';
 import { internalWords, leaksIn } from './leaks.ts';
+import { withoutUnseen } from './unseen.ts';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /** Ignored by Git: it has the data of the game. */
@@ -191,8 +192,10 @@ export async function readBook(folder: string): Promise<{ source: BookSource; fi
 }
 
 export async function buildSite({ directory, articles: file, assets: made, book: bound, out = OUT, built = false, say = () => {} }: Wanted) {
-	const { projection, texts, report } = await importPackage(directory);
-	if (!projection || !texts) throw new Refused(`the package is ${report.status}`);
+	const { projection: whole, texts, report } = await importPackage(directory);
+	if (!whole || !texts) throw new Refused(`the package is ${report.status}`);
+	const book = bound === undefined ? null : await readBook(bound);
+	const projection = withoutUnseen(whole, book?.source.unseen ?? []);
 
 	// Ordinary articles need no approval. The condition is that nothing in them is another thing in this release.
 	const articles = file === undefined ? [] : (JSON.parse(await readFile(file, 'utf8')) as Article[]);
@@ -202,7 +205,6 @@ export async function buildSite({ directory, articles: file, assets: made, book:
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
 	const assets = made === undefined ? null : withShortNames(withoutCovered(await readAssets(made, projection)));
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
-	const book = bound === undefined ? null : await readBook(bound);
 	const { files, parts } = await filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index, undefined, book?.source);
 	for (const locale of LOCALES) {
 		const name = wordsFile(locale);
@@ -210,7 +212,7 @@ export async function buildSite({ directory, articles: file, assets: made, book:
 	}
 	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release; ${assets.saved} pictures left out, because a model or a sharper small one stands in their place`);
 
-	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []], ['parts', parts]]), await internalWords(directory, projection), join(ROOT, 'src'));
+	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []], ['parts', parts]]), await internalWords(directory, whole), join(ROOT, 'src'));
 	if (found.length > 0) throw new Refused(`internal names in the files: ${found.slice(0, 20).join(', ')}`);
 	say(`${files.size} files of the release and ${parts.filter((p) => p.length > 0).length} parts of its names, no internal name in them`);
 
