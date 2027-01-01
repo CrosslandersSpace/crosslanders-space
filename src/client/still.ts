@@ -4,15 +4,26 @@
  */
 let isDown = false;
 const waiting = new Set<() => void>();
-const letGo = () =>
+let ending: ReturnType<typeof setTimeout> | undefined;
+const letGo = () => {
+	clearTimeout(ending);
 	// The click comes after the release and before this.
-	setTimeout(() => {
+	ending = setTimeout(() => {
 		isDown = false;
 		const all = [...waiting];
 		waiting.clear();
 		for (const draw of all) draw();
 	});
-addEventListener('pointerdown', () => (isDown = true), true);
+};
+addEventListener(
+	'pointerdown',
+	() => {
+		// On a slow device the end of the press before this one may still be to come. It would draw under the finger.
+		clearTimeout(ending);
+		isDown = true;
+	},
+	true
+);
 for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, letGo, true);
 addEventListener('blur', letGo);
 
