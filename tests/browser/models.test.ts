@@ -421,8 +421,9 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const { bytes, box } = model([{ least: [-1, 0, -0.1], most: [1, 2, 0.1], material: 0, colour: 0, mark: 0 }], [strip([[...wall]])], 1, extras, { sheet: strip([[51, 102, 0]]), width: 1, told: true });
 			const shown: Shown = { id: '2', name: 'Wall', models: [{ path: '/invented/wall', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null, ...(seasons && { seasons }) };
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/wall': Buffer.from(bytes).toString('base64'), '/invented/year': btoa(JSON.stringify(table)) };
-			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) }));
-			if (page) await tab.run(`document.documentElement.dataset.season = '${page}'`);
+			// As if the server had said it: before any script of the page runs.
+			const saying = page ? `;new MutationObserver((_, all) => { if (document.body) { document.documentElement.dataset.season = '${page}'; all.disconnect(); } }).observe(document, { childList: true, subtree: true });` : '';
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: PLAIN + answering(answers) + saying }));
 			await show(tab);
 			const picture = await look(tab);
 			expect(tab.complaints).toEqual([]);
