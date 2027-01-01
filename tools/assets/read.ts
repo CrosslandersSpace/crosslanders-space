@@ -125,6 +125,20 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	if (strange.length > 0) problems.push(`light for models of another release: ${strange.length} of ${Object.keys(index.lamps).length}, the first ${strange[0]}`);
 	const turning = Object.keys(index.turns).filter((file) => !models.has(file));
 	if (turning.length > 0) problems.push(`turning parts for models of another release: ${turning.length} of ${Object.keys(index.turns).length}, the first ${turning[0]}`);
+	// A file that several things share is not the one of a thing that has another. Then the thing would have no light, and others one that is not theirs.
+	const filesOfThing = new Map<string, Set<string>>();
+	const keyOf = ({ type, id }: { type: string; id: string }) => `${type} ${id}`;
+	for (const { line } of fine) {
+		if (line.use !== 'model') continue;
+		const own = filesOfThing.get(keyOf(line.about)) ?? new Set();
+		filesOfThing.set(keyOf(line.about), own.add(line.file));
+	}
+	for (const { line } of fine) {
+		if (line.use !== 'light' && line.use !== 'turn') continue;
+		const own = filesOfThing.get(keyOf(line.about));
+		// What no model has is told above.
+		if (own && models.has(line.model) && !own.has(line.model)) problems.push(`${line.use === 'light' ? 'light' : 'turning parts'} of ${keyOf(line.about)}: for ${line.model}, which is none of the models of this ${line.about.type}`);
+	}
 	const heads = Object.keys(index.faces).filter((file) => !models.has(file));
 	if (heads.length > 0) problems.push(`faces for models of another release: ${heads.length}, the first ${heads[0]}`);
 	const rest = index.poses.find((p) => p.id === 'rest')?.file;

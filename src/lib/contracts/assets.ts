@@ -158,7 +158,7 @@ export type Flame = {
 };
 export type FlameLine = Flame & { about: { type: 'effect'; id: string }; use: 'flame'; kind: FlameKind; stands_on_point: true };
 /** The pictures that each kind of particle is drawn with. */
-export const PICTURES_OF = { flame: ['flame', 'noise', 'gradient'], candle: ['flame', 'noise', 'gradient'], glow: ['glow'], flare: ['flare'], ring: ['ring'], flash: ['flash'], sparkle: ['sparkle'], wisp: ['wisp', 'bubbles'] } as const;
+export const PICTURES_OF = { flame: ['flame', 'noise', 'gradient'], candle: ['flame', 'noise', 'gradient'], glow: ['glow'], flare: ['flare'], ring: ['ring'], flash: ['flash'], sparkle: ['sparkle'], wisp: ['wisp', 'bubbles'], smoke: ['noise', 'noise_slopes', 'puff', 'glow'], thin_smoke: ['noise', 'noise_slopes', 'puff', 'glow'], streak: ['drop'], trail: ['circle'] } as const;
 export type Look = keyof typeof PICTURES_OF;
 /** Evenly spread values between two parts of a life. Beyond them the first and the last one hold. */
 export type Curve = { from: number; to: number; values: number[] };
@@ -180,9 +180,24 @@ export type Emitter = {
 	cone?: { speed: number; angle: number };
 	outward?: { speed: [number, number]; from: Point };
 	drag?: number;
+	/** Forces, which a heavier one follows less. `sway`: along a field of ways that repeats after `size` metres (see `FIELD`). `swirl`: around the upright axis of the effect. `pull`: back to its middle, from no farther than `within`. */
+	mass?: [number, number];
+	sway?: { much: number; size: number };
+	swirl?: number;
+	pull?: { much: number; within: number };
+	/** So much faster upwards with each picture of the game, 60 a second. */
+	push?: number;
+	/** They begin in an upright one around `start`. */
+	cylinder?: { radius: number; height: number };
+	/** They begin upwards, no more than `angle` degrees aside, the less aside the faster. */
+	jet?: { speed: [number, number]; angle: number };
+	/** Wider and higher by how fast it is now: `curve` of the share of `speed`, between the two numbers of each. */
+	stretch?: { speed: number; wide: [number, number]; high: [number, number]; curve: Curve };
 	/** As wide, and as high if that is another number. Times the curves, over their life or over `grows` seconds. */
 	wide: [number, number];
 	high?: [number, number];
+	/** Each of the two has a chance of its own. */
+	apart?: boolean;
 	grows?: number;
 	size_curve?: Curve;
 	wide_curve?: Curve;
@@ -192,12 +207,17 @@ export type Emitter = {
 	turn?: number;
 	/** Half of them the other way round. */
 	mirror?: boolean;
+	/** And half of them upside down. */
+	flip?: boolean;
 	/** Its height lies along its way. */
 	along_motion?: boolean;
 	/** It stands on its point. */
 	stands?: boolean;
 	/** It turns to the reader only around the upright axis. */
 	upright?: boolean;
+	/** It is no single picture but a band behind each particle of that part (its number), with a new point after each `every` seconds. `life`, `wide`: of its points. */
+	follows?: number;
+	every?: number;
 	colour: Point;
 	colour_curve?: Curve;
 	alpha?: number;
@@ -206,6 +226,8 @@ export type Emitter = {
 export const MOMENTS_OF = ['on', 'off', 'always'] as const;
 /** `when`: while the lamp is on, once after it is switched off, or always. It is at the flames of a lamp (`kind`) or at a point of some `things`, by their ids. */
 export type Effect = { when: (typeof MOMENTS_OF)[number]; kind?: FlameKind; things?: Record<string, Point>; parts: Emitter[]; pictures: Record<string, FlameFile> };
+/** The picture of an effect with a `sway`: layers of ways, upwards one after the other, side by side and then below each other. Red, green and blue are x, y and z (-1 to 1); in a layer x goes to the right and y down. */
+export const FIELD = { name: 'sway', wide: 32, beside: 8 } as const;
 export type ParticlesLine = Effect & { about: { type: 'effect'; id: string }; use: 'particles' };
 /** What of a movement the files do not have: a thing in the hands, effects around the figures, sound, the music of a dance. */
 export const LACKS = ['prop', 'effects', 'sound', 'music'] as const;
@@ -285,7 +307,7 @@ function problemOfParticles(l: Raw, about: Raw): string | null {
 	const things = l.things as Raw | undefined;
 	if ((l.kind === undefined) === (things === undefined) || (l.kind !== undefined && !isKind(l.kind)) || (things && !Object.values(things).every(isPoint))) return 'at';
 	const pictures = (l.pictures ?? {}) as Record<string, Raw>;
-	if (!Object.values(pictures).every((p) => isFile(p) && p.media === 'image/webp')) return 'pictures';
+	if (!listOf(Object.values(pictures), (p) => isFile(p) && p.media === 'image/webp')) return 'pictures';
 	const isRange = (v: unknown, least = 0) => Array.isArray(v) && v.length === 2 && v.every((n) => isNumber(n, least, 1000)) && (v[0] as number) <= (v[1] as number);
 	const maybe = (v: unknown, right: (v: unknown) => boolean) => v === undefined || right(v);
 	const isSome = (v: unknown) => isNumber(v, -1000, 1000);
@@ -298,7 +320,11 @@ function problemOfParticles(l: Raw, about: Raw): string | null {
 		[p.ball, p.rise, p.drag, p.turn, p.alpha].every((v) => maybe(v, isSome)) && maybe(p.grows, (v) => isNumber(v, 0.01, 60)) &&
 		[p.size_curve, p.wide_curve, p.high_curve, p.colour_curve, p.alpha_curve].every((v) => maybe(v, isCurve)) &&
 		maybe(p.cone, (v) => listOf([v], (c) => isNumber(c.speed) && isNumber(c.angle, 0, 180))) && maybe(p.outward, (v) => listOf([v], (o) => isRange(o.speed) && isPoint(o.from))) &&
-		[p.mirror, p.along_motion, p.stands, p.upright].every((v) => maybe(v, (b) => typeof b === 'boolean'));
+		maybe(p.mass, (v) => isRange(v, 0.01)) && [p.swirl, p.push].every((v) => maybe(v, isSome)) && maybe(p.sway, (v) => Boolean(pictures[FIELD.name]) && listOf([v], (s) => isNumber(s.much) && isNumber(s.size, 0.01))) &&
+		maybe(p.pull, (v) => listOf([v], (s) => isNumber(s.much) && isNumber(s.within))) && maybe(p.cylinder, (v) => listOf([v], (s) => isNumber(s.radius) && isNumber(s.height))) &&
+		maybe(p.jet, (v) => listOf([v], (s) => isRange(s.speed) && isNumber(s.angle, 0, 89))) && maybe(p.stretch, (v) => listOf([v], (s) => isNumber(s.speed, 0.01) && isRange(s.wide) && isRange(s.high) && isCurve(s.curve))) &&
+		(p.look === 'trail') === (p.follows !== undefined) && (p.follows === undefined) === (p.every === undefined) && maybe(p.every, (v) => isNumber(v, 0.01, 1)) && maybe(p.follows, (v) => { const before = (l.parts as Raw[])[v as number]; return before?.life != null && before.follows === undefined; }) &&
+		[p.mirror, p.flip, p.apart, p.along_motion, p.stands, p.upright].every((v) => maybe(v, (b) => typeof b === 'boolean'));
 	return listOf(l.parts, isPart, 12) && (l.parts as Raw[]).length > 0 ? null : 'parts';
 }
 function problemOfTurning(l: Raw, about: Raw): string | null {

@@ -328,7 +328,8 @@ vec3 graded(vec3 falling) {
 	return clamp(sRGBTransferOETF(vec4(max(back, 0.0), 1.0)).rgb, 0.0, 1.0);
 }
 `;
-const HEAD = `
+/** What the programs need for the light. Their `vViewPosition`: to the eye. */
+export const HEAD = `
 #define SUN_TINT ${vec(times(1 / 1.7, SEASON.sun))}
 #define MOON_TINT ${vec(times(1 / 1.7, SEASON.night.sun))}
 uniform int phase;
@@ -341,6 +342,8 @@ uniform float contactHigh;
 uniform sampler2D beamDepth;
 uniform sampler2D lightHere;
 uniform vec2 lightSize;
+/** How far away the nearest and the farthest of all things are, in metres. */
+uniform vec2 reach;
 uniform vec3 sunFrom;
 uniform vec3 upwards;
 uniform float night;
@@ -495,6 +498,12 @@ float around(vec3 to) {
 }
 #endif
 `;
+/** What a plain colour shows of all light, where nothing stands in its way: for what is no part of a thing. `facing`: as the camera sees it. */
+export const LIT = `
+vec3 litHere(vec3 colour, vec3 facing) {
+	vec3 toEye = normalize(vViewPosition);
+	return colour * (${byTime('horizon')} + (night > 0.0 ? 0.0 : ${n(EVEN)})) + struck(colour, 0.0, 0.0, facing, sunFrom, toEye, 1.0) * ${byTime('sun')} + lampsOn(colour, 0.0, 0.0, facing, toEye) + (placed > 0 ? placedOn(colour, facing) : vec3(0.0));
+}`;
 const BODY = `
 if (phase == 0) { gl_FragColor = vec4(normal, vViewPosition.z); return; }
 if (phase == 4) { gl_FragColor = vec4(toned(diffuseColor.rgb, vec3(1.0 + own + givenOff.y)), 1.0); return; }
@@ -693,7 +702,7 @@ export type Placed = { at: Vector3; colour: Color; radius: number; along?: { to:
 /** `on`: how much of the lamps, 0 to 1. Those after the first `LAMPS` are left out. */
 export type Lamps = { on: number; lamps: Lamp[]; placed?: Placed[] };
 /** Something before the things that is light by itself and hides a part of what is behind it. It draws both, premultiplied, into what the renderer is set to. */
-export type Burning = { draw(renderer: WebGLRenderer, camera: PerspectiveCamera, shape: Texture, size: Vector2): void };
+export type Burning = { draw(renderer: WebGLRenderer, camera: PerspectiveCamera, shape: Texture, size: Vector2, light: Record<string, { value: unknown }>): void };
 /** The colour of the page behind a thing by day, in sRGB. Only how strongly a light before it is graded depends on it. */
 const PAGE = [0.87, 0.89, 0.93] as const;
 /** A column of the strip of a material that is so many times as bright, on and off. */
@@ -716,6 +725,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		lightHere: { value: null as WebGLRenderTarget['texture'] | null },
 		lightSize: { value: new Vector2() },
 		sunFrom: { value: new Vector3() },
+		reach: { value: new Vector2() },
 		upwards: { value: new Vector3() },
 		night: { value: 0 },
 		spreadHere: { value: null as WebGLRenderTarget['texture'] | null },
@@ -969,6 +979,9 @@ void main() {
 		uniforms.beamLift.value = (radius / map) * 5;
 		uniforms.beamSlack.value = 1.5 / map;
 		camera.updateMatrixWorld();
+		const away = -middle.clone().applyMatrix4(camera.matrixWorldInverse).z;
+		// What moves goes a little beyond the box.
+		uniforms.reach.value.set(away - radius * 1.5, away + radius * 1.5);
 		// Only around the upright axis: up stays up.
 		const ahead = new Vector3().setFromMatrixColumn(camera.matrixWorld, 2);
 		const turn = new Matrix4().makeRotationY(Math.atan2(ahead.x, ahead.z));
@@ -1002,7 +1015,8 @@ void main() {
 			uniforms.phase.value = phase;
 			// What is drawn into must not be read at the same time, not even by a part of the program that is not run.
 			uniforms.beamDepth.value = phase === 2 ? shadows.depthTexture : null;
-			uniforms.lightHere.value = null;
+			// For the light of the sun the way that each point looks, where that is much work to find out.
+			uniforms.lightHere.value = phase === 2 ? shape.texture : null;
 			uniforms.spreadHere.value = null;
 			renderer.setRenderTarget(where);
 			if (fresh) renderer.clear();
@@ -1026,7 +1040,8 @@ void main() {
 		begin();
 		for (const material of solid) material.blending = NoBlending;
 		into(shape, 0, camera, true);
-		into(colours, 4, camera, true);
+		// The lines of the game need no colours.
+		if (!uniforms.asRead.value) into(colours, 4, camera, true);
 		into(light, 1, camera, true);
 		if (floorAt !== null) {
 			const wide = bounds.getSize(new Vector3());
@@ -1095,7 +1110,7 @@ void main() {
 				into(things, 7);
 				renderer.setRenderTarget(fire);
 				renderer.clear();
-				burning!.draw(renderer, camera as PerspectiveCamera, shape.texture, size);
+				burning!.draw(renderer, camera as PerspectiveCamera, shape.texture, size, uniforms);
 				Object.assign(fires.uniforms, { things: { value: things.texture }, fire: { value: fire.texture }, spreadHere: { value: null } });
 				fires.uniforms.gathers!.value = true;
 				fires.blending = NoBlending;

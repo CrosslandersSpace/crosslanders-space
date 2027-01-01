@@ -19,7 +19,11 @@ const BY_PLACE = `
 vec3 ownToGame(vec3 v) { return vec3(v.z, -v.x, v.y); }
 vec3 ownAt() { return ownToGame(ownPoint * place.w + place.xyz) * 100.0; }
 /** 0 where the sheets for near things are seen, 1 where those for far ones are. */
-float ownFar() { return clamp((vViewPosition.z * 100.0 + blend.x) / blend.y, 0.0, 1.0); }
+float ownFarAt(float away) { return clamp((away * 100.0 + blend.x) / blend.y, 0.0, 1.0); }
+float ownFar() { return ownFarAt(vViewPosition.z); }
+/** Nothing that is shown is near enough, or far enough, for the one kind: then it is not looked up at all. The same for the whole picture, so that all is asked as before. */
+bool ownNoNear() { return ownFarAt(reach.x) >= 1.0; }
+bool ownNoFar() { return ownFarAt(reach.y) <= 0.0; }
 vec3 ownBump(sampler2D from, vec2 at) { vec2 xy = texture2D(from, at).rg * 2.0 - 1.0; return vec3(-xy, sqrt(max(1.0 - dot(xy, xy), 0.0))); }
 `;
 const BARK = `
@@ -88,14 +92,20 @@ const KINDS = {
 		colour: `{
 	vec3 at = ownAt();
 	vec2 on = vec2(at.x + at.y, at.z);
-	vec3 near = mix(colours[1], colours[0], texture2D(mask0, on / sizes.x).rgb);
-	near = mix(colours[2], near, texture2D(mask1, on / sizes.y).rgb);
-	near = mix(colours[3], near, texture2D(mask2, on / sizes.z).rgb);
-	diffuseColor.rgb = mix(near, mix(colours[1], colours[0], texture2D(mask3, on / sizes.w).rgb), ownFar());
+	vec3 near = vec3(0.0), far = vec3(0.0);
+	if (!ownNoNear()) {
+		near = mix(colours[1], colours[0], texture2D(mask0, on / sizes.x).rgb);
+		near = mix(colours[2], near, texture2D(mask1, on / sizes.y).rgb);
+		near = mix(colours[3], near, texture2D(mask2, on / sizes.z).rgb);
+	}
+	if (!ownNoFar()) far = mix(colours[1], colours[0], texture2D(mask3, on / sizes.w).rgb);
+	diffuseColor.rgb = mix(near, far, ownFar());
 }`,
 		facing: `{
 	vec3 at = ownAt(), up = ownToGame(normalize(ownLooks));
-	vec3 bent = normalize(mix(ownThree(near, at / bumps.x, up), ownThree(far, at / bumps.y, up), ownFar()));
+	vec3 bentNear = ownNoNear() ? vec3(0.0) : ownThree(near, at / bumps.x, up);
+	vec3 bentFar = ownNoFar() ? vec3(0.0) : ownThree(far, at / bumps.y, up);
+	vec3 bent = normalize(mix(bentNear, bentFar, ownFar()));
 	${TURN}
 }`
 	},
@@ -118,7 +128,9 @@ const KINDS = {
 		facing: `{
 	vec3 at = ownAt(), up = ownToGame(normalize(ownLooks));
 	vec2 on = vec2(at.x + at.y, at.z);
-	vec3 bent = mix(ownSides(near, on / bumps.x, up), ownSides(far, on / bumps.y, up), ownFar());
+	vec3 bentNear = ownNoNear() ? vec3(0.0) : ownSides(near, on / bumps.x, up);
+	vec3 bentFar = ownNoFar() ? vec3(0.0) : ownSides(far, on / bumps.y, up);
+	vec3 bent = mix(bentNear, bentFar, ownFar());
 	bent = normalize(mix(bent, up, smoothstep(0.5, 0.7, abs(up.z))));
 	${TURN}
 }`
@@ -203,8 +215,10 @@ export function ownOf(own: Own | undefined, time: { value: number }) {
 			body: ['ownPoint = position;', 'ownLooks = normal;', ...sets.map(({ set, name }) => `${name} = uv${set > 0 ? set : ''};`)].join('\n')
 		},
 		head: `${lines.join('\n')}\n${sets.map(({ name }) => `varying vec2 ${name};`).join('\n')}\n${code.head ?? ''}`,
-		colour: code.colour ?? '',
-		facing: code.facing ?? '',
-		seen: code.seen ?? ''
+		// Only in the passes that show a colour. For the sun the way a point looks is known already: see `into` in light.ts.
+		colour: code.colour ? `if (phase > 2 && phase != 5) ${code.colour.startsWith('{') ? code.colour : `{ ${code.colour} }`}` : '',
+		facing: code.facing ? `if (phase == 2) normal = texture2D(lightHere, gl_FragCoord.xy / lightSize).xyz;
+else if (phase == 0 || phase == 3 || phase > 5) ${code.facing}` : '',
+		seen: code.seen ? `if (phase > 2 && phase != 5) ${code.seen}` : ''
 	};
 }

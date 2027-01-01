@@ -268,6 +268,30 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await moving.close();
 	});
 
+	it('has smoke that is lighter on the side of the light, and bands behind what flies', { timeout: PATIENCE }, async () => {
+		const svg = (inner: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128">${inner}</svg>`)}`;
+		const all = (colour: string) => svg(`<rect width="256" height="128" fill="${colour}"/>`);
+		// A ball: red goes from left to right, green from the bottom to the top.
+		const ball = svg('<linearGradient id="x"><stop stop-color="#000"/><stop offset="1" stop-color="#f00"/></linearGradient><linearGradient id="y" x2="0" y2="1"><stop stop-color="#0f0"/><stop offset="1" stop-color="#000"/></linearGradient><rect width="256" height="128" fill="url(#x)"/><rect width="256" height="128" fill="url(#y)" style="mix-blend-mode:screen"/>');
+		const one = { life: null, wide: [0.5, 0.5] as [number, number], colour: [1, 1, 1] as Point };
+		const what = burns({ flames: [] });
+		const at: Point[] = [[0, 0, 0]];
+		what.change.effects = {
+			cloud: { pictures: { noise: white, noise_slopes: all('#808080'), puff: ball, glow: white }, parts: [{ ...one, look: 'thin_smoke', spawn: [{ at: 0, count: 1 }], start: [0, 0.5, 0] }] },
+			flight: { pictures: { drop: white, circle: white, sway: all('#ff8080') }, parts: [{ ...one, look: 'streak', spawn: [{ rate: 5 }], life: [1, 1], start: [-0.4, 0.1, 0], up: [1, 1], wide: [0.01, 0.01], sway: { much: 0.1, size: 1 }, colour: [0, 4, 0] }, { ...one, look: 'trail', spawn: [], start: [0, 0, 0], life: [0.9, 0.9], wide: [0.05, 0.05], colour: [0, 4, 0], alpha: 1, follows: 0, every: 0.05 }] }
+		};
+		what.change.models![0]!.effects = [{ effect: 'cloud', when: 'always', at }, { effect: 'flight', when: 'always', at }];
+		const tab = await visit(what);
+		const picture = await look(tab);
+		const on = eye(picture, [0, 0.4, 0], 1);
+		const light = (y: number) => rgb(picture, ...(on(0, y, 0).map(Math.floor) as [number, number])).reduce((a, b) => a + b);
+		expect(light(0.66)).toBeGreaterThan(light(0.42) + 30);
+		await press(tab, 'dark');
+		expect(points(await look(tab), green)).toBeGreaterThan(200);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it('has lights of the thing itself, which get weaker with the distance and shine only where they are turned', { timeout: PATIENCE }, async () => {
 		const light = { at: [0, 0.6, 0] as Point, colour: [1, 1, 1] as Point, strength: 1, radius: 3 };
 		const shown = async (placed?: Lamp['placed']) => {

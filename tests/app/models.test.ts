@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine, type Emitter } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
-import { birthsOf, curveAt, lengthOf, particlesOf, reachOf } from '../../src/viewer/particles.ts';
+import { bandsOf, birthsOf, curveAt, type Field, lengthOf, particlesOf, reachOf, wayAt, wentTo } from '../../src/viewer/particles.ts';
 import { rippled, swayed } from '../../src/viewer/moving.ts';
 import { parted, swungAt } from '../../src/viewer/turning.ts';
 import { LIFT, NEAR, otherSide, readLook, START, START_BELOW, START_PERSON, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
@@ -99,6 +99,12 @@ describe('the line of a file', () => {
 		expect([burning, { ...burning, when: 'always', kind: undefined, things: { 2: [0, 1, 0] } }, { ...burning, parts: [{ ...part, spawn: [{ at: 0, count: 1 }], life: null }] }].map(problemOfLine)).toEqual([null, null, null]);
 		expect([{ when: 'soon' }, { kind: 'spark' }, { things: { 2: [0, 1, 0] } }, { about: line.about }, { pictures: { flame: PICTURES.flame } }, { pictures: { ...PICTURES, noise: { ...PICTURES.noise, media: 'image/png' } } }, { parts: [] }].map((change) => problemOfLine({ ...burning, ...change }))).toEqual(['when', 'at', 'at', 'about', 'parts', 'pictures', 'parts']);
 		for (const wrong of [{ look: 'toString' }, { spawn: [{ rate: 500 }] }, { spawn: [{ at: 0, every: 1, count: 1 }] }, { life: null }, { life: [1, 60] }, { wide: [2, 1] }, { start: [0] }, { size_curve: { from: 1, to: 0, values: [1] } }, { cone: { speed: 1 } }, { stands: 1 }]) expect(problemOfLine({ ...burning, parts: [{ ...part, ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
+		// Bands, and what sways.
+		const streaks = { ...burning, pictures: { ...PICTURES, sway: PICTURES.noise, circle: PICTURES.noise }, parts: [{ ...part, sway: { much: 1, size: 2 }, mass: [1, 2], swirl: 1, pull: { much: 1, within: 2 }, push: 0.1, cylinder: { radius: 1, height: 2 }, jet: { speed: [1, 2], angle: 3 }, stretch: { speed: 5, wide: [1, 2], high: [1, 2], curve: { from: 0, to: 1, values: [0, 1] } }, apart: true, flip: true }, { ...part, look: 'trail', follows: 0, every: 0.1 }] };
+		expect(problemOfLine(streaks)).toBeNull();
+		expect(problemOfLine({ ...streaks, pictures: { ...streaks.pictures, sway: undefined } })).toBe('pictures');
+		for (const wrong of [{ follows: 1 }, { follows: 5 }, { follows: undefined }, { every: undefined }, { every: 0 }, { look: 'flame' }]) expect(problemOfLine({ ...streaks, parts: [streaks.parts[0], { ...streaks.parts[1], ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
+		for (const wrong of [{ mass: [0, 1] }, { sway: { much: 1, size: 0 } }, { jet: { speed: [1, 2], angle: 90 } }, { pull: { much: 1 } }, { stretch: { speed: 1 } }, { flip: 1 }]) expect(problemOfLine({ ...streaks, parts: [{ ...streaks.parts[0], ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
 		const { index } = indexOf([burning as never], () => []);
 		expect(index.effects).toEqual({ hearth: { when: 'on', kind: 'candle', parts: [part], pictures: PICTURES } });
 	});
@@ -213,6 +219,57 @@ describe('what an effect is made of', () => {
 		const [away, cone] = [at({ outward: { speed: [1, 1], from: [0, 0, 0] } }), at({ cone: { speed: 2, angle: 0 } })];
 		expect([away.at[1], cone.at[1]]).toEqual([expect.closeTo(1.5), expect.closeTo(2)]);
 		for (const { at: [x, y, z] } of particlesOf({ ...part, ball: 0.3, spawn: [{ at: 0, count: 50 }] }, 0, 0)) expect(Math.hypot(x, y - 1, z)).toBeLessThanOrEqual(0.3);
+	});
+	const going = { begin: [1, 0, 0] as [number, number, number], speed: [0, 2, 0] as [number, number, number], age: 0.505, mass: 2, drift: 0, field: null };
+	const near = (at: number[]) => at.map((n) => expect.closeTo(n, 1));
+	/** A field that goes the same way everywhere. */
+	const even: Field = { wide: 2, ways: Float32Array.from({ length: 24 }, (_, i) => (i % 3 === 0 ? 1 : 0)) };
+	it('is followed in small steps where forces act, which comes to the same as the formula where there is one', () => {
+		const rising = wentTo({ ...part, rise: 2 }, going);
+		const stepped = wentTo({ ...part, rise: 2 }, going, 0.1);
+		expect(stepped.at).toEqual(near(rising.at));
+		expect(stepped.speed).toEqual(near(rising.speed));
+		expect(stepped.trace).toHaveLength(6);
+		expect(stepped.trace[0]).toEqual([1, 0, 0]);
+		// 0.1 faster with each of 60 pictures a second is 6 more in a second.
+		expect(wentTo({ ...part, push: 0.1 }, { ...going, speed: [0, 0, 0] }).speed[1]).toBeCloseTo(3.03);
+		// The heavier, the less.
+		const sway = { ...part, sway: { much: 4, size: 1 } };
+		expect([2, 4].map((mass) => wentTo(sway, { ...going, mass, field: even }).speed[0])).toEqual([expect.closeTo(1.01), expect.closeTo(0.505)]);
+		// Around the upright axis, and back to the middle, from near only.
+		expect(wentTo({ ...part, swirl: 2 }, { ...going, speed: [0, 0, 0] }).speed[2]).toBeGreaterThan(0.4);
+		expect([2, 0.5].map((within) => Math.sign(wentTo({ ...part, pull: { much: 5, within } }, { ...going, speed: [0, 0, 0] }).speed[0]))).toEqual([-1, 0]);
+	});
+	it('sways between the places of its field, which repeats', () => {
+		const field: Field = { wide: 2, ways: new Float32Array(24) };
+		field.ways[3] = 1;
+		expect([0, 0.25, 0.5, 0.75, 1.5, -0.5].map((x) => wayAt(field, [x, 0, 0])[0])).toEqual([0, 0.5, 1, 0.5, 1, 1].map((n) => expect.closeTo(n)));
+		expect(wayAt(even, [0.3, 0.9, 7.7])).toEqual([expect.closeTo(1), 0, 0]);
+	});
+	it('begins in a cylinder and in a jet, and is longer the faster it is', () => {
+		const many = { ...part, spawn: [{ at: 0, count: 60 }], start: [0, 0, 0] as [number, number, number], cylinder: { radius: 0.5, height: 4 } };
+		const places = particlesOf(many, 0, 0).map((p) => p.at);
+		expect(Math.max(...places.map(([x, , z]) => Math.hypot(x, z)))).toBeLessThanOrEqual(0.5);
+		expect(Math.max(...places.map(([, y]) => Math.abs(y)))).toBeGreaterThan(1);
+		for (const { speed } of particlesOf({ ...many, jet: { speed: [10, 20], angle: 5 } }, 0, 0)) {
+			expect(Math.hypot(speed[0], speed[2])).toBeLessThanOrEqual(speed[1] * Math.tan((5 * Math.PI) / 180) + 1e-9);
+			expect(speed[1]).toBeLessThanOrEqual(20);
+		}
+		const long = (speed: number) => particlesOf({ ...part, wide: [1, 1], up: [speed, speed], stretch: { speed: 10, wide: [1, 0.5], high: [1, 3], curve: { from: 0, to: 1, values: [0, 1] } } }, 0.5, 0)[0]!;
+		expect([0, 5, 30].map((speed) => [long(speed).wide, long(speed).high])).toEqual([[1, 1], [0.75, 2], [0.5, 3]]);
+		const [same, apart] = [false, true].map((apart) => particlesOf({ ...part, wide: [0, 1], high: [0, 1], apart }, 0.5, 0));
+		expect([same!.every((p) => p.wide === p.high), apart!.every((p) => p.wide === p.high)]).toEqual([true, false]);
+		expect(new Set(particlesOf({ ...many, flip: true }, 0.5, 0).map((p) => Math.sign(p.high)))).toEqual(new Set([1, -1]));
+	});
+	it('has bands behind it, whose last points go first', () => {
+		const flying = { ...part, life: [2, 2] as [number, number], up: [3, 3] as [number, number], spawn: [{ at: 0, count: 1 }] };
+		const band: Emitter = { look: 'trail', spawn: [], life: [0.5, 0.5], start: [0, 0, 0], wide: [0.1, 0.2], colour: [1, 1, 1], follows: 0, every: 0.1 };
+		const pieces = bandsOf(band, particlesOf(flying, 1.05, 0, null, 0.1));
+		// Points of the first 1.05 seconds that stay (1 - f) * 0.5 seconds each: those from 0.8 on.
+		expect(pieces.map((p) => p.at[1])).toEqual([3.55, 3.85].map((y) => expect.closeTo(y + 0, 0)));
+		expect(pieces.map((p) => [p.chance, p.age])).toEqual([[0, 0.5], [0.5, 1]]);
+		expect(pieces[0]!.ends![1]! * pieces[0]!.wide).toBeCloseTo(pieces[1]!.ends![0]! * pieces[1]!.wide);
+		expect(bandsOf(band, particlesOf(flying, 2.5, 0, null, 0.1))).toEqual([]);
 	});
 	it('ends, or goes on', () => {
 		expect(lengthOf({ parts: [part, { ...part, spawn: [{ rate: 9, after: 1, lasts: 2 }] }] })).toBe(5);
@@ -502,6 +559,15 @@ describe('the folder of the makers', () => {
 		const light = (model: string) => ({ about: one.about, use: 'light', model, switch: false, fade: null, glow: [{ material: 0, slot: 0, on: 5, off: 5 }] });
 		expect((await read([one, light(one.file)], new Map([[one.file, made.bytes]]))).problems).toEqual([]);
 		expect((await read([one, light(one.file), light(FILE)], new Map([[one.file, made.bytes]]))).problems).toEqual([`light for models of another release: 1 of 2, the first ${FILE}`]);
+	});
+	it('is refused if the light or the turning parts of a thing are for the model of another thing', async () => {
+		const [one, other] = [lineOf(made.bytes), lineOf(model([{ least: [0, 0, 0], most: [1, 2, 1], material: 0, colour: 0 }], [strip([[9, 9, 9]])]).bytes, '1')];
+		const files = new Map([[one.file, made.bytes], [other.file, model([{ least: [0, 0, 0], most: [1, 2, 1], material: 0, colour: 0 }], [strip([[9, 9, 9]])]).bytes]]);
+		const light = { about: one.about, use: 'light', model: other.file, switch: false, fade: null, glow: [] };
+		const turn = { about: one.about, use: 'turn', model: other.file, axis: [0, 1, 0], at: [0, 0, 0], speed: 1, parts: [{ primitive: 0, triangles: [[0, 1]] }] };
+		expect((await read([one, other, light, turn], files)).problems).toEqual([`light of item 2: for ${other.file}, which is none of the models of this item`, `turning parts of item 2: for ${other.file}, which is none of the models of this item`]);
+		// Two things with the same file are right, and so is a thing with several.
+		expect((await read([one, other, { ...other, about: one.about, variant: 1 }, light, turn], files)).problems).toEqual([]);
 	});
 });
 
