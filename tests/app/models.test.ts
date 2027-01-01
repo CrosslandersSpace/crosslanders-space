@@ -3,9 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
+import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine, type Emitter } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
+import { birthsOf, curveAt, lengthOf, particlesOf, reachOf } from '../../src/viewer/particles.ts';
 import { rippled, swayed } from '../../src/viewer/moving.ts';
 import { parted, swungAt } from '../../src/viewer/turning.ts';
 import { LIFT, NEAR, otherSide, readLook, START, START_BELOW, START_PERSON, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
@@ -82,6 +83,24 @@ describe('the line of a file', () => {
 		expect(index.lamps[FILE]!.lights).toEqual([{ at: [0, 1, 0], colour: [1, 0.9, 0.5], strength: 1, radius: 2.5, exponent: 1 }]);
 		expect(Object.keys(index.flames.candle!)).not.toContain('about');
 	});
+	const placed = [{ at: [0, 1, 0], colour: [1, 0.5, 0], strength: 8, radius: 3, spot: { direction: [0, -1, 0], inner: 20, outer: 30 }, on: { strength: [[0.2, 0], [0.9, 8]], colour: [[0, [1, 1, 1]]] } }];
+	it('of a lamp may have lights of the thing itself', () => {
+		expect(problemOfLine({ ...lamp, placed })).toBeNull();
+		expect(indexOf([{ ...lamp, placed } as never], () => []).index.lamps[FILE]!.placed).toEqual(placed);
+		expect(indexOf([lamp as never], () => []).index.lamps[FILE]).not.toHaveProperty('placed');
+		for (const wrong of [{ at: [0, 1] }, { radius: 0 }, { strength: -1 }, { spot: { direction: [0, 0, 0], inner: 1, outer: 2 } }, { spot: { direction: [0, 1, 0] } }, { on: { strength: [] } }]) expect(problemOfLine({ ...lamp, placed: [{ ...placed[0], ...wrong }] })).toBe('placed');
+		expect(problemOfLine({ ...lamp, placed: [placed[0], placed[0], placed[0]] })).toBe('placed');
+	});
+	const PICTURES = { flame: { file: FILE, media: 'image/webp', bytes: 9 }, noise: { file: FILE, media: 'image/webp', bytes: 9 }, gradient: { file: FILE, media: 'image/webp', bytes: 9 } };
+	const part = { look: 'flame', spawn: [{ rate: 5 }], life: [1, 2], start: [0, 0, 0], colour: [1, 1, 1], wide: [0.2, 0.4] };
+	const burning = { about: { type: 'effect', id: 'hearth' }, use: 'particles', when: 'on', kind: 'candle', pictures: PICTURES, parts: [part] };
+	it('of particles is known, and refused where a phone could not draw them', () => {
+		expect([burning, { ...burning, when: 'always', kind: undefined, things: { 2: [0, 1, 0] } }, { ...burning, parts: [{ ...part, spawn: [{ at: 0, count: 1 }], life: null }] }].map(problemOfLine)).toEqual([null, null, null]);
+		expect([{ when: 'soon' }, { kind: 'spark' }, { things: { 2: [0, 1, 0] } }, { about: line.about }, { pictures: { flame: PICTURES.flame } }, { pictures: { ...PICTURES, noise: { ...PICTURES.noise, media: 'image/png' } } }, { parts: [] }].map((change) => problemOfLine({ ...burning, ...change }))).toEqual(['when', 'at', 'at', 'about', 'parts', 'pictures', 'parts']);
+		for (const wrong of [{ look: 'toString' }, { spawn: [{ rate: 500 }] }, { spawn: [{ at: 0, every: 1, count: 1 }] }, { life: null }, { life: [1, 60] }, { wide: [2, 1] }, { start: [0] }, { size_curve: { from: 1, to: 0, values: [1] } }, { cone: { speed: 1 } }, { stands: 1 }]) expect(problemOfLine({ ...burning, parts: [{ ...part, ...wrong }] }), JSON.stringify(wrong)).toBe('parts');
+		const { index } = indexOf([burning as never], () => []);
+		expect(index.effects).toEqual({ hearth: { when: 'on', kind: 'candle', parts: [part], pictures: PICTURES } });
+	});
 	const turning = { about: line.about, use: 'turn', model: FILE, axis: [0, 0, 1], at: [0, 1, 0], speed: -0.4, parts: [{ primitive: 1, triangles: [[0, 3], [5, 9]] }], size: [1, 1, 1] };
 	it('of turning parts is known, and refused where nothing could turn', () => {
 		expect(problemOfLine(turning)).toBeNull();
@@ -151,6 +170,69 @@ describe('the address of a file', () => {
 		expect(readPlace('ab', `${FILE}.glb`)).toEqual({ file: FILE, media: 'model/gltf-binary' });
 	});
 	it.each([['cd', `${FILE}.glb`], ['ab', `${FILE}.html`], ['ab', 'assets.jsonl'], ['a', `${FILE}.glb`], ['ab', `${FILE}.GLB`]])('is nothing else: %s/%s', (folder, name) => expect(readPlace(folder, name)).toBeNull());
+});
+
+describe('what an effect is made of', () => {
+	const part: Emitter = { look: 'glow', spawn: [{ at: 0, count: 4 }], life: [1, 2], start: [0, 1, 0], wide: [0.2, 0.4], colour: [1, 0.5, 0], alpha: 1 };
+	const times = (spawn: Emitter['spawn'][number], seconds: number, back = Infinity) => [...birthsOf(spawn, seconds, back)].map(([at]) => Number(at.toFixed(3)));
+	it('begins when it is said to', () => {
+		expect(times({ at: 1, count: 2 }, 0.9)).toEqual([]);
+		expect(times({ at: 1, count: 2 }, 1)).toEqual([1, 1]);
+		expect(times({ every: 2, count: 1 }, 5)).toEqual([0, 2, 4]);
+		expect(times({ every: 2, count: 1 }, 5, 1.5)).toEqual([4]);
+		expect(times({ rate: 2 }, 1.2)).toEqual([0.5, 1]);
+		expect(times({ rate: 2, after: 1, lasts: 1 }, 9)).toEqual([1.5, 2]);
+		expect(times({ rate: 2, lasts: 1, pause: 3 }, 5, 4.5)).toEqual([1, 4.5, 5]);
+		// Long after the beginning there are as many as ever, and no more work.
+		expect(times({ rate: 10 }, 1e6, 1)).toHaveLength(10);
+	});
+	it('follows its curves, which hold at both ends', () => {
+		const curve = { from: 0.2, to: 0.6, values: [0, 1, 3] };
+		expect([0, 0.3, 0.4, 0.5, 1].map((at) => curveAt(curve, at))).toEqual([0, expect.closeTo(0.5), expect.closeTo(1), expect.closeTo(2), 3]);
+		expect(curveAt({ from: 0, to: 1, values: [7] }, 0.5)).toBe(7);
+	});
+	it('is the same at the same moment, and every one of it lives its own time', () => {
+		expect(particlesOf(part, 0.5, 3)).toEqual(particlesOf(part, 0.5, 3));
+		expect(particlesOf(part, 0.5, 3)).not.toEqual(particlesOf(part, 0.5, 4));
+		expect([0.5, 2].map((at) => particlesOf(part, at, 3).length)).toEqual([4, 0]);
+		const sizes = particlesOf(part, 0.5, 3).map((p) => p.wide);
+		expect(new Set(sizes).size).toBe(4);
+		expect(sizes.every((n) => n >= 0.2 && n <= 0.4)).toBe(true);
+		expect(particlesOf({ ...part, life: null, spawn: [{ at: 0, count: 1 }] }, 99, 0)).toHaveLength(1);
+	});
+	it('goes its way: up, faster with its rise, and less far where it is held back', () => {
+		const at = (change: Partial<Emitter>, seconds = 0.5) => particlesOf({ ...part, ...change }, seconds, 0)[0]!;
+		expect(at({ up: [2, 2] }).at).toEqual([0, expect.closeTo(2), 0]);
+		expect(at({ rise: 2 }).at[1]).toBeCloseTo(1.25);
+		expect(at({ rise: 2 }).speed[1]).toBeCloseTo(1);
+		expect(at({ up: [2, 2], drag: 3 }).at[1]).toBeCloseTo(1 + (2 * (1 - Math.exp(-1.5))) / 3);
+		expect(at({ turned: [90, 90], turn: 180 }).turned).toBeCloseTo(Math.PI);
+		const [away, cone] = [at({ outward: { speed: [1, 1], from: [0, 0, 0] } }), at({ cone: { speed: 2, angle: 0 } })];
+		expect([away.at[1], cone.at[1]]).toEqual([expect.closeTo(1.5), expect.closeTo(2)]);
+		for (const { at: [x, y, z] } of particlesOf({ ...part, ball: 0.3, spawn: [{ at: 0, count: 50 }] }, 0, 0)) expect(Math.hypot(x, y - 1, z)).toBeLessThanOrEqual(0.3);
+	});
+	it('ends, or goes on', () => {
+		expect(lengthOf({ parts: [part, { ...part, spawn: [{ rate: 9, after: 1, lasts: 2 }] }] })).toBe(5);
+		for (const spawn of [{ rate: 9 }, { every: 1, count: 1 }, { rate: 9, lasts: 1, pause: 1 }]) expect(lengthOf({ parts: [{ ...part, spawn: [spawn] }] })).toBe(Infinity);
+	});
+	it('takes the room of its flames, not of its sparks', () => {
+		expect(reachOf({ parts: [{ ...part, look: 'flare' }] })).toBeNull();
+		expect(reachOf({ parts: [{ ...part, look: 'flame', life: null, spawn: [{ at: 0, count: 1 }], wide: [0.4, 0.4], high: [1, 1] }] })).toEqual([[-0.2, 0.5, -0.2], [0.2, 1.5, 0.2]]);
+	});
+	it('comes with the thing it is at, and takes the place of the single flame', async () => {
+		const file = { file: FILE, media: 'image/webp', bytes: 9 };
+		const before = await sampleAssets.index();
+		const [model] = before.models['item|2']!;
+		const give = (effects: object, flames: object = {}) => sampleReader.read((source) => readShown(source, { ...sampleAssets, index: async () => ({ ...before, effects, flames, lamps: { ...before.lamps, [model!.file]: { switch: true, fade: null, glow: [], lights: [], flames: [{ kind: 'candle', at: [0, 1, 0] }] } } }) as never }, '2', 'en'));
+		const flat = { shape: file, noise: file, bands: [], top: [1, 1, 1], bottom: [1, 1, 1], noise_scale: 1, size: [1, 1], erode: 1, speed: 1 };
+		const shown = (await give({ hearth: { when: 'on', kind: 'candle', parts: [part], pictures: { glow: file } }, dust: { when: 'always', things: { 2: [1, 0, 0] }, parts: [part], pictures: { glow: file } }, other: { when: 'always', things: { 3: [1, 0, 0] }, parts: [part], pictures: { glow: file } } }, { candle: flat }))!;
+		expect(shown.models[0]!.effects).toEqual([{ effect: 'hearth', when: 'on', at: [[0, 1, 0]] }, { effect: 'dust', when: 'always', at: [[1, 0, 0]] }]);
+		expect(Object.keys(shown.effects!)).toEqual(['hearth', 'dust']);
+		expect(shown.effects!.hearth!.pictures.glow).toBe(assetPath(file as never));
+		expect(shown.flames?.candle).toBeUndefined();
+		const old = (await give({}, { candle: flat }))!;
+		expect([old.flames?.candle === undefined, 'effects' in old, 'effects' in old.models[0]!]).toEqual([false, false, false]);
+	});
 });
 
 describe('giving out a file', () => {

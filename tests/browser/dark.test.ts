@@ -217,6 +217,78 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await slow.close();
 	});
 
+	/** A yellow flame that stays, and a green one for a moment when the lamp goes out. */
+	const burns = (change: Partial<Lamp> = {}): { change: Partial<Shown>; bytes: Uint8Array } => {
+		const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }], [strip([[120, 120, 120]])]);
+		const part = { life: null, start: [0, 0.2, 0] as Point, wide: [0.4, 0.4] as [number, number], alpha: 1, spawn: [{ at: 0, count: 1 }] };
+		const lamp: Lamp = { switch: true, fade: null, glow: [], lights: [], flames: [{ kind: 'candle', at: [0, 0.05, 0] }], ...change };
+		const at: Point[] = [[0, 0.05, 0]];
+		return {
+			bytes: made.bytes,
+			change: {
+				effects: {
+					hearth: { pictures: { flame: white, noise: halves, gradient: `data:image/png;base64,${Buffer.from(strip([[255, 160, 20]])).toString('base64')}` }, parts: [{ ...part, look: 'flame', colour: [1, 1, 1] }] },
+					embers: { pictures: { ring: white }, parts: [{ ...part, look: 'ring', colour: [0, 4, 0], life: [1, 1] }] }
+				},
+				models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp, effects: [{ effect: 'hearth', when: 'on', at }, { effect: 'embers', when: 'off', at }] }]
+			}
+		};
+	};
+	const points = ({ points: of }: Picture, right: (r: number, g: number, b: number) => boolean) => of.reduce((sum, _, i) => (i % 4 === 0 && right(of[i]!, of[i + 1]!, of[i + 2]!) ? sum + 1 : sum), 0);
+	const yellow = (r: number, g: number, b: number) => r > 200 && r - b > 80 && g > 80;
+	const green = (r: number, g: number, b: number) => g > 150 && g - r > 80 && g - b > 80;
+
+	it('has fire of particles that moves while the lamp is on, and one still moment of it where motion is not wanted', { timeout: PATIENCE }, async () => {
+		const calm = await visit(burns());
+		expect(points(await look(calm), yellow), 'by day').toBeGreaterThan(200);
+		await press(calm, 'dark');
+		const [first, second] = [await look(calm), await look(calm)];
+		expect(points(first, yellow)).toBeGreaterThan(200);
+		expect(second.points.every((n, i) => Math.abs(n - first.points[i]!) <= 1)).toBe(true);
+		expect(rgb(first, first.width >> 1, 3)).toEqual(ROOM);
+		await press(calm, 'lamp');
+		const out = await look(calm);
+		expect([points(out, yellow), points(out, green)]).toEqual([0, 0]);
+		expect(calm.complaints).toEqual([]);
+		await calm.close();
+
+		const moving = await visit(burns(), false, 2);
+		await press(moving, 'dark');
+		const seen = new Set<number>();
+		for (let i = 0; i < 6; i++) seen.add(points(await look(moving), yellow));
+		expect(seen.size).toBeGreaterThan(1);
+		// The other effect is there for a moment only, and then the drawing rests.
+		await click(moving, part('lamp'), 'true');
+		const after = await look(moving);
+		expect(points(after, green)).toBeGreaterThan(200);
+		expect(points(after, yellow)).toBe(0);
+		for (let i = 0; i < 40 && points(await look(moving), green) > 0; i++) await moving.run('new Promise((done) => setTimeout(done, 300))');
+		expect(points(await look(moving), green)).toBe(0);
+		expect(moving.complaints).toEqual([]);
+		await moving.close();
+	});
+
+	it('has lights of the thing itself, which get weaker with the distance and shine only where they are turned', { timeout: PATIENCE }, async () => {
+		const light = { at: [0, 0.6, 0] as Point, colour: [1, 1, 1] as Point, strength: 1, radius: 3 };
+		const shown = async (placed?: Lamp['placed']) => {
+			const what = burns({ flames: [], ...(placed && { placed }) });
+			const tab = await visit({ ...what, change: { models: what.change.models!.map((m) => ({ ...m, effects: undefined })) } });
+			await press(tab, 'dark');
+			const picture = await look(tab);
+			const on = eye(picture, [0, 0.025, 0], Math.hypot(1, 1, 0.05) / 2);
+			const at = (x: number) => rgb(picture, ...(on(x, 0.05, 0).map(Math.floor) as [number, number])).reduce((a, b) => a + b);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			return [at(0.05), at(0.42)] as const;
+		};
+		const [none, point, spot, away] = [await shown(), await shown([light]), await shown([{ ...light, spot: { direction: [0, -1, 0], inner: 10, outer: 15 } }]), await shown([{ ...light, spot: { direction: [0, 1, 0], inner: 10, outer: 15 } }])];
+		expect(point[0]).toBeGreaterThan(point[1]);
+		expect(point[1]).toBeGreaterThan(none[1] + 20);
+		// What spreads from the lit places reaches the others, a little.
+		const share = (one: readonly [number, number], i: 0 | 1) => (one[i] - none[i]) / (point[i] - none[i]);
+		expect([share(spot, 0) > 0.9, share(spot, 1) < 0.2, Math.abs(share(away, 0)) < 0.05], `${[none, point, spot, away].join(' / ')}`).toEqual([true, true, true]);
+	});
+
 	it('keeps bright what glows by itself, by day too, and a plain dye takes that away', { timeout: PATIENCE }, async () => {
 		// Two halves side by side: the columns 0 and 1 of the strip, and a third one with the pattern.
 		const third = (i: number) => ({ least: [-0.6 + i * 0.4, 0, -0.5] as Point, most: [-0.2 + i * 0.4, 0.05, 0.5] as Point, material: i === 2 ? 1 : 0, colour: i === 2 ? 0 : i });

@@ -127,6 +127,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 	let stopped: number | null = null;
 	/** Where what burns is now, and whether it goes on. */
 	function burnt(): { times: Times; goesOn: boolean; since: number | null } {
+		// The clock is asked only where something needs it.
+		if (particles.none() && !lamp?.of.placed?.some(({ on }) => on)) return { times: { always: null, on: null, off: null }, goesOn: false, since: null };
 		const clock = performance.now();
 		const gone = (from: number) => (clock - from) / 1000;
 		const since = room.calm || switched === null ? null : gone(switched);

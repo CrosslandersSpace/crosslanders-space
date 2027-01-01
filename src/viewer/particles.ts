@@ -262,6 +262,7 @@ export function openParticles(picture: (path: string) => Promise<Texture>) {
 		},
 		/** Something of it can be seen at the moment that was said last. */
 		any: () => playing.some(({ now }) => now.length > 0),
+		none: () => playing.length === 0,
 		/** That goes on by itself. `off`: and for so many seconds after it was switched off. */
 		has: (when: PlacedEffect['when']) => playing.some((one) => one.when === when),
 		goesOut: () => goesOut,
