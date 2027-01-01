@@ -162,6 +162,8 @@ describe.runIf(process.env.TEST_BROWSER)('the gestures', () => {
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		await model3d(tab);
 		expect(await tab.run(`[document.querySelector('[data-part=look]'), ...document.querySelectorAll('[data-part=look] button')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).map((e) => e.outerHTML.slice(0, 200))`)).toEqual([]);
+		// In the book one comes nearer without opening anything first.
+		expect(await tab.run(`document.querySelector('[data-part=look] [data-step=nearer]').checkVisibility()`)).toBe(true);
 		await tab.close();
 	});
 	it.each([['a wide screen', 1536, 730], ['a phone', 390, 760]] as const)('says in the details on %s that the way to it is open, and not how many one can carry', { timeout: PATIENCE }, async (_, width, height) => {

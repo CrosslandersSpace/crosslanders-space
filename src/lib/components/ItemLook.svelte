@@ -279,6 +279,8 @@
 		}
 		/* A model comes by itself, and who wears it is chosen with the other rare things. */
 		.look .model [data-part='close'],
+		/* On a screen of its own nothing lies over the picture before one asks for it. */
+		[data-screen] .look .model:not(:has(.rest[open])) .zooms,
 		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .measure, .bar) {
 			display: none;
 		}
