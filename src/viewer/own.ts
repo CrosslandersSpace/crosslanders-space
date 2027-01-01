@@ -1,5 +1,6 @@
 import type { Texture } from 'three';
-import { Vector2, Vector3, Vector4 } from 'three';
+import { SRGBColorSpace, Vector2, Vector3, Vector4 } from 'three';
+import type { Program } from './light.ts';
 
 /**
  * What the shaders of some materials do beyond a strip of colours, layers and lines (glTF `extras.own`, made by
@@ -8,11 +9,11 @@ import { Vector2, Vector3, Vector4 } from 'three';
  * plus the first three is its place in metres. The game counts from its world, a piece here from its own origin.
  */
 type Value = number | number[] | number[][];
-export type Own = { kind: OwnKind; uv: number[]; pictures: Record<string, Texture>; values: Record<string, Value> };
-export type OwnKind = keyof typeof KINDS;
+/** `pictures`: textures by their number in the file. `plain`: those whose numbers are no colours. */
+export type Own = { kind: keyof typeof KINDS; uv?: number[]; plain?: string[]; pictures?: Record<string, number>; values: Record<string, Value>; /** And the picture that a material of the file, by its number, has just now: that of a dye, if it wears one. */ maps?: Record<string, number> };
 
 /** `head`: functions. `colour`: after the colour of the strip, changes `diffuseColor.rgb`. `facing`: changes `normal`. `seen`: when the way a point looks is known, changes `diffuseColor.rgb` and `ownGlow`, which is light of its own. */
-type Code = { head?: string; colour?: string; facing?: string; seen?: string };
+type Code = { head?: string; colour?: string; facing?: string; seen?: string; stirs?: true };
 
 /** Places in centimetres along the axes of the game: x to the front, y to the right, z up. */
 const PLACE = `
@@ -152,15 +153,60 @@ const KINDS = {
 	ownGlow += night > 0.0 ? moon * MOON_TINT : vec3(0.0);
 }`
 	},
-	/** The pipes of the spirits. What rises in them rises with \`ownTime\`, in seconds. */
+	/**
+	 * A sheet that lies on a wall by place, `wide` metres wide and high: on a side that looks along x, on one that looks along z
+	 * and on a level one. Between them it is mixed, and the more a face is level the more it has of one plain colour: `level`, or
+	 * the column `slot` of the strip. Its bumps go over into the plain face in the same way.
+	 */
+	mixed: {
+		head: `
+vec3 ownAt() { return (ownPoint * place.w + place.xyz) / wide; }
+vec2 ownAlongX() { vec3 at = ownAt(); return vec2(at.z, 1.0 - at.y); }
+vec2 ownAlongZ() { vec3 at = ownAt(); return vec2(-at.x, 1.0 - at.y); }`,
+		colour: `{
+	vec3 at = ownAt(), up = abs(ownLooks);
+	vec4 here = mix(texture2D(sheet, ownAlongX()), texture2D(sheet, ownAlongZ()), clamp(3.0 * up.z - 1.0, 0.0, 1.0));
+	here = mix(here, texture2D(sheet, vec2(at.z, -at.x)), clamp(3.0 * up.y - 1.0, 0.0, 1.0));
+	#ifdef HAS_STRIP
+		vec3 level = texelFetch(strip, ivec2(int(slot), 0), 0).rgb;
+	#endif
+	diffuseColor.rgb = mix(here.rgb, level, min(up.y, 1.0));
+	if (shineInPattern) diffuseColor.a = here.a;
+}`,
+		facing: `{
+	#ifdef HAS_BUMPS
+	vec3 a = texture2D(bumps, ownAlongX()).rgb * 2.0 - 1.0, b = texture2D(bumps, ownAlongZ()).rgb * 2.0 - 1.0;
+	vec3 bent = mix(vec3(a.z * ownLooks.x, a.y, a.x), vec3(-b.x, b.y, b.z * ownLooks.z), min(abs(ownLooks.z), 1.0));
+	normal = normalize(normalMatrix * mix(bent, ownLooks, min(abs(ownLooks.y), 1.0)));
+	#endif
+}`
+	},
+	/** Water of the spirits that turns slowly about the middle of its face, between two colours. */
+	eddies: {
+		stirs: true,
+		colour: `{
+	vec2 from = ownUv0 - 0.5;
+	float away = length(from);
+	float inner = max(1.0 - 2.0 * away, 0.0);
+	float much = 1.0 - exp(-pow(2.333 * inner, 2.0));
+	float turned = 2.0 * PI * (fract(-0.01 * seconds) - 0.1 * much);
+	float s = sin(turned), c = cos(turned);
+	float wide = sin(2.0 * PI * (away + fract(-0.04 * seconds))) * 2.0 / 3.0;
+	vec3 here = much * texture2D(eddies, (vec2(from.x * c - from.y * s, from.x * s + from.y * c) + 0.5) * wide).rgb;
+	here *= here;
+	diffuseColor.rgb = mix(first, second, vec3(past(0.1, here.r), past(0.1, here.g), past(0.1, here.b)));
+}`
+	},
+	/** The pipes of the spirits. What rises in them rises with `seconds`. */
 	pipes: {
+		stirs: true,
 		head: PLACE,
 		seen: `{
 	float away = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
 	float edged = away * 0.96 + 0.04;
 	float up = normalize(ownLooks).y * 0.25 + 0.75;
-	float large = texture2D(bubbles, ownUv0 + ownTime * moves.xy).r;
-	float small = texture2D(bubbles, 4.0 * (ownUv0 + ownTime * moves.zw)).r;
+	float large = texture2D(bubbles, ownUv0 + seconds * moves.xy).r;
+	float small = texture2D(bubbles, 4.0 * (ownUv0 + seconds * moves.zw)).r;
 	float much = max(past(1.0 - up * rims.y, edged), smoothstep(0.45, 0.47, (1.0 - pow(max(away, 0.0001), rims.z)) * large));
 	diffuseColor.rgb = mix(speck, mix(body, bubble, much), smoothstep(0.26, 0.27, small));
 	vec3 tint = mix(low, top, clamp(((ownAt().z - rise.x) * rise.y + 0.5) * 0.5, 0.0, 1.0));
@@ -172,9 +218,14 @@ const KINDS = {
 const numbers = (v: unknown): v is number[] => Array.isArray(v) && typeof v[0] === 'number';
 const vector = (v: number[]) => (v.length === 2 ? new Vector2(...(v as [number, number])) : v.length === 3 ? new Vector3(...(v as [number, number, number])) : new Vector4(...(v as [number, number, number, number])));
 
-/** What `patch` in light.ts puts into the program of a material. `time`: for what moves. */
-export function ownOf(own: Own | undefined, time: { value: number }) {
-	if (!own) return { key: '', uniforms: {}, vertex: { head: '', body: '' }, head: '', colour: '', facing: '', seen: '' };
+export async function ownProgram(own: Own, texture: (number: number) => Promise<Texture>, mapOf: (material: number) => Texture | null): Promise<Program> {
+	const pictures = await Promise.all(
+		Object.entries(own.pictures ?? {}).map(async ([name, number]) => {
+			const map = await texture(number);
+			if (!own.plain?.includes(name) && map.colorSpace !== SRGBColorSpace) Object.assign(map, { colorSpace: SRGBColorSpace, needsUpdate: true });
+			return [name, map] as const;
+		})
+	);
 	const code: Code = KINDS[own.kind];
 	const values: Record<string, Value> = { ...own.values };
 	const defines: string[] = [];
@@ -186,11 +237,15 @@ export function ownOf(own: Own | undefined, time: { value: number }) {
 		values[name] = rows.map((r) => r.slice(0, 4));
 		values[paint] = rows.map((r) => [r[4]!]);
 	}
-	const uniforms: Record<string, { value: unknown }> = { ownTime: time };
-	const lines = ['uniform float ownTime;', 'varying vec3 ownPoint;', 'varying vec3 ownLooks;', 'uniform mat3 normalMatrix;', 'vec3 ownGlow = vec3(0.0);', ...defines];
-	for (const [name, map] of Object.entries(own.pictures)) {
+	const uniforms: Record<string, { value: unknown }> = {};
+	const lines = ['#define OWN_GLOW', 'varying vec3 ownPoint;', 'varying vec3 ownLooks;', 'uniform mat3 normalMatrix;', 'vec3 ownGlow = vec3(0.0);', ...defines];
+	for (const [name, map] of pictures) {
 		uniforms[name] = { value: map };
-		lines.push(`uniform sampler2D ${name};`);
+		lines.push(`#define HAS_${name.toUpperCase()}`, `uniform sampler2D ${name};`);
+	}
+	for (const [name, number] of Object.entries(own.maps ?? {})) {
+		uniforms[name] = { get value() { return mapOf(number); } };
+		lines.push(`#define HAS_${name.toUpperCase()}`, `uniform sampler2D ${name};`);
 	}
 	for (const [name, value] of Object.entries(values)) {
 		if (!Array.isArray(value)) {
@@ -207,11 +262,13 @@ export function ownOf(own: Own | undefined, time: { value: number }) {
 			lines.push(`uniform ${one ? 'float' : `vec${rows[0]!.length}`} ${name}[${rows.length}];`);
 		}
 	}
-	const sets = own.uv.map((set, i) => ({ set, name: `ownUv${i}` }));
-	const needs = [...new Set(own.uv.filter((k) => k > 0))];
+	const sets = (own.uv ?? []).map((set, i) => ({ set, name: `ownUv${i}` }));
+	const needs = [...new Set(sets.map(({ set }) => set).filter((k) => k > 0))];
 	return {
-		key: `${own.kind}|${own.uv}|${lines.join('')}`,
+		key: `${own.kind}|${own.uv ?? []}|${lines.join('')}`,
 		uniforms,
+		maps: pictures.map(([, map]) => map),
+		stirs: code.stirs === true,
 		vertex: {
 			head: ['varying vec3 ownPoint;', 'varying vec3 ownLooks;', ...needs.map((k) => `#if !defined(USE_UV${k}) && !defined(OWN_UV${k})\n#define OWN_UV${k}\nattribute vec2 uv${k};\n#endif`), ...sets.map(({ name }) => `varying vec2 ${name};`)].join('\n'),
 			body: ['ownPoint = position;', 'ownLooks = normal;', ...sets.map(({ set, name }) => `${name} = uv${set > 0 ? set : ''};`)].join('\n')

@@ -3,9 +3,6 @@ import {
 	OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
-import { flowingOf, flowOf } from './flowing.ts';
-import { movementOf, movingOf } from './moving.ts';
-import { type Own, ownOf } from './own.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
@@ -89,7 +86,7 @@ export const SEASONS = {
 /** The one season of the 3D view. The leaves of the models have the colours of the same one. */
 export const SEASON: Season = SEASONS.spring;
 /** The even light that only the preview of a thing has. */
-const EVEN = 0.4;
+export const EVEN = 0.4;
 /** The dark colours of the preview, in every season. */
 const DARK = { until: 0.09, gamma: 1.26, gain: 1.15 } as const;
 const BRIGHT = { from: 0.5, until: 1 } as const;
@@ -200,6 +197,8 @@ const small = ({ x, y }: Vector2, most: number): [number, number] => {
 	const part = Math.min(1, most / Math.max(x, y));
 	return [Math.max(Math.round(x * part), 1), Math.max(Math.round(y * part), 1)];
 };
+/** After so many seconds what goes on without end is as it will always be: where it is in a picture that stands still. */
+export const SETTLED = 10;
 /** So many lamps shine at the same time. */
 export const LAMPS = 6;
 /** And so many of the other kind. */
@@ -242,6 +241,24 @@ export type Painted = {
 };
 const PAINTS = 2;
 /**
+ * What the shader of a few materials does besides: made by own.ts, flowing.ts and moving.ts, which are loaded only with a
+ * model that needs them (`userData.programs`, filled in files.ts). `key`: what tells two programs apart. `vertex.moves`: changes
+ * `transformed`. Of a point, in this order: `colour` before its layers and `over` after them, both on `diffuseColor`, `facing`
+ * on `normal`, `seen` where the way a point looks is known, `light` on all the light that `falling` has.
+ */
+export type Program = {
+	key: string;
+	uniforms: Record<string, { value: unknown }>;
+	vertex?: { head: string; body?: string; moves?: string };
+	head?: string; colour?: string; over?: string; facing?: string; seen?: string; light?: string;
+	/** Its pictures, which go with it. */
+	maps: Texture[];
+	/** It changes with `seconds`. */
+	stirs: boolean;
+};
+/** Always in the same order, whichever was loaded first. */
+export const programsOf = ({ userData: { programs } }: Material): Program[] => ['moves', 'flows', 'own'].flatMap((name) => (programs as Record<string, Program> | undefined)?.[name] ?? []);
+/**
  * Light of its own (glTF `extras`), read from the game. `shines`: a linear colour in the place of all light around it, that
  * goes evenly up to `more` above itself and back, `often` times a second. `moon`: by night it gives so many times the
  * brightness of the moon's colour of its own colour, besides the moonlight itself.
@@ -257,7 +274,7 @@ export const shiningAt = (seconds: number, { more, often }: { more: number; ofte
 /** What a light is at a moment whose brightness comes and goes in `waves`, in parts of its middle. */
 export const wavingAt = (seconds: number, waves: [much: number, often: number][] = []): number => waves.reduce((all, [much, often]) => all * (1 + much * Math.sin(often * seconds)), 1);
 /** Whether something of this material changes with time. */
-export const isStirring = (material: Material): boolean => movingOf(material) !== undefined || flowingOf(material) !== undefined || (material.userData.ownPainted as Own | undefined)?.kind === 'pipes' || ((material.userData as OwnLight).shines?.more ?? 0) > 0;
+export const isStirring = (material: Material): boolean => programsOf(material).some(({ stirs }) => stirs) || ((material.userData as OwnLight).shines?.more ?? 0) > 0;
 /** The parts of a program that lay it over the colour. The numbers are uniforms, so that few programs are needed. */
 function paintingOf(painted: Painted | undefined) {
 	const { layers = [], ink = null, up = false } = painted ?? {};
@@ -701,8 +718,8 @@ export type Lamp = { at: Vector3; colour: Color; radius: number; exponent: numbe
 export type Placed = { at: Vector3; colour: Color; radius: number; along?: { to: Vector3; inner: number; outer: number } };
 /** `on`: how much of the lamps, 0 to 1. Those after the first `LAMPS` are left out. */
 export type Lamps = { on: number; lamps: Lamp[]; placed?: Placed[] };
-/** Something before the things that is light by itself and hides a part of what is behind it. It draws both, premultiplied, into what the renderer is set to. */
-export type Burning = { draw(renderer: WebGLRenderer, camera: PerspectiveCamera, shape: Texture, size: Vector2, light: Record<string, { value: unknown }>): void };
+/** Something before the things that is light by itself and hides a part of what is behind it. It draws both, premultiplied, into what the renderer is set to. `fades`: it goes on beyond the picture at the top and gets less towards it. */
+export type Burning = { fades: boolean; draw(renderer: WebGLRenderer, camera: PerspectiveCamera, shape: Texture, size: Vector2, light: Record<string, { value: unknown }>): void };
 /** The colour of the page behind a thing by day, in sRGB. Only how strongly a light before it is graded depends on it. */
 const PAGE = [0.87, 0.89, 0.93] as const;
 /** A column of the strip of a material that is so many times as bright, on and off. */
@@ -763,19 +780,18 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
 		if (!glosses.has(material)) glosses.set(material, glossOf(material.userData.gloss));
 		const over = paintingOf(material.userData.painted);
-		const moved = movementOf(movingOf(material));
-		const flow = flowOf(flowingOf(material), vec(times(1 / 1.7, SEASON.sun)));
-		const own = ownOf(material.userData.ownPainted, uniforms.seconds);
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), ownLightOf(material.userData), over.uniforms, moved.uniforms, flow.uniforms, own.uniforms);
+		const more = programsOf(material);
+		const all = (of: (one: Program) => string | undefined) => more.map((one) => of(one) ?? '').join('\n');
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material), ownLightOf(material.userData), over.uniforms, ...more.map((one) => one.uniforms));
 		const before = (where: string, head: string) => [`#include <${where}>`, `#include <${where}>\n${head}`] as const;
 		shader.vertexShader = shader.vertexShader
-			.replace('void main() {', `${over.vertex.head}\n${moved.head}\n${flow.vertex.head}\n${own.vertex.head}\nvoid main() {\n${over.vertex.body}\n${flow.vertex.body}\n${own.vertex.body}`)
-			.replace(...before('skinning_vertex', moved.body));
+			.replace('void main() {', `${over.vertex.head}\n${all((one) => one.vertex?.head)}\nvoid main() {\n${over.vertex.body}\n${all((one) => one.vertex?.body)}`)
+			.replace(...before('skinning_vertex', all((one) => one.vertex?.moves)));
 		shader.fragmentShader = shader.fragmentShader
-			.replace('void main() {', `${own.key && '#define OWN_GLOW'}\n${HEAD}\n${over.head}\n${flow.head}\n${own.head}\nvoid main() {`)
-			.replace(...before('map_fragment', `${MARKS}\n${own.colour}\n${over.body}\n${flow.body}`))
-			.replace(...before('normal_fragment_maps', `${flow.normal}\n${own.facing}`))
-			.replace('#include <opaque_fragment>', `${own.seen}\n${BODY.replace('if (phase == 6)', `${flow.light}\n\tif (phase == 6)`)}`)
+			.replace('void main() {', `${HEAD}\n${over.head}\n${all((one) => one.head)}\nvoid main() {`)
+			.replace(...before('map_fragment', `${MARKS}\n${all((one) => one.colour)}\n${over.body}\n${all((one) => one.over)}`))
+			.replace(...before('normal_fragment_maps', all((one) => one.facing)))
+			.replace('#include <opaque_fragment>', `${all((one) => one.seen)}\n${BODY.replace('if (phase == 6)', `${all((one) => one.light)}\n\tif (phase == 6)`)}`)
 			.replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
@@ -865,10 +881,11 @@ uniform sampler2D spreadHere;
 uniform vec3 behind;
 uniform float night;
 uniform bool gathers;
+uniform bool fades;
 ${SHOWN}
 void main() {
 	// What goes on beyond the picture at the top gets less towards it. How far below that begins is a number of this site.
-	vec4 front = texture2D(fire, at) * smoothstep(0.0, 0.2, 1.0 - at.y);
+	vec4 front = texture2D(fire, at) * (fades ? smoothstep(0.0, 0.2, 1.0 - at.y) : 1.0);
 	vec4 thing = texture2D(things, at);
 	if (gathers) {
 		gl_FragColor = vec4(spreads(thing.rgb * (1.0 - front.a) + front.rgb), max(thing.a, front.a));
@@ -880,7 +897,7 @@ void main() {
 	vec3 more = graded(there * (1.0 - front.a) + front.rgb + beside) - graded(there + beside) * (1.0 - front.a);
 	gl_FragColor = vec4(max(more, 0.0), front.a);
 }`,
-		uniforms: { things: { value: null as Texture | null }, fire: { value: null as Texture | null }, spreadHere: { value: null as Texture | null }, behind: { value: new Vector3() }, night: uniforms.night, gathers: { value: false } },
+		uniforms: { things: { value: null as Texture | null }, fire: { value: null as Texture | null }, spreadHere: { value: null as Texture | null }, behind: { value: new Vector3() }, night: uniforms.night, gathers: { value: false }, fades: { value: true } },
 		transparent: true,
 		blendSrc: OneFactor,
 		blendDst: OneMinusSrcAlphaFactor,
@@ -914,7 +931,7 @@ void main() {
 		ready.add(material);
 		material.onBeforeCompile = (shader) => patch(shader, material);
 		// Materials with other pictures over their colour have another program.
-		material.customProgramCacheKey = () => [paintingOf(material.userData.painted), movementOf(movingOf(material)), flowOf(flowingOf(material), ''), ownOf(material.userData.ownPainted, uniforms.seconds)].map(({ key }) => key).join(' ');
+		material.customProgramCacheKey = () => [paintingOf(material.userData.painted), ...programsOf(material)].map(({ key }) => key).join(' ');
 		material.needsUpdate = true;
 	};
 	/**
@@ -1112,7 +1129,7 @@ void main() {
 				renderer.setRenderTarget(fire);
 				renderer.clear();
 				burning!.draw(renderer, camera as PerspectiveCamera, shape.texture, size, uniforms);
-				Object.assign(fires.uniforms, { things: { value: things.texture }, fire: { value: fire.texture }, spreadHere: { value: null } });
+				Object.assign(fires.uniforms, { things: { value: things.texture }, fire: { value: fire.texture }, spreadHere: { value: null }, fades: { value: burning!.fades } });
 				fires.uniforms.gathers!.value = true;
 				fires.blending = NoBlending;
 				renderer.setRenderTarget(source);

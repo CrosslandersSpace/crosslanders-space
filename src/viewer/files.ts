@@ -1,14 +1,15 @@
-import { type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, NoColorSpace, RepeatWrapping, type Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector4 } from 'three';
+import { type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Colouring } from '../lib/models/outfit.ts';
-import type { Painted } from './light.ts';
-import { type Flowing, type Flows, flowingOf, picturesOf } from './flowing.ts';
-import { type Moves, type Moving, movingOf } from './moving.ts';
+import { type Painted, type Program, programsOf } from './light.ts';
+import type { Flows } from './flowing.ts';
+import type { Moves } from './moving.ts';
 import type { Own } from './own.ts';
+import type { Sheet, Sheets } from './sheets.ts';
 
 /** A material of a file, by its number, with the picture and the colour that it came with. */
 export type Loadable = { material: MeshStandardMaterial; own: Texture | null; colour: Color };
-export type Loaded = { group: Group; materials: Map<number, Loadable>; /** By their number in the file, for one with a single mesh. */ primitives: Map<number, Mesh> };
+export type Loaded = { group: Group; /** Its faces that are light or foam: they are in no scene and draw themselves. */ sheets: Sheets | null; materials: Map<number, Loadable>; /** By their number in the file, for one with a single mesh. */ primitives: Map<number, Mesh> };
 
 /** What was made once for a key is there for the next time; what failed is tried again. */
 export const kept = <T>(map: Map<string, Promise<T>>, key: string, make: () => Promise<T>) => {
@@ -30,29 +31,11 @@ type Told = {
 	/** As `moves`, of some parts that have this material. */
 	part_moves?: Moves;
 	flows?: Flows;
-	/** See own.ts. `plain`: pictures whose numbers are no colours. */
-	own?: { kind: Own['kind']; uv?: number[]; plain?: string[]; pictures: Record<string, number>; values: Own['values'] };
+	own?: Own;
+	sheet?: Sheet;
 };
 /** What a part is in, in metres: its places are numbers of its own. */
 const gridOf = ({ matrixWorld: { elements: at } }: Mesh) => new Vector4(at[12], at[13], at[14], at[0]);
-async function flowingIn({ flows }: Told, part: Mesh, texture: (number: number) => Promise<Texture>): Promise<Flowing | null> {
-	if (!flows) return null;
-	const maps = await Promise.all(
-		picturesOf(flows).map(async ({ texture: number, isCoded }) => {
-			const map = await texture(number);
-			const colorSpace = isCoded ? SRGBColorSpace : NoColorSpace;
-			return map.colorSpace === colorSpace ? map : Object.assign(map, { colorSpace, needsUpdate: true });
-		})
-	);
-	return { flows, maps, grid: gridOf(part) };
-}
-/** How its points move, if the model says so. `part`: it has its places in numbers of its own, unless it is worn. */
-async function movingIn({ part_moves, moves = part_moves }: Told, part: Mesh, isWorn: boolean, texture: (number: number) => Promise<Texture>): Promise<Moving | null> {
-	if (!moves || !part.geometry.hasAttribute('_move')) return null;
-	const noise = 'glide' in moves ? await texture(moves.glide.noise) : null;
-	if (noise && noise.colorSpace !== SRGBColorSpace) Object.assign(noise, { colorSpace: SRGBColorSpace, needsUpdate: true });
-	return { moves, noise, grid: isWorn ? new Vector4(0, 0, 0, 1) : gridOf(part) };
-}
 async function paintedOf({ layers = [], ink, up }: Told, texture: (number: number) => Promise<Texture>): Promise<Painted | null> {
 	if (layers.length === 0 && !ink && !up) return null;
 	const seen = async (number: number, colour: boolean) => {
@@ -67,18 +50,6 @@ async function paintedOf({ layers = [], ink, up }: Told, texture: (number: numbe
 	};
 }
 
-async function ownPaintedOf({ own }: Told, texture: (number: number) => Promise<Texture>): Promise<Own | null> {
-	if (!own) return null;
-	const pictures = await Promise.all(
-		Object.entries(own.pictures).map(async ([name, number]) => {
-			const map = await texture(number);
-			if (!own.plain?.includes(name) && map.colorSpace !== SRGBColorSpace) Object.assign(map, { colorSpace: SRGBColorSpace, needsUpdate: true });
-			return [name, map] as const;
-		})
-	);
-	return { kind: own.kind, uv: own.uv ?? [], pictures: Object.fromEntries(pictures), values: own.values };
-}
-
 /** Models and strips of colours, each loaded once. */
 export function openFiles() {
 	const loaded = new Map<string, Promise<Loaded>>();
@@ -89,21 +60,26 @@ export function openFiles() {
 			const { scene: file, parser } = await new GLTFLoader().loadAsync(path);
 			const materials: Loaded['materials'] = new Map();
 			const primitives: Loaded['primitives'] = new Map();
-			const moving: Promise<void>[] = [];
+			const programs: Promise<void>[] = [];
+			const add = (to: MeshStandardMaterial, name: string, made: Promise<Program>) => programs.push(made.then((one) => void ((to.userData.programs ??= {})[name] = one)));
 			const texture = (number: number) => parser.getDependency('texture', number) as Promise<Texture>;
 			const worn = new Group();
 			file.updateMatrixWorld(true);
+			const apart: Mesh[] = [];
 			file.traverse((part) => {
 				if (!(part instanceof Mesh)) return;
 				const material = part.material as MeshStandardMaterial;
+				if ((material.userData as Told).sheet) return void apart.push(part as Mesh);
 				const number = parser.associations.get(material)?.materials;
 				primitives.set(parser.associations.get(part)?.primitives ?? 0, part as Mesh);
 				if (number !== undefined) materials.set(number, { material, own: material.map, colour: material.color.clone() });
 				const isWorn = Boolean(skeleton) && part.geometry.hasAttribute('skinIndex');
-				moving.push(movingIn(material.userData, part as Mesh, isWorn, texture).then((moved) => void (moved && (material.userData.moving = moved))));
-				moving.push(flowingIn(material.userData, part as Mesh, texture).then((flowing) => void (flowing && (material.userData.flowing = flowing))));
+				const { part_moves, moves = part_moves, flows } = material.userData as Told;
+				// What a person wears has its places in metres. A part without numbers of its own stays.
+				if (moves && part.geometry.hasAttribute('_move')) add(material, 'moves', import('./moving.ts').then(({ moveProgram }) => moveProgram(moves, isWorn ? new Vector4(0, 0, 0, 1) : gridOf(part as Mesh), texture)));
+				if (flows) add(material, 'flows', import('./flowing.ts').then(({ flowProgram }) => flowProgram(flows, gridOf(part as Mesh), texture)));
 				// Its box is that of the points at rest.
-				if (material.userData.moves || material.userData.part_moves) part.frustumCulled = false;
+				if (moves) part.frustumCulled = false;
 				if (!skeleton || !isWorn) return;
 				const moved = new SkinnedMesh(part.geometry, material);
 				moved.bind(skeleton, part.matrixWorld);
@@ -116,14 +92,15 @@ export function openFiles() {
 				[...materials.values()].map(async ({ material }) => {
 					const painted = await paintedOf(material.userData, texture);
 					if (painted) material.userData.painted = painted;
-					const own = await ownPaintedOf(material.userData, texture);
-					if (own) material.userData.ownPainted = own;
+					const { own } = material.userData as Told;
+					if (own) add(material, 'own', import('./own.ts').then(({ ownProgram }) => ownProgram(own, texture, (number) => materials.get(number)?.material.map ?? null)));
 					// Where the pattern of a glider ends is a step between lights, not between stored numbers.
 					if (own?.kind === 'glider' && material.aoMap) Object.assign(material.aoMap, { colorSpace: SRGBColorSpace, needsUpdate: true });
 				})
 			);
-			await Promise.all(moving);
-			return { group: skeleton ? worn : file, materials, primitives };
+			await Promise.all(programs);
+			const sheets = apart.length > 0 ? await (await import('./sheets.ts')).openSheets(apart, texture) : null;
+			return { group: skeleton ? worn : file, sheets, materials, primitives };
 		});
 	const picture = ({ path, pattern }: Colouring) =>
 		kept(strips, path, async () => {
@@ -134,7 +111,8 @@ export function openFiles() {
 			return Object.assign(texture, { magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
 		});
 
-	const drop = ({ group, materials }: Loaded) => {
+	const drop = ({ group, sheets, materials }: Loaded) => {
+		sheets?.drop();
 		group.traverse((part) => part instanceof Mesh && part.geometry.dispose());
 		for (const { material, own } of materials.values()) {
 			own?.dispose();
@@ -144,9 +122,7 @@ export function openFiles() {
 			const painted = material.userData.painted as Painted | undefined;
 			for (const { map } of painted?.layers ?? []) map.dispose();
 			painted?.ink?.map.dispose();
-			movingOf(material)?.noise?.dispose();
-			for (const map of flowingOf(material)?.maps ?? []) map.dispose();
-			for (const map of Object.values((material.userData.ownPainted as Own | undefined)?.pictures ?? {})) map.dispose();
+			for (const { maps } of programsOf(material)) for (const map of maps) map.dispose();
 			material.dispose();
 		}
 	};

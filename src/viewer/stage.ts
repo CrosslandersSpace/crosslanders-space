@@ -8,14 +8,14 @@ import { awayAround, awayAt, awayBetween, awayFrom, frameOf, middleAt, nearIn, p
 import { type Colouring, filesOf, type Shining } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, otherSide, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
 import { dyedSide, type Face } from '../lib/models/side.ts';
-import { openActing } from './acting.ts';
 import { openSamples, tintsOf } from './samples.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
-import { openFlames } from './flames.ts';
-import { openParticles, reachOf, SETTLED, type Times } from './particles.ts';
-import { isStirring, MOVING, openLight, type Placed, type Quality, RESTING, SUN, wavingAt } from './light.ts';
+import type { openActing as OpenActing } from './acting.ts';
+import type { openFlames as OpenFlames } from './flames.ts';
+import type { openParticles as OpenParticles, Times } from './particles.ts';
+import { type Burning, isStirring, MOVING, openLight, type Placed, type Quality, RESTING, SETTLED, SUN, wavingAt } from './light.ts';
 import { openMarks } from './marks.ts';
-import { openTurner, type Turner } from './turning.ts';
+import type { Turner } from './turning.ts';
 
 /** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. `below`: it is on a ceiling. */
 export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null; /** The skin of that figure. */ tone: string | null; below: boolean };
@@ -97,6 +97,8 @@ function* someOf(part: SkinnedMesh): Generator<Point> {
 /** One file of what is shown, with the colours that it has on. */
 export type Part = { file: ModelFile; thing: Loaded; colours: { material: number; map: Texture | null; pattern: boolean }[]; shining: Map<number, Shining> };
 
+type Flames = ReturnType<typeof OpenFlames>;
+type Particles = ReturnType<typeof OpenParticles>;
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
 const HALF = (FIELD * Math.PI) / 360;
@@ -117,9 +119,31 @@ export function openStage(canvas: HTMLCanvasElement) {
 	/** Pictures of flames. */
 	const sheets = new Map<string, Promise<Texture>>();
 	const light = openLight(renderer, scene);
-	const flames = openFlames((path) => sheet(path));
 	const sheet = (path: string) => kept(sheets, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false }));
-	const particles = openParticles(sheet);
+	// Few things need these, so they are loaded with the first one that does.
+	let flames: Flames | null = null;
+	let particles: Particles | null = null;
+	let gestures: ReturnType<typeof OpenActing> | null = null;
+	async function setFlames(...how: Parameters<Flames['set']>): Promise<void> {
+		if (how[0].length > 0) {
+			const { openFlames } = await import('./flames.ts');
+			flames ??= openFlames(sheet);
+		}
+		await flames?.set(...how);
+	}
+	async function setParticles(...how: Parameters<Particles['set']>): Promise<void> {
+		if (how[0].length > 0) {
+			const { openParticles } = await import('./particles.ts');
+			particles ??= openParticles(sheet);
+		}
+		await particles?.set(...how);
+	}
+	/** What is drawn over these things: their own sheets, and with `all` the fire, the smoke and the rest. */
+	function over(parts: Part[], all: boolean): Burning | null {
+		const those: Burning[] = parts.flatMap(({ thing }) => thing.sheets ?? []);
+		if (all && particles?.any()) those.push(particles);
+		return those.length === 0 ? null : { fades: those.at(-1)!.fades, draw: (...how) => those.forEach((one) => one.draw(...how)) };
+	}
 	/** When the lamp was last switched while something was shown, and since when the thing is shown. What is shown first burns already. */
 	let switched: number | null = null;
 	let began = 0;
@@ -128,20 +152,19 @@ export function openStage(canvas: HTMLCanvasElement) {
 	/** Where what burns is now, and whether it goes on. */
 	function burnt(): { times: Times; goesOn: boolean; since: number | null } {
 		// The clock is asked only where something needs it.
-		if (particles.none() && !lamp?.of.placed?.some(({ on }) => on)) return { times: { always: null, on: null, off: null }, goesOn: false, since: null };
+		if ((particles?.none() ?? true) && !lamp?.of.placed?.some(({ on }) => on)) return { times: { always: null, on: null, off: null }, goesOn: false, since: null };
 		const clock = performance.now();
 		const gone = (from: number) => (clock - from) / 1000;
 		const since = room.calm || switched === null ? null : gone(switched);
 		const settled = room.calm ? Math.max(stopped ?? SETTLED, 2) : SETTLED + gone(began);
-		const off = since !== null && !room.on && since < particles.goesOut() ? since : null;
+		const off = since !== null && !room.on && since < (particles?.goesOut() ?? 0) ? since : null;
 		const times: Times = { always: settled, on: room.on ? (since ?? settled) : null, off };
 		const arrives = since !== null && room.on && lamp?.of.placed?.some(({ on }) => on && since < Math.max(...on.strength.map(([s]) => s), ...on.colour.map(([s]) => s)));
-		return { times, since: room.on ? since : null, goesOn: !room.calm && (particles.has('always') || (room.on && particles.has('on')) || off !== null || arrives === true) };
+		return { times, since: room.on ? since : null, goesOn: !room.calm && (particles?.has('always') || (room.on && particles?.has('on')) || off !== null || arrives === true) };
 	}
 	let room: Room = { dark: false, on: false, calm: true, moving: false };
 	/** Of the thing that is shown. `gone`: seconds that they have gone round, `last`: when that was. */
 	const turners = new WeakMap<Loaded, Turner>();
-	const gestures = openActing();
 	let going: Turner[] = [];
 	let gone = 0;
 	let last = 0;
@@ -317,12 +340,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const lights = lamp?.of.lights ?? [];
 		const since = !room.calm && lights.some(({ waves }) => waves) ? performance.now() / 1000 : null;
 		const burns = burnt();
-		particles.moment(burns.times);
-		light.burn(particles.any() ? particles : null);
+		particles?.moment(burns.times);
+		light.burn(over(worn, true));
 		light.lamps({ on: lit, placed: placedAt(burns.since), lamps: lights.map(({ at, colour, strength, radius, exponent, gloss, waves }) => ({ at: new Vector3(...at).setY(at[1] + lamp!.up), colour: new Color(...colour).multiplyScalar(strength * (since === null ? 1 : wavingAt(since, waves))), radius, exponent, ...(gloss !== undefined && { gloss }) })) });
-		const over = () => {
+		const marked = () => {
 			marks.draw(renderer, camera, wide);
-			flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
+			flames?.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
 		};
 		if (going.length > 0 || stirring) {
 			const time = performance.now();
@@ -336,11 +359,11 @@ export function openStage(canvas: HTMLCanvasElement) {
 		light.moment(room.calm ? null : blown);
 		setSun();
 		light.draw(camera, bounds, floorAt, MOVING);
-		over();
+		marked();
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
-		if ((room.moving && going.length > 0) || (!room.calm && ((lit > 0 && flames.any()) || (stirring && !tired) || burns.goesOn))) {
+		if ((room.moving && going.length > 0) || (!room.calm && ((lit > 0 && flames?.any()) || (stirring && !tired) || burns.goesOn))) {
 			canvas.dataset.still = '';
 			flicker();
 			return;
@@ -352,7 +375,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			const next = () => {
 				if (!steps.next().done) frame = requestAnimationFrame(next);
 				else {
-					over();
+					marked();
 					canvas.dataset.still = '';
 				}
 			};
@@ -406,7 +429,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		setSun();
 		light.night(false);
 		light.lamps(null);
-		light.burn(null);
+		light.burn(over(parts, false));
 		light.draw(camera, alone, now.person ? 0 : back.parent ? null : min.y, MIRROR);
 		Object.assign(to, { width: canvas.width, height: canvas.height });
 		to.getContext('2d')!.drawImage(canvas, 0, 0);
@@ -450,10 +473,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 	async function act(look: Look, from: Source & Pick<Required<Source>, 'acting'>, mine: number): Promise<Look> {
 		const { acting } = from;
 		const person = from.person!;
-		const [movement, rest] = await Promise.all([gestures.read(acting), pose(person.rest)]);
+		const { openActing } = await import('./acting.ts');
+		const moves = (gestures ??= openActing());
+		const [movement, rest] = await Promise.all([moves.read(acting), pose(person.rest)]);
 		const actors = await Promise.all(
 			acting.roles.map(async ({ at, turn }, role) => {
-				const wardrobe = gestures.files(role);
+				const wardrobe = moves.files(role);
 				const own = await body(person.rest, role + 1);
 				const clothes = filesOf(role === acting.reader ? look : { ...look, things: [] }, from.find, person);
 				const worn: (Part & { path: string })[] = await Promise.all(clothes.map(async ({ file, shining }) => ({ path: file.path, file, thing: await wardrobe.load(file.path, own.skeleton), colours: [], shining })));
@@ -463,7 +488,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			})
 		);
 		if (mine !== asked) return look;
-		const cast = await gestures.cast(
+		const cast = await moves.cast(
 			movement,
 			actors.map(({ root, skeleton, worn, brows, at, turn }) => {
 				for (const bone of skeleton.bones) bone.scale.set(1, 1, 1);
@@ -474,7 +499,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			acting.face,
 			() => mine === asked
 		);
-		await Promise.all([flames.set([], {}, 0, () => mine === asked), particles.set([], {}, 0, () => mine === asked)]);
+		await Promise.all([setFlames([], {}, 0, () => mine === asked), setParticles([], {}, 0, () => mine === asked)]);
 		if (!cast || mine !== asked) return look;
 		for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
 		for (const { root, worn, brows, tone } of actors) {
@@ -552,6 +577,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 				return { file, thing, colours, shining };
 			})
 		);
+		const round = all.some(({ file }) => file.turning) ? await import('./turning.ts') : null;
 		if (mine !== asked) return look;
 		lamp = null;
 		sides = null;
@@ -585,17 +611,17 @@ export function openStage(canvas: HTMLCanvasElement) {
 		if (!who) for (const { thing } of all) thing.group.position.y = up;
 		const turning = all.flatMap(({ file, thing }) => {
 			if (!file.turning) return [];
-			if (!turners.has(thing)) turners.set(thing, openTurner(thing, file.turning));
+			if (!turners.has(thing)) turners.set(thing, round!.openTurner(thing, file.turning));
 			return [turners.get(thing)!];
 		});
 		const own = all.find((a) => a.file.lamp)?.file.lamp;
 		const flat = (own?.flames ?? []).filter(({ kind }) => from.flames?.[kind]);
 		const placed = who ? [] : all.flatMap(({ file }) => (from.effects ? (file.effects ?? []) : []));
-		await Promise.all([flames.set(flat, from.flames ?? {}, up, () => mine === asked), particles.set(placed, from.effects ?? {}, up, () => mine === asked)]);
+		await Promise.all([setFlames(flat, from.flames ?? {}, up, () => mine === asked), setParticles(placed, from.effects ?? {}, up, () => mine === asked)]);
 		if (mine !== asked) return look;
 		lamp = own ? { of: own, up } : null;
 		going = who ? [] : turning;
-		stirring = all.some(({ thing }) => [...thing.materials.values()].some(({ material }) => isStirring(material)));
+		stirring = all.some(({ thing }) => thing.sheets?.stirs || [...thing.materials.values()].some(({ material }) => isStirring(material)));
 		if (made !== from) [gone, blown, tired, slow, began, switched, stopped] = [0, 0, false, 0, performance.now(), null, null];
 		side = from.side ?? 0;
 		bounds.translate(new Vector3(0, up, 0));
@@ -615,7 +641,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			inView.union(new Box3(new Vector3(at[0] - wide / 2, at[1] + up, at[2] - wide / 2), new Vector3(at[0] + wide / 2, at[1] + up + high, at[2] + wide / 2)));
 		}
 		for (const { effect, when, at } of placed) {
-			const reach = when === 'off' ? null : reachOf(from.effects![effect]!);
+			const reach = when === 'off' ? null : particles!.reachOf(from.effects![effect]!);
 			if (reach) for (const [x, y, z] of at) inView.union(new Box3(new Vector3(...reach[0]), new Vector3(...reach[1])).translate(new Vector3(x, y + up, z)));
 		}
 		if (guest) {
@@ -630,10 +656,14 @@ export function openStage(canvas: HTMLCanvasElement) {
 			bounds.union(around);
 			inView.union(around);
 		}
-		// Smoke goes on beyond the first view, which stays as it is. Beside a figure everything has one size.
+		// Smoke and light go on beyond the first view, which stays as it is. Beside a figure everything has one size.
 		const first = whole(camera.aspect);
+		for (const { thing: { group, sheets } } of all) {
+			sheets?.follow(group);
+			if (sheets && !guest) inView.union(sheets.box.clone().translate(group.position));
+		}
 		if (!guest) for (const { effect, when, at } of placed) {
-			const reach = when === 'off' ? null : reachOf(from.effects![effect]!, true);
+			const reach = when === 'off' ? null : particles!.reachOf(from.effects![effect]!, true);
 			if (reach) for (const [x, y, z] of at) inView.union(new Box3(new Vector3(...reach[0]), new Vector3(...reach[1])).translate(new Vector3(x, y + up, z)));
 		}
 		others = [...clothes.map((c) => c.group), ...(guest ? [guest.root] : []), ...(behind ? [back] : [])];
@@ -772,9 +802,9 @@ export function openStage(canvas: HTMLCanvasElement) {
 			clearTimeout(later);
 			cancelAnimationFrame(frame);
 			light.close();
-			flames.clear();
-			particles.close();
-			await gestures.close();
+			flames?.clear();
+			particles?.close();
+			await gestures?.close();
 			marks.close();
 			for (const part of back.children) if (part instanceof Mesh) for (const one of [part.geometry, part.material]) one.dispose();
 			await files.keep(new Set());

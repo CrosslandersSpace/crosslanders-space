@@ -1,5 +1,6 @@
-import { type Material, type Texture, Vector3, Vector4 } from 'three';
+import { SRGBColorSpace, type Texture, Vector3, Vector4 } from 'three';
 import type { Point } from '../lib/contracts/assets.ts';
+import type { Program } from './light.ts';
 
 /**
  * How the points of a material move by themselves (glTF `extras.moves`), READ from the vertex shaders of the game's PC
@@ -18,8 +19,6 @@ export type Ripple = { about: Point; often: number; speed: number; /** Its axis 
  */
 export type Glide = Ripple & { noise: number; drift: number; beat: number; up: Point };
 export type Moves = { sway: Sway } | { ripple: Ripple } | { glide: Glide };
-/** `grid`: the middle and the size of the numbers in which the file has its places. */
-export type Moving = { moves: Moves; noise: Texture | null; grid: Vector4 };
 
 /** What the game's shader has the same for everything that sways. */
 const WIND = { across: 0.25, gust: 0.5, slow: 0.1 } as const;
@@ -36,18 +35,19 @@ export function swayed(at: Point, weight: number, { along, much, often, speed }:
 /** So far a corner is turned in a ripple, in radians. */
 export const rippled = (at: Point, weight: number, { often, speed, from = [0, 0, 0], way = [0, 0, 1] }: Ripple, seconds: number): number => weight * Math.sin(Math.PI * (seconds * speed + at.reduce((sum, n, i) => sum + (n - from[i]!) * way[i]!, 0) * often));
 
-export const movingOf = (material: Material) => material.userData.moving as Moving | undefined;
 const f = (value: number) => value.toFixed(6);
 
-/** The parts of a vertex program that move its points. `uniforms.seconds` and `uniforms.stirs` are those of all materials. */
-export function movementOf(moving: Moving | undefined) {
-	if (!moving) return { key: '', uniforms: {}, head: '', body: '' };
-	const { moves, noise, grid } = moving;
+/** `grid`: the middle and the size of the numbers in which the file has its places. `seconds` and `stirs` are those of all materials. */
+export async function moveProgram(moves: Moves, grid: Vector4, texture: (number: number) => Promise<Texture>): Promise<Program> {
+	const noise = 'glide' in moves ? await texture(moves.glide.noise) : null;
+	if (noise && noise.colorSpace !== SRGBColorSpace) Object.assign(noise, { colorSpace: SRGBColorSpace, needsUpdate: true });
 	const kind = 'sway' in moves ? 'sway' : 'ripple' in moves ? 'ripple' : 'glide';
 	const way = 'sway' in moves ? moves.sway.along : 'ripple' in moves ? moves.ripple.about : moves.glide.about;
 	const { often, speed } = 'sway' in moves ? moves.sway : 'ripple' in moves ? moves.ripple : moves.glide;
 	return {
 		key: kind,
+		maps: noise ? [noise] : [],
+		stirs: true,
 		uniforms: {
 			moveGrid: { value: grid },
 			moveWay: { value: new Vector3(...way) },
@@ -55,7 +55,8 @@ export function movementOf(moving: Moving | undefined) {
 			...('ripple' in moves && { moveFrom: { value: new Vector3(...(moves.ripple.from ?? [0, 0, 0])) }, moveRun: { value: new Vector3(...(moves.ripple.way ?? [0, 0, 1])) } }),
 			...('glide' in moves && { moveNoise: { value: noise }, moveUp: { value: new Vector3(...moves.glide.up) }, moveBeat: { value: new Vector4(moves.glide.beat, moves.glide.drift, 0, 0) } })
 		},
-		head: `
+		vertex: {
+			head: `
 attribute vec4 _move;
 ${kind === 'glide' ? 'attribute vec2 _move_at;\nuniform sampler2D moveNoise;\nuniform vec3 moveUp;\nuniform vec4 moveBeat;' : kind === 'ripple' ? 'uniform vec3 moveFrom;\nuniform vec3 moveRun;' : ''}
 uniform float seconds;
@@ -80,6 +81,7 @@ vec3 movedOf(vec3 at) {
 	}`
 	}
 }`,
-		body: 'if (stirs) transformed = (movedOf(transformed * moveGrid.w + moveGrid.xyz) - moveGrid.xyz) / moveGrid.w;'
+			moves: 'if (stirs) transformed = (movedOf(transformed * moveGrid.w + moveGrid.xyz) - moveGrid.xyz) / moveGrid.w;'
+		}
 	};
 }

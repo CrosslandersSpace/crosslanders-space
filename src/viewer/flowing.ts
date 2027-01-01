@@ -1,4 +1,5 @@
-import { type Material, type Texture, Vector3, Vector4 } from 'three';
+import { NoColorSpace, SRGBColorSpace, type Texture, Vector3, Vector4 } from 'three';
+import type { Program } from './light.ts';
 
 /**
  * Water, the foam of water that falls, and a flame that is a part of a thing (glTF `extras.flows`): pictures that run over
@@ -14,16 +15,9 @@ export type Flows =
 	| { fire: { pictures: [number, number, number]; top: Three; bottom: Three; scale: number; speed: number } };
 type Three = [number, number, number];
 type Four = [number, number, number, number];
-/** With its pictures, which are loaded. */
-export type Flowing = { flows: Flows; maps: Texture[]; /** The middle and the size of the numbers in which the file has its places. */ grid: Vector4 };
 /** Which of the pictures of a kind are in sRGB. */
 const CODED = { water: [false, false, true, false], foam: [true, true, false], fire: [true, false, true] } as const;
 const kindOf = (flows: Flows) => ('water' in flows ? 'water' : 'foam' in flows ? 'foam' : 'fire');
-export const picturesOf = (flows: Flows): { texture: number; isCoded: boolean }[] => {
-	const { pictures } = 'water' in flows ? flows.water : 'foam' in flows ? flows.foam : flows.fire;
-	return pictures.map((texture, i) => ({ texture, isCoded: CODED[kindOf(flows)][i]! }));
-};
-export const flowingOf = (material: Material) => material.userData.flowing as Flowing | undefined;
 
 /** The first picture is `flow0`. Each says what the colour is before any light falls on it. */
 const COLOUR = {
@@ -79,16 +73,24 @@ const SLOPE = `{
 	if (most > 0.0) normal = normalize((first * by.x + second * by.y) / sqrt(most) + normal * sqrt(max(1.0 - dot(by, by), 0.0)));
 }`;
 
-/** The parts of a program for a material that flows. `sun`: the colour of the sun by day, by night there is none. */
-export function flowOf(flowing: Flowing | undefined, sun: string) {
-	if (!flowing) return { key: '', uniforms: {}, vertex: { head: '', body: '' }, head: '', body: '', normal: '', light: '' };
-	const { flows, maps, grid } = flowing;
+/** `grid`: the middle and the size of the numbers in which the file has its places. */
+export async function flowProgram(flows: Flows, grid: Vector4, texture: (number: number) => Promise<Texture>): Promise<Program> {
 	const kind = kindOf(flows);
+	const { pictures } = 'water' in flows ? flows.water : 'foam' in flows ? flows.foam : flows.fire;
+	const maps = await Promise.all(
+		pictures.map(async (number, i) => {
+			const map = await texture(number);
+			const colorSpace = CODED[kind][i] ? SRGBColorSpace : NoColorSpace;
+			return map.colorSpace === colorSpace ? map : Object.assign(map, { colorSpace, needsUpdate: true });
+		})
+	);
 	const numbers: Four[] = 'water' in flows ? flows.water.numbers : 'foam' in flows ? [[...flows.foam.speeds, 0, 0]] : [[flows.fire.scale, flows.fire.speed, 0, 0]];
 	const colours: Three[] = 'water' in flows ? flows.water.colours : 'foam' in flows ? [[0, 0, 0]] : [flows.fire.top, flows.fire.bottom];
 	const turned = ['flowFront', 'flowSide', 'flowUp'];
 	return {
 		key: kind,
+		maps,
+		stirs: true,
 		uniforms: {
 			...Object.fromEntries(maps.map((map, i) => [`flow${i}`, { value: map }])),
 			flowGrid: { value: grid },
@@ -104,9 +106,9 @@ export function flowOf(flowing: Flowing | undefined, sun: string) {
 ${maps.map((_, i) => `uniform sampler2D flow${i};`).join('\n')}
 uniform vec4 flowIs[${numbers.length}];
 uniform vec3 flowColours[${colours.length}];
-${kind === 'water' ? `varying vec2 flowAt;\n${turned.map((name) => `varying vec3 ${name};`).join('\n')}\n#define flowSun (night > 0.0 ? vec3(0.0) : ${sun})` : 'varying vec2 flowUv;'}`,
-		body: COLOUR[kind],
-		normal: kind === 'foam' ? SLOPE : '',
+${kind === 'water' ? `varying vec2 flowAt;\n${turned.map((name) => `varying vec3 ${name};`).join('\n')}\n#define flowSun (night > 0.0 ? vec3(0.0) : SUN_TINT)` : 'varying vec2 flowUv;'}`,
+		over: COLOUR[kind],
+		facing: kind === 'foam' ? SLOPE : '',
 		// A flame has no other light than its own.
 		light: kind === 'fire' ? 'falling = colour;' : ''
 	};

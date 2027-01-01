@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { type Curve, type Emitter, FIELD, type Look, PICTURES_OF, type Point, type Spawn } from '../lib/contracts/assets.ts';
 import type { PlacedEffect, ShownEffect } from '../lib/models/scene.ts';
-import { HEAD, LIT } from './light.ts';
+import { HEAD, LIT, SETTLED } from './light.ts';
 
 /**
  * Fire, sparks and what else an effect is made of: small pictures that face the one who looks. When they begin, how long
@@ -12,7 +12,6 @@ import { HEAD, LIT } from './light.ts';
  * So a still moment is one of the burning fire, and the same one each time.
  */
 /** A moment when all that goes on is there, in seconds: for who wants it calm, and where nobody has just switched anything. */
-export const SETTLED = 10;
 /** No effect needs more at once. */
 const MOST = 400, MOST_PIECES = 4000;
 
@@ -462,6 +461,8 @@ export function openParticles(picture: (path: string) => Promise<Texture>) {
 		/** That goes on by itself. `off`: and for so many seconds after it was switched off. */
 		has: (when: PlacedEffect['when']) => playing.some((one) => one.when === when),
 		goesOut: () => goesOut,
+		fades: true,
+		reachOf,
 		/** Into what the renderer is set to: linear light, and how much it hides. `shape`: how far away the things are, in its fourth number. */
 		draw(renderer: WebGLRenderer, camera: PerspectiveCamera, shape: Texture, size: Vector2, light: Record<string, { value: unknown }>): void {
 			const [right, above, back] = [new Vector3(), new Vector3(), new Vector3()];
