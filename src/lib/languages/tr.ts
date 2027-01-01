@@ -553,7 +553,7 @@ export const tr = {
 		lamp: 'Işık',
 		moves: 'Döndür',
 		movesNote: 'Dönüş hızı ve yönü kısmen varsayımdır.',
-		darkNote: 'Gece ışığı, açık havada bulutsuz bir gecenin ışığıdır. Bir lambanın erişimi kısmen çıkarımla bulundu, çevresindeki hale ise henüz çizilmiyor.',
+		darkNote: 'Gece ışığı, açık havada bulutsuz bir gecenin ışığıdır. Alevlerin titremesi ve çevrelerindeki hale henüz çizilmiyor.',
 		dyes: 'Renkler',
 		place: (place) => (place === 'item' ? 'Boya' : place === 'accent' ? 'Vurgu rengi boyası' : `Parça ${place.slice(5)} boyası`),
 		original: 'Baştaki gibi',

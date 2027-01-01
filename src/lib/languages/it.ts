@@ -554,7 +554,7 @@ export const it = {
 		lamp: 'Luce',
 		moves: 'Fai girare',
 		movesNote: 'La velocità e il verso della rotazione sono in parte ipotizzati.',
-		darkNote: 'Di notte la luce è quella di una notte serena all’aperto. La portata di una lampada è in parte dedotta e manca ancora l’alone intorno.',
+		darkNote: 'Di notte la luce è quella di una notte serena all’aperto. Mancano ancora il tremolio delle fiamme e l’alone intorno a esse.',
 		dyes: 'Colori',
 		place: (place) => (place === 'item' ? 'Tintura' : place === 'accent' ? 'Tintura del colore d’accento' : `Tintura della parte ${place.slice(5)}`),
 		original: 'Come all’inizio',

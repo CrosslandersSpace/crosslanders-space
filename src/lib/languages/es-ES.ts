@@ -554,7 +554,7 @@ export const esES = {
 		lamp: 'Luz',
 		moves: 'Hacer girar',
 		movesNote: 'La velocidad y el sentido del giro son en parte supuestos.',
-		darkNote: 'De noche, la luz es la de una noche despejada al aire libre. El alcance de una lámpara se dedujo en parte y aún falta el halo a su alrededor.',
+		darkNote: 'De noche, la luz es la de una noche despejada al aire libre. Aún faltan el parpadeo de las llamas y el halo a su alrededor.',
 		dyes: 'Colores',
 		place: (place) => (place === 'item' ? 'Tinte' : place === 'accent' ? 'Tinte del color de acento' : `Tinte de la parte ${place.slice(5)}`),
 		original: 'Como al principio',

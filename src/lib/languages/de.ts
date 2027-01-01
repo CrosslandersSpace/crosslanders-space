@@ -555,7 +555,7 @@ export const de = {
 		lamp: 'Lampe',
 		moves: 'Drehen lassen',
 		movesNote: 'Wie schnell und in welche Richtung es sich dreht, ist teilweise angenommen.',
-		darkNote: 'Nachts ist das Licht das einer klaren Nacht im Freien. Wie weit eine Lampe reicht, ist zum Teil angenommen, und der Schein um sie herum fehlt noch.',
+		darkNote: 'Nachts ist das Licht das einer klaren Nacht im Freien. Das Flackern der Flammen und der Schein um sie herum fehlen noch.',
 		dyes: 'Farben',
 		place: (place) => (place === 'item' ? 'Farbstoff' : place === 'accent' ? 'Akzentfarbe' : `Farbstoff für Teil ${place.slice(5)}`),
 		original: 'Wie es ist',

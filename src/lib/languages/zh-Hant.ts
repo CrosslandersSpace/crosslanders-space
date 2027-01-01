@@ -553,7 +553,7 @@ export const zhHant = {
 		lamp: '燈光',
 		moves: '讓它轉動',
 		movesNote: '轉動的速度和方向有一部分是推測。',
-		darkNote: '夜晚是晴朗戶外夜晚的亮度。燈光的範圍有一部分是推斷的，燈光周圍的光暈還沒有畫出。',
+		darkNote: '夜晚是晴朗戶外夜晚的亮度。火焰的搖曳和火焰周圍的光暈還沒有畫出。',
 		dyes: '顏色',
 		place: (place) => (place === 'item' ? '染料' : place === 'accent' ? '點綴色的染料' : `部分${place.slice(5)}的染料`),
 		original: '恢復最初',

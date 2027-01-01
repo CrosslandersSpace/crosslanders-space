@@ -554,7 +554,7 @@ export const fr = {
 		lamp: 'Lumière',
 		moves: 'Faire tourner',
 		movesNote: 'La vitesse et le sens de rotation sont en partie supposés.',
-		darkNote: 'La nuit, la lumière est celle d’une nuit claire en plein air. La portée d’une lampe est en partie déduite, et le halo qui l’entoure manque encore.',
+		darkNote: 'La nuit, la lumière est celle d’une nuit claire en plein air. Le vacillement des flammes et le halo qui les entoure manquent encore.',
 		dyes: 'Couleurs',
 		place: (place) => (place === 'item' ? 'Teinture' : place === 'accent' ? 'Teinture de la couleur d’accent' : `Teinture de la partie ${place.slice(5)}`),
 		original: 'Comme au départ',

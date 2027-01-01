@@ -559,7 +559,7 @@ export const pl = {
 		lamp: 'Światło',
 		moves: 'Wpraw w ruch',
 		movesNote: 'Prędkość i kierunek obrotu są częściowo założone.',
-		darkNote: 'Nocą światło jest takie jak w pogodną noc na zewnątrz. Zasięg lampy częściowo wywnioskowano, a poświaty wokół niej jeszcze brakuje.',
+		darkNote: 'Nocą światło jest takie jak w pogodną noc na zewnątrz. Brakuje jeszcze migotania płomieni i poświaty wokół nich.',
 		dyes: 'Kolory',
 		place: (place) => (place === 'item' ? 'Barwnik' : place === 'accent' ? 'Barwnik koloru akcentu' : `Barwnik części ${place.slice(5)}`),
 		original: 'Jak na początku',

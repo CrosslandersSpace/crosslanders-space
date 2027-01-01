@@ -554,7 +554,7 @@ export const ptBR = {
 		lamp: 'Luz',
 		moves: 'Fazer girar',
 		movesNote: 'A velocidade e o sentido do giro são em parte supostos.',
-		darkNote: 'À noite, a luz é a de uma noite limpa ao ar livre. O alcance de uma lâmpada foi em parte deduzido, e o halo ao redor dela ainda falta.',
+		darkNote: 'À noite, a luz é a de uma noite limpa ao ar livre. Ainda faltam o tremular das chamas e o halo ao redor delas.',
 		dyes: 'Cores',
 		place: (place) => (place === 'item' ? 'Pigmento' : place === 'accent' ? 'Pigmento da cor de destaque' : `Pigmento da parte ${place.slice(5)}`),
 		original: 'Como no início',

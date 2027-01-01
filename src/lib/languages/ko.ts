@@ -553,7 +553,7 @@ export const ko = {
 		lamp: '등불',
 		moves: '움직이기',
 		movesNote: '도는 속도와 방향은 일부 추정한 것입니다.',
-		darkNote: '밤은 맑은 날 야외의 밤 밝기입니다. 조명이 닿는 거리는 일부 추정이며, 빛 주변의 번짐은 아직 그리지 않습니다.',
+		darkNote: '밤은 맑은 날 야외의 밤 밝기입니다. 불꽃의 흔들림과 불꽃 주변의 번짐은 아직 그리지 않습니다.',
 		dyes: '색',
 		place: (place) => (place === 'item' ? '염료' : place === 'accent' ? '강조 색 염료' : `부분 ${place.slice(5)} 염료`),
 		original: '원래대로',
