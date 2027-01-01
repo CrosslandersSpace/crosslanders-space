@@ -1365,9 +1365,14 @@
 			border-color: var(--ink);
 		}
 		.buttons {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+			display: flex;
+			flex-wrap: wrap;
 			gap: 0.45rem;
+		}
+		/* As wide as its words: they stay on one line, and a button without room goes below. */
+		.buttons .wide {
+			flex: 1 1 auto;
+			padding-inline: 0.6rem;
 		}
 		.buttons .wide[aria-pressed='false']::before {
 			content: '○ ';
@@ -1380,7 +1385,7 @@
 			content: '✓ ';
 		}
 		.buttons .pinning {
-			grid-column: 1 / -1;
+			flex-basis: 100%;
 			color: var(--on-dark);
 			background: var(--go);
 		}
