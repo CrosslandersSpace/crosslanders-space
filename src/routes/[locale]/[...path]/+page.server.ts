@@ -6,7 +6,7 @@ import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace, readShopPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
-import { hasFigure, nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
+import { hasFigure, nameOfThing, readDyeSample, readLooks, readModelFacts, readMotionFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { itemsInWords, itemsOfQuest } from '../../../lib/server/mentioned.ts';
 import { thingPath } from '../../../lib/server/book-whole.ts';
@@ -115,7 +115,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	if (!content) error(404);
 	/** The item that is open. The list alone asks for none: what belongs to one is many times as large as what finds them all. */
 	const opened = view.id === 'I02V' ? entityId : null;
-	const model = opened !== null ? await readModelFacts(assets, shownOn?.id ?? opened) : null;
+	const isGesture = content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined;
+	const model = opened !== null ? ((await readModelFacts(assets, shownOn?.id ?? opened)) ?? (isGesture ? await readMotionFacts(assets, opened) : null)) : null;
 	/** Large on the page of an item. */
 	const pictures = opened !== null ? await readPictures(assets, [opened], 1024) : await readPictures(assets, compared?.things.map((c) => c.entity.id) ?? [], 240);
 	const looks = opened !== null ? await readLooks(assets, opened) : [];

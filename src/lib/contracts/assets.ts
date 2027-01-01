@@ -139,7 +139,30 @@ export type Flame = {
 	size: [width: number, height: number];
 };
 export type FlameLine = Flame & { about: { type: 'effect'; id: string }; use: 'flame'; kind: FlameKind; stands_on_point: true };
-export type AnyLine = LampLine | TurnLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
+/** What of a movement the files do not have: a thing in the hands, effects around the figures, sound, the music of a dance. */
+export const LACKS = ['prop', 'effects', 'sound', 'music'] as const;
+export type Lack = (typeof LACKS)[number];
+/** Somebody who takes part: where they stand, in metres, and how far they are turned, in degrees. */
+export type Role = { at: Point; turn: number };
+/** How a figure moves, for an item that is a gesture. The file has the joints over time: animations `0.enter`, `0.loop`, `0.exit` of the first role, `1.enter` … of the second. */
+export type MotionLine = File & {
+	use: 'motion';
+	media: 'model/gltf-binary';
+	/** The file of the pose at rest, on whose joints it is. */
+	skeleton: string;
+	/** One for each figure, the one who begins first. */
+	roles: Role[];
+	/** All that the figures reach in the whole movement. */
+	box: [least: Point, most: Point];
+	/** From this side, in degrees, several figures do not hide each other. */
+	view?: number;
+	lacks: Lack[];
+};
+/** A sheet of 4 × 4 small pictures. */
+export type Sheet = { file: string; bytes: number; width: number; height: number };
+/** How the face of a head changes: for its `material` the sheet with all eyes, or mouths. The eyebrows are a model of their own: material 0 is the left one, 1 the right one. */
+export type FaceLine = { about: OfFigure; use: 'face'; model: string; eyes: Sheet & { material: number }; mouth: Sheet & { material: number }; brows: { file: string; bytes: number; left: Sheet; right: Sheet } };
+export type AnyLine = MotionLine | FaceLine | LampLine | TurnLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
@@ -192,6 +215,23 @@ function problemOfTurning(l: Raw, about: Raw): string | null {
 	const isSpan = (s: unknown) => Array.isArray(s) && s.length === 2 && s.every(isMaterial) && s[0] < s[1];
 	return listOf(l.parts, (p) => isMaterial(p.primitive) && Array.isArray(p.triangles) && p.triangles.length > 0 && p.triangles.every(isSpan)) && (l.parts as Raw[]).length > 0 ? null : 'parts';
 }
+function problemOfMotion(l: Raw, about: Raw): string | null {
+	if (about.type !== 'item' || typeof about.id !== 'string') return 'about';
+	if (!isFile(l)) return 'file';
+	if (l.media !== 'model/gltf-binary') return 'media';
+	if (!/^[0-9a-f]{64}$/.test(String(l.skeleton))) return 'skeleton';
+	if (!listOf(l.roles, (r) => isPoint(r.at) && isNumber(r.turn, -360, 360), 4) || (l.roles as Raw[]).length === 0) return 'roles';
+	if (!isBox(l.box)) return 'box';
+	if (l.view !== undefined && !isNumber(l.view, -180, 180)) return 'view';
+	return Array.isArray(l.lacks) && l.lacks.every((w) => (LACKS as readonly unknown[]).includes(w)) ? null : 'lacks';
+}
+function problemOfFace(l: Raw, about: Raw): string | null {
+	if (about.type !== 'avatar' || typeof about.id !== 'string') return 'about';
+	if (!/^[0-9a-f]{64}$/.test(String(l.model))) return 'model';
+	const isSheet = (value: unknown) => listOf([value], (s) => isFile(s) && isCount(s.width, 4096) && isCount(s.height, 4096));
+	for (const name of ['eyes', 'mouth']) if (!isSheet(l[name]) || !isMaterial((l[name] as Raw).material)) return name;
+	return listOf([l.brows], (b) => isFile(b) && isSheet(b.left) && isSheet(b.right)) ? null : 'brows';
+}
 function problemOfFlame(l: Raw, about: Raw): string | null {
 	if (about.type !== 'effect' || !isKind(l.kind)) return 'about';
 	for (const name of ['shape', 'noise']) {
@@ -221,6 +261,7 @@ function problemOfAvatar(l: Raw, about: Raw): string | null {
 }
 
 const isMaterial = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+const isBox = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isPoint) && !(value as [Point, Point])[0].some((n, i) => n > (value as [Point, Point])[1][i]!);
 const isFile = (value: Raw) => /^[0-9a-f]{64}$/.test(String(value.file)) && isCount(value.bytes, 25 * 1024 * 1024);
 const isDye = (value: unknown) => Array.isArray(value) && (value as Raw[]).every((d) => /^(item|accent|part-\d+)$/.test(String(d.place)) && isMaterial(d.material));
 /** What is wrong with what only the lines of songs have. */
@@ -238,6 +279,8 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'no_model') return typeof about.type === 'string' && typeof about.id === 'string' ? null : 'about';
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
 	if (l.use === 'scenery' || l.use === 'detail' || l.use === 'still') return problemOfWaystation(l, about);
+	if (l.use === 'motion') return problemOfMotion(l, about);
+	if (l.use === 'face') return problemOfFace(l, about);
 	if (l.use === 'light') return problemOfLamp(l, about);
 	if (l.use === 'turn') return problemOfTurning(l, about);
 	if (l.use === 'flame') return problemOfFlame(l, about);
@@ -256,8 +299,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.rarity !== undefined && l.rarity !== LUNKER && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
 	if (l.use !== 'model') return isCount(l.width, 4096) && isCount(l.height, 4096) ? null : 'size';
 	if (!isCount(l.triangles, 200_000)) return 'triangles';
-	const box = l.box as unknown[];
-	if (!Array.isArray(box) || box.length !== 2 || !box.every(isPoint) || (box as Point[])[0]!.some((n, i) => n > (box as Point[])[1]![i]!)) return 'box';
+	if (!isBox(l.box)) return 'box';
 	if (!isDye(l.dye)) return 'dye';
 	if (l.skeleton !== null && typeof l.skeleton !== 'string') return 'skeleton';
 	if (l.on !== undefined && typeof l.on !== 'string') return 'on';
@@ -295,13 +337,19 @@ export type AssetIndex = {
 	/** By the file of the model too. */
 	turns: Record<string, Turning>;
 	flames: Partial<Record<FlameKind, Flame>>;
+	/** By the item. */
+	motions: Record<string, Motion>;
+	/** By the file of the head. */
+	faces: Record<string, FaceOfHead>;
 };
+export type Motion = Pick<MotionLine, 'file' | 'bytes' | 'skeleton' | 'roles' | 'box' | 'lacks'> & { view: number | null };
+export type FaceOfHead = Pick<FaceLine, 'eyes' | 'mouth' | 'brows'>;
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+	const index: AssetIndex = { motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
@@ -309,6 +357,11 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		if (line.use === 'flame') {
 			const { shape, noise, bands, top, bottom, noise_scale, erode, speed, size } = line;
 			index.flames[line.kind] = { shape, noise, bands, top, bottom, noise_scale, erode, speed, size };
+			continue;
+		}
+		if (line.use === 'face') {
+			const { eyes, mouth, brows } = line;
+			index.faces[line.model] = { eyes, mouth, brows };
 			continue;
 		}
 		// A word of the makers. The pages go by what it covers.
@@ -338,6 +391,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent, gloss }) => ({ at, colour, strength, radius, exponent, ...(gloss !== undefined && { gloss }) })),
 				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
 			};
+		else if (line.use === 'motion') index.motions[line.about.id] = { file: line.file, bytes: line.bytes, skeleton: line.skeleton, roles: line.roles.map(({ at, turn }) => ({ at, turn })), box: line.box, view: line.view ?? null, lacks: line.lacks };
 		else if (line.use === 'turn') index.turns[line.model] = { axis: line.axis, at: line.at, speed: line.speed, parts: line.parts.map(({ primitive, triangles }) => ({ primitive, triangles })) };
 		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null, ...(line.glow && { glow: line.glow }) });
 		else if (line.use === 'model') {

@@ -2,11 +2,13 @@ import { Bone, Box3, Color, Group, Mesh, MeshStandardMaterial, type Object3D, Pe
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { DyePlace, Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
+import type { Acting, Face as ChangingFace } from '../lib/models/acting.ts';
 import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
 import { awayFrom, middleAt, nearIn } from '../lib/models/closer.ts';
 import { type Colouring, filesOf, type Shining } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, otherSide, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
 import { dyedSide, type Face } from '../lib/models/side.ts';
+import { openActing } from './acting.ts';
 import { openSamples, tintsOf } from './samples.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
@@ -35,7 +37,8 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 
 /** What a look is made of. */
 export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180;
-	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean };
+	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean;
+	/** The figures move, and nothing else is shown. `reader`: which of them has the look of the reader; the others have the skin of `other`. */ acting?: Acting & { face: ChangingFace | null; reader: number; other: string | null } };
 /** Where the sun of the usual first view stands. */
 const HOME = SUN.clone();
 
@@ -98,6 +101,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 	let room: Room = { dark: false, on: false, calm: true, moving: false };
 	/** Of the thing that is shown. `gone`: seconds that they have gone round, `last`: when that was. */
 	const turners = new WeakMap<Loaded, Turner>();
+	const gestures = openActing();
 	let going: Turner[] = [];
 	let gone = 0;
 	let last = 0;
@@ -143,8 +147,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 
 	const pose = (path: string) => kept(poses, path, async () => (await new GLTFLoader().loadAsync(path)).scene);
 	/** The joints of the file at rest, as all clothing expects them. */
-	const body = (path: string) =>
-		kept(bodies, path, async () => {
+	const body = (path: string, which = 0) =>
+		kept(bodies, `${which} ${path}`, async () => {
 			const root = new Group();
 			const bones: Bone[] = [];
 			// Parents come before their children.
@@ -360,9 +364,74 @@ export function openStage(canvas: HTMLCanvasElement) {
 		return around;
 	};
 
+	/** Figures in a movement: each with clothes and a skeleton of its own. */
+	async function act(look: Look, from: Source & Pick<Required<Source>, 'acting'>, mine: number): Promise<Look> {
+		const { acting } = from;
+		const person = from.person!;
+		const [movement, rest] = await Promise.all([gestures.read(acting), pose(person.rest)]);
+		const actors = await Promise.all(
+			acting.roles.map(async ({ at, turn }, role) => {
+				const wardrobe = gestures.files(role);
+				const own = await body(person.rest, role + 1);
+				const clothes = filesOf(role === acting.reader ? look : { ...look, things: [] }, from.find, person);
+				const worn: (Part & { path: string })[] = await Promise.all(clothes.map(async ({ file, shining }) => ({ path: file.path, file, thing: await wardrobe.load(file.path, own.skeleton), colours: [], shining })));
+				const { face } = acting;
+				const brows = face && worn.some((w) => w.path === face.model) ? [{ path: face.brows.path, thing: await wardrobe.load(face.brows.path, own.skeleton) }] : [];
+				return { ...own, at, turn, worn, brows, tone: person.skins.find((s) => s.id === (role === acting.reader ? look.person?.skin : acting.other))?.rgb };
+			})
+		);
+		if (mine !== asked) return look;
+		const cast = await gestures.cast(
+			movement,
+			actors.map(({ root, skeleton, worn, brows, at, turn }) => {
+				for (const bone of skeleton.bones) bone.scale.set(1, 1, 1);
+				stand({ root, skeleton }, rest, [], [at[0], at[2]]);
+				root.rotation.y = (turn * Math.PI) / 180;
+				return { root, skeleton, worn: [...worn, ...brows] };
+			}),
+			acting.face,
+			() => mine === asked
+		);
+		await flames.set([], {}, 0, () => mine === asked);
+		if (!cast || mine !== asked) return look;
+		for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
+		for (const { root, worn, brows, tone } of actors) {
+			colour(worn);
+			scene.add(root, ...[...worn, ...brows].map((w) => w.thing.group));
+			for (const { file, thing } of worn) {
+				const skin = thing.materials.get(file.skin ?? -1);
+				if (tone) skin?.material.color.setRGB(...tone);
+				else skin?.material.color.copy(skin.colour);
+			}
+		}
+		lamp = null;
+		others = [];
+		worn = [];
+		wearer = null;
+		marks.set([], 0);
+		bounds.set(new Vector3(...acting.box[0]), new Vector3(...acting.box[1]));
+		for (const box of [alone, inView, piece]) box.copy(bounds);
+		if (made !== from) gone = 0;
+		going = [cast];
+		cast.turnTo(gone);
+		nearest = 1;
+		side = 0;
+		fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
+		reflected = null;
+		await light.prepare(camera);
+		if (mine !== asked) return look;
+		now = look;
+		draw();
+		made = from;
+		samples.drop();
+		void files.keep(new Set());
+		return look;
+	}
+
 	/** Only the last one asked for is shown. The answer is the look with the distance from which it is seen, which the first view of a sample finds itself. */
 	async function show(look: Look, from: Source): Promise<Look> {
 		const mine = ++asked;
+		if (from.acting && from.person) return act(look, from as Parameters<typeof act>[1], mine);
 		const { find } = from;
 		const person = look.person ? from.person : null;
 		const posed = person?.poses.find((p) => p.id === look.person!.pose);
@@ -561,6 +630,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			cancelAnimationFrame(frame);
 			light.close();
 			flames.clear();
+			await gestures.close();
 			marks.close();
 			for (const part of back.children) if (part instanceof Mesh) for (const one of [part.geometry, part.material]) one.dispose();
 			await files.keep(new Set());

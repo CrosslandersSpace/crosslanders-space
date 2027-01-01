@@ -57,6 +57,7 @@ const ASSETS = {
 	'assets-place': ['waystation'],
 	'assets-pictures': ['pictures'],
 	'assets-models': ['models', 'lamps', 'poses', 'skins', 'fills'],
+	'assets-motions': ['motions', 'faces'],
 	'assets-dyes': ['dyes', 'markings', 'flames', 'turns'],
 	'assets-songs': ['scores', 'instruments', 'sounds']
 } as const satisfies Record<string, (keyof AssetIndex)[]>;

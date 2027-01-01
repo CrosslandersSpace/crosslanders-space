@@ -8,6 +8,9 @@
 </script>
 
 <div class="choices" role="group" aria-label={t.views} data-part="views">
+	<!-- Of a gesture: the script knows whether it is one, and how many take part. -->
+	<button type="button" data-part="play" aria-pressed="false" hidden title={t.play}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7 4l13 8-13 8z" /><path class="hold" d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg><span class="raw">{t.play}</span></button>
+	<button type="button" data-part="swap" hidden title={t.swap}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v3h11v2.500H8v3L3 8.250zM16 11.500v3H5V17h11v3l5-4.250z" /></svg><span class="raw">{t.swap}</span></button>
 	<button type="button" data-part="same" aria-pressed="false" hidden={!views.same} title={t.same}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM4 8.500h6V15H9v7H5v-7H4zM13 12h8v10h-8z" /></svg><span class="raw">{t.same}</span></button>
 	<button type="button" data-part="cells" aria-pressed="false" hidden={!views.cells} title={t.showCells}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h18v18H3zm2 2v6h6V5zm8 0v6h6V5zm-8 8v6h6v-6zm8 0v6h6v-6z" /></svg><span class="raw">{t.showCells}</span></button>
 	<button type="button" data-part="dark" data-lamp={views.lamp ?? ''} aria-pressed="false" hidden={!views.lamp} title={t.dark}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" /></svg><span class="raw">{t.dark}</span></button>
@@ -38,6 +41,11 @@
 	svg {
 		width: 1.5rem;
 		fill: currentColor;
+	}
+	/* While it plays, a press holds it. */
+	.choices :global([aria-pressed='true'] .go),
+	.choices :global([aria-pressed='false'] .hold) {
+		display: none;
 	}
 	button:hover {
 		background: var(--chosen);

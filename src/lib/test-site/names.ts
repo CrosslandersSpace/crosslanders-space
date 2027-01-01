@@ -20,4 +20,4 @@ export const ownFile = (locale: Locale, group: number) => `own-${locale}-${group
 export const wordsFile = (locale: Locale) => (locale === 'ja' || locale === 'en' ? null : (`words-${locale}` as const));
 
 /** No address asks for these before its page does, so the page that starts the site need not know them. */
-export const isLater = (name: string) => /^(texts|dialogue|names|held)-|^(records|articles|goods|assets-dyes)$/.test(name);
+export const isLater = (name: string) => /^(texts|dialogue|names|held)-|^(records|articles|goods|assets-dyes|assets-motions)$/.test(name);

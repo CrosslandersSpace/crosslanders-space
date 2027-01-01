@@ -1,5 +1,6 @@
 import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point, Shine, Turning } from '../contracts/assets.ts';
 import type { Surface } from '../contracts/systems.ts';
+import type { Acting, Face } from './acting.ts';
 import type { Cells } from './footprint.ts';
 
 /** `skin`: number of the material that has the colour of the skin. `pattern`: of those that take the pattern of the dye. */
@@ -51,6 +52,8 @@ export type Shown = {
 	cells?: Cells | null;
 	/** The kinds that its models have. */
 	flames?: Partial<Record<FlameKind, ShownFlame>>;
+	/** It is a gesture: no thing, but how the figure moves. `face`: null if that of the head cannot change. */
+	acting?: Acting & { face: Face | null };
 };
 
 /**

@@ -1,7 +1,7 @@
 import { otherSide, START, START_BELOW, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { TOO_LONG } from '../client/bring.ts';
-import { figureIn, keepFigure, keptFigure } from '../client/figure.ts';
+import { avatarOf, figureIn, keepFigure, keptFigure } from '../client/figure.ts';
 import type { Dyeing, DyesOf } from '../client/dyeing.ts';
 import { tell } from '../client/told.ts';
 import { openStage, type Source } from './stage.ts';
@@ -102,6 +102,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	const mirror = place.querySelector<HTMLElement>('[data-part="mirror"]');
 	const reflection = mirror?.querySelector('canvas');
 	const movesButton = place.querySelector<HTMLElement>('[data-part="moves"]');
+	const playButton = place.querySelector<HTMLElement>('[data-part="play"]');
+	const swapButton = place.querySelector<HTMLElement>('[data-part="swap"]');
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	try {
 		({ canvas, stage } = stageIn(place));
@@ -129,13 +131,19 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			}
 		}
 		if (signal.aborted) return;
-		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, closer: shown.dyed !== undefined || (!given && shown.person !== null) };
+		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, closer: shown.dyed !== undefined || (!given && !shown.acting && shown.person !== null), ...(shown.acting && { acting: { ...shown.acting, reader: 0, other: avatarOf('other').skin ?? null } }) };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
-		const { person } = shown;
+		const { person, acting } = shown;
+		// It plays at once, unless the reader has asked their device for calm.
+		if (playButton) {
+			playButton.hidden = !acting;
+			playButton.ariaPressed = String(!calm);
+		}
+		if (swapButton) swapButton.hidden = (acting?.roles.length ?? 0) < 2;
 		// What is on the back is seen from behind.
 		const isBehind = !given && shown.models[0]?.covers.length === 1 && shown.models[0].covers[0] === 'back';
-		let start = person ? { ...START_PERSON, turn: START_PERSON.turn + (isBehind ? 180 : 0) } : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
-		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: figureIn(keptFigure(), person) }), ...given?.look };
+		let start = person ? { ...START_PERSON, turn: acting?.view ?? START_PERSON.turn + (isBehind ? 180 : 0) } : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
+		let look: Look = { things: acting ? [] : [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: figureIn({ ...keptFigure(), ...avatarOf('reader') }, person) }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {
 			place.dataset.look = writeLook(look);
@@ -151,7 +159,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			if (movesButton) movesButton.hidden = !moves;
 			const about = place.querySelector<HTMLElement>('[data-part="moves-note"]');
 			if (about) about.hidden = !moves;
-			stage.enter({ moving: moves && movesButton?.ariaPressed === 'true', dark, on: kind !== 'switch' || lampButton?.ariaPressed === 'true', calm });
+			stage.enter({ moving: acting ? playButton?.ariaPressed === 'true' : moves && movesButton?.ariaPressed === 'true', dark, on: kind !== 'switch' || lampButton?.ariaPressed === 'true', calm });
 		};
 		/** What is pressed stays while the page is open, also when the view was closed. */
 		const arrange = () => {
@@ -290,6 +298,26 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			},
 			{ signal }
 		);
+		playButton?.addEventListener(
+			'click',
+			() => {
+				playButton.ariaPressed = String(playButton.ariaPressed !== 'true');
+				enter();
+			},
+			{ signal }
+		);
+		swapButton?.addEventListener(
+			'click',
+			() => {
+				const { roles, reader } = from.acting!;
+				const next = (reader + 1) % roles.length;
+				from.acting!.reader = next;
+				// The reader's figure is seen as before. Where both look the same way, from its other side.
+				const turn = roles[next]!.turn - roles[0]!.turn;
+				change({ ...look, ...start, turn: turn === 0 && next % 2 === 1 ? -start.turn : start.turn + turn });
+			},
+			{ signal }
+		);
 		lampButton?.addEventListener(
 			'click',
 			() => {
@@ -384,7 +412,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		if (person) {
 			const poses = person.poses.map(({ id }, i) => new Option(words[`pose-${id}`] ?? words.pose!.replace('0', String(i + 1)), id));
 			part('figure').replaceChildren(
-				choice('pose', words.poses!, poses, look.person!.pose, (pose) => (keepFigure({ pose }), { ...look, person: { ...look.person!, pose } })),
+				...(acting ? [] : [choice('pose', words.poses!, poses, look.person!.pose, (pose) => (keepFigure({ pose }), { ...look, person: { ...look.person!, pose } }))]),
 				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], look.person!.skin ?? '', (skin) => (keepFigure({ skin: skin || null }), { ...look, person: { ...look.person!, skin: skin || null } }))] : [])
 			);
 		}

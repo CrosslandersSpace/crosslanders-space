@@ -78,6 +78,11 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const words = new Set<string>();
 	const wanted = fine.flatMap(({ line, directory }) => {
 		if (line.use === 'skin' || line.use === 'no_model' || line.use === 'light' || line.use === 'turn') return [];
+		if (line.use === 'face') {
+			const { eyes, mouth, brows } = line;
+			const pictures = [eyes, mouth, brows.left, brows.right].map((sheet) => ({ ...sheet, media: 'image/png' as const }));
+			return [...pictures, { ...brows, media: 'model/gltf-binary' as const }].map((file) => ({ line: file, directory }));
+		}
 		if (line.use === 'flame') return [line.shape, line.noise].map((file) => ({ line: file, directory }));
 		if (!isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
@@ -119,6 +124,11 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	if (strange.length > 0) problems.push(`light for models of another release: ${strange.length} of ${Object.keys(index.lamps).length}, the first ${strange[0]}`);
 	const turning = Object.keys(index.turns).filter((file) => !models.has(file));
 	if (turning.length > 0) problems.push(`turning parts for models of another release: ${turning.length} of ${Object.keys(index.turns).length}, the first ${turning[0]}`);
+	const heads = Object.keys(index.faces).filter((file) => !models.has(file));
+	if (heads.length > 0) problems.push(`faces for models of another release: ${heads.length}, the first ${heads[0]}`);
+	const rest = index.poses.find((p) => p.id === 'rest')?.file;
+	const moving = Object.values(index.motions).filter((m) => m.skeleton !== rest).length;
+	if (moving > 0) problems.push(`movements for another figure: ${moving}`);
 	for (const { flames } of Object.values(index.lamps)) for (const { kind } of flames) if (!index.flames[kind]) problems.push(`flame ${kind}: missing`);
 	// Of an instrument that readers can see, each file has to be there too.
 	for (const { sounds } of index.instruments)

@@ -1,4 +1,4 @@
-import type { Difference, DyePlace, Form } from './contracts/assets.ts';
+import type { Difference, DyePlace, Form, Lack } from './contracts/assets.ts';
 
 /** The viewer of models. Its words are all in the page; the script only shows them. */
 export const modelsEn = {
@@ -39,6 +39,10 @@ export const modelsEn = {
 	lamp: 'Lamp',
 	moves: 'Let it turn',
 	movesNote: 'How fast it turns, and which way round, is partly assumed.',
+	play: 'Play',
+	swap: 'Swap roles',
+	lacking: (what: string[]) => `Still missing from this movement: ${what.join(', ')}.`,
+	lacks: { prop: 'the thing in the hands', effects: 'effects', sound: 'sound', music: 'music' } satisfies Record<Lack, string>,
 	darkNote: 'At night the light is that of a clear night outdoors. The flicker of flames and the glow around them are not drawn yet.',
 	dyes: 'Colors',
 	place: (place: DyePlace) => (place === 'item' ? 'Dye' : place === 'accent' ? 'Accent dye' : `Dye for part ${place.slice(5)}`),
@@ -141,6 +145,10 @@ export const modelsJa: ModelMessages = {
 	lamp: '明かり',
 	moves: '動かす',
 	movesNote: '回る速さと向きは、一部推定です。',
+	play: '再生',
+	swap: '役を入れかえる',
+	lacking: (what) => `この動きにまだ無いもの: ${what.join('、')}`,
+	lacks: { prop: '手に持つ物', effects: 'エフェクト', sound: '音', music: '曲' },
 	darkNote: '夜は、晴れた屋外の夜の明るさです。炎のゆらぎと、炎のまわりのにじみはまだ描いていません。',
 	dyes: '色',
 	place: (place) => (place === 'item' ? '染料' : place === 'accent' ? 'アクセントの染料' : `部位${place.slice(5)}の染料`),

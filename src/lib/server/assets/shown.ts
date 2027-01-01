@@ -1,6 +1,7 @@
-import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, LUNKER, type ModelLine, RARITIES, type ShownPicture } from '../../contracts/assets.ts';
+import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, type Lack, LUNKER, type ModelLine, RARITIES, type ShownPicture } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
+import type { Acting, Face } from '../../models/acting.ts';
 import { dyesFor, SHOW_DYES } from '../../models/dyes.ts';
 import { placeOf } from '../../models/footprint.ts';
 import { filesOf } from '../../models/outfit.ts';
@@ -80,10 +81,30 @@ export async function readModelFacts(assets: AssetSource, id: string) {
 		/** In the dark. `switch`: it can be turned on and off. */
 		lamp: ((lamps) => (lamps.some((l) => l?.switch) ? ('switch' as const) : lamps.some(Boolean) ? ('glow' as const) : null))(line.skeleton === null ? index.models[`item|${id}`]!.map((m) => index.lamps[m.file]) : []),
 		/** Of the figure that shows the size of a thing. null: there is none, or the thing is worn itself. */
-		beside: beside && bytesOf(beside, index, filesOf({ things: [], ...from }, () => ({ models: [], dyes: {} }), beside).map((f) => f.file))
+		beside: beside && bytesOf(beside, index, clothesOf(beside)),
+		acting: null as { roles: number; lacks: Lack[] } | null
 	};
 }
 export type ModelFacts = NonNullable<Awaited<ReturnType<typeof readModelFacts>>>;
+/** What a figure wears that has nothing of its own on. */
+const clothesOf = (person: Person) => filesOf({ things: [], turn: 0, lift: 0, near: 1 }, () => ({ models: [], dyes: {} }), person).map((f) => f.file);
+
+/** The same for a gesture, which has no model but a movement. null: nothing is known of how it moves. */
+export async function readMotionFacts(assets: AssetSource, id: string): Promise<ModelFacts | null> {
+	const index = await assets.index('motions', ...FIGURE);
+	const motion = index.motions[id];
+	const person = motion && besideFor(index);
+	if (!person || motion.skeleton !== index.poses.find((p) => p.id === 'rest')!.file) return null;
+	return { bytes: motion.bytes + bytesOf(person, index, clothesOf(person)), differs: [], sample: assets.sample, worn: true, lamp: null, beside: null, acting: { roles: motion.roles.length, lacks: motion.lacks } };
+}
+/** How a gesture moves, and the face of the head that the standard figure has. */
+function actingOf({ motions, faces }: AssetIndex, id: string, person: Person): Acting & { face: Face | null } {
+	const { file, roles, box, view, lacks } = motions[id]!;
+	const pathOf = (name: string) => assetPath({ file: name, media: 'model/gltf-binary' });
+	const head = Object.entries(faces).find(([of]) => clothesOf(person).some((f) => f.path === pathOf(of)));
+	const face = head && { model: pathOf(head[0]), eyes: { path: strip(head[1].eyes.file), material: head[1].eyes.material }, mouth: { path: strip(head[1].mouth.file), material: head[1].mouth.material }, brows: { path: pathOf(head[1].brows.file), left: strip(head[1].brows.left.file), right: strip(head[1].brows.right.file) } };
+	return { path: pathOf(file), roles, box, view, lacks, face: face ?? null };
+}
 
 /** The thing that a dye is shown on. null: it is no dye, nothing of `on` takes it, or it has several strips and nothing says which one is meant. */
 export async function readDyeSample(source: PageSource, assets: AssetSource, dye: string, on = SHOW_DYES): Promise<string | null> {
@@ -115,6 +136,11 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	const models = index.models[`item|${id}`];
 	const thing: EntityRef = { type: 'item', id };
 	if ((await source.entities([thing])).length === 0) return null;
+	if (!models && index.motions[id]) {
+		const person = besideFor(index);
+		if (!person) return null;
+		return { id, name: await nameOfThing(source, id, locale), models: [], dyes: {}, person, acting: actingOf(index, id, person) };
+	}
 	if (!models) return readDyed(source, assets, id, locale, showOn);
 	const systems = await Promise.all((['placement', 'footprint'] as const).map(async (system) => (await source.systemsOf(system, [id]))[0]?.systems));
 	const settings = (await source.systemsOf('dye', [id])).flatMap(({ systems }) => systems.dye ?? []);

@@ -127,7 +127,7 @@ function restAhead(address: URL): Promise<void> {
 	return (ahead ??= (async () => {
 		const { data, large, words } = __VERSION__;
 		const own: FileName[] = [`seen-${locale}`, `texts-${locale}`];
-		for (const file of [words[locale]!, data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data['assets-pictures'], data.records, data['assets-models'], data['assets-songs'], data['assets-dyes'], data.articles, ...NAME_FILES.map((name) => data[name]), ...large]) {
+		for (const file of [words[locale]!, data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data['assets-pictures'], data.records, data['assets-models'], data['assets-songs'], data['assets-dyes'], data['assets-motions'], data.articles, ...NAME_FILES.map((name) => data[name]), ...large]) {
 			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
 			await fileAt(file, { priority: 'low' });
 		}

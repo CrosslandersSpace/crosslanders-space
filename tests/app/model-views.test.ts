@@ -5,7 +5,7 @@ import { viewsOf } from '../../src/lib/models/views.ts';
 import type { ModelFacts } from '../../src/lib/server/assets/shown.ts';
 
 const m = MESSAGES.en;
-const facts: ModelFacts = { bytes: 1000, sample: false, differs: [], worn: false, beside: 40_000, lamp: 'glow' };
+const facts: ModelFacts = { bytes: 1000, sample: false, differs: [], worn: false, beside: 40_000, lamp: 'glow', acting: null };
 const claim = <T>(value: T, state = 'confirmed_source') => ({ state, value, reasons: [] });
 const systems = (state: string, ...sizes: { width: number; depth: number; height: number }[]) => ({ footprint: claim({ sizes }, state), placement: claim([{ surface: 'ground' }]) }) as unknown as ItemSystems;
 const cells = { width: 2, depth: 1, height: 3 };
