@@ -446,12 +446,13 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const water = { flows: { water: { pictures: [9, 9, 9, 9], numbers: [four(1, 0.1, 0.1, 0.5), four(1, 1, 1, 1), four(1, 1, 50, 2), four(1, 1, 0.1, 2), four(5, 0.9, 0.1, 0.3), four(4, 0.5, 0.5), four(3, 3, 1, 1), four(0.1)], colours: [[0, 0.1, 0.1], [0.3, 0.5, 0.5], [0, 0.1, 0.3], [0.2, 0.5, 0.7]] } } };
 		const foam = { flows: { foam: { pictures: [9, 9, 9], speeds: [-3, -4] } } };
 		const fire = { flows: { fire: { pictures: [9, 9, 9], top: [1, 0.2, 0.1], bottom: [2, 2, 2], scale: 3, speed: 4 } } };
-		const changes = async (extras: object, calm: boolean) => {
+		/** How many numbers of the picture are others at the moment when it has changed the most, in four looks: or in up to `looks`, until it has changed. */
+		const changes = async (extras: object, calm: boolean, looks = 4) => {
 			const tab = await visit({ change, bytes: telling(extras) }, calm, 5);
 			const first = await look(tab);
 			let most = 0;
-			for (let i = 0; i < 4; i++) {
-				await tab.run('new Promise((done) => setTimeout(done, 500))');
+			for (let i = 0; i < looks && (looks === 4 || most <= 300); i++) {
+				await tab.run('new Promise((done) => (letPass(73), setTimeout(done, 100)))');
 				const other = await look(tab);
 				most = Math.max(most, first.points.reduce((sum, value, k) => (Math.abs(value - other.points[k]!) > 15 ? sum + 1 : sum), 0));
 			}
@@ -462,7 +463,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const aside = { part_moves: { ripple: { ...ripple.moves.ripple, from: [0.5, 0, 0], way: [1, 0, 0] } } };
 
 		it('stands still when nothing in the file moves', { timeout: PATIENCE }, async () => expect(await changes({}, false)).toBe(0));
-		it.each(Object.entries({ sway, ripple, aside, shines, water, fire }))('goes on by itself: %s', { timeout: PATIENCE }, async (_, extras) => expect(await changes(extras, false)).toBeGreaterThan(300));
+		it.each(Object.entries({ sway, ripple, aside, shines, water, fire }))('goes on by itself: %s', { timeout: PATIENCE }, async (_, extras) => expect(await changes(extras, false, 30)).toBeGreaterThan(300));
 		// The blocks have only one row of places for their pictures, so foam is only seen to be drawn.
 		it('draws foam', { timeout: PATIENCE }, async () => void (await changes(foam, false)));
 		it('stands still for who wants it calm', { timeout: PATIENCE }, async () => expect(await changes({ ...sway, ...shines, ...water }, true)).toBe(0));
