@@ -435,7 +435,7 @@
 	}
 	.fashion :global(canvas[data-dark]),
 	.fashion :global(canvas[data-dark] + .mirror) {
-		background: #1d2336;
+		background: var(--night-sky);
 	}
 	.tools button {
 		white-space: nowrap;

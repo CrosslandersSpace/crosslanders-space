@@ -319,7 +319,7 @@
 		}
 		.look .model canvas[data-dark] {
 			border-radius: 1.6rem;
-			background: #1d2336;
+			background: var(--night-sky);
 		}
 		/* It is coming already. */
 		.look .model > [data-part='open']:disabled {
