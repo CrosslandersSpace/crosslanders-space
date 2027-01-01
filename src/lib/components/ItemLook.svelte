@@ -146,12 +146,12 @@
 	.one .still {
 		pointer-events: none;
 	}
-	.many:has(:global(.model)) .still {
+	.many .still {
 		height: calc(100% - var(--foot) - 3.25rem);
 	}
 	/* Above its buttons too. */
 	.many:has(:global(.model)) .name {
-		inset-block-end: 6.25rem;
+		inset-block-end: calc(var(--foot) + 3rem);
 	}
 	.many :global(.model.model) {
 		height: calc(100% - 3.25rem);
