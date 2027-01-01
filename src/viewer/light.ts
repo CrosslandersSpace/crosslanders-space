@@ -164,8 +164,6 @@ const CONTACT = { points: 256, high: 0.5, soft: 0.25, dark: 0.6, fades: 0.1 } as
 
 const n = (value: number) => value.toFixed(6);
 const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
-/** What the lamps shine on around a thing: a plain grey. The game's preview has no ground, so this is not from it. */
-export const FLOOR = 0.18;
 /**
  * How light spreads over the picture: of each colour the part `(brightness + 0.5) / 2`, at most all of it, goes into six
  * bells, each so strong and as far as so much of the width of the picture (`wide`, from its middle to its end). The engine of the game has a
@@ -356,9 +354,6 @@ vec3 lampsOn(vec3 colour, float metal, float shape, vec3 facing, vec3 toEye) {
 #ifdef IS_GROUND
 uniform sampler2D contact;
 uniform mat4 toContact;
-uniform float groundWide;
-/** The light on the ground has no edge where the ground of the scene ends. */
-float onGround() { return 1.0 - smoothstep(0.5, 1.0, length((toContact * vec4(-vViewPosition, 1.0)).xy) / groundWide); }
 /** How much what stands here darkens the ground. At the edge of the picture there is none of it, so that it is never cut off. */
 float contactHere() {
 	vec2 at = (toContact * vec4(-vViewPosition, 1.0)).xy * 0.5 + 0.5;
@@ -460,24 +455,8 @@ float open = asRead && night == 0.0 ? 1.0 : smoothstep(0.35, 0.65, light);
 // For some leaves the sun shines as on level ground, whichever way they look.
 vec3 toSun = sunAbove ? upwards : normal;
 #ifdef IS_GROUND
-	// The light of the lamps goes over what is there. By day it is only a part of all light.
-	vec3 pool = lampsOn(vec3(${n(FLOOR)}), 0.0, 0.0, normal, vec3(0.0, 0.0, 1.0));
-	vec3 seen = graded(pool);
-	float most = max(max(seen.r, seen.g), seen.b);
-	// As much of the light from the things beside it as the ground hides of what was drawn before it.
-	if (isSpread && night > 0.0) {
-		seen = graded(pool + texture2D(spreadHere, gl_FragCoord.xy / lightSize).rgb * most * onGround());
-		most = max(max(seen.r, seen.g), seen.b);
-	}
-	vec4 lamps = vec4(seen / max(most, 0.001), most * onGround());
-	if (night > 0.0) {
-		gl_FragColor = vec4(sRGBTransferEOTF(vec4(lamps.rgb, 1.0)).rgb, lamps.a * (1.0 - ${n(CONTACT.dark)} * contactHere()));
-	} else {
+	// Nothing but the soft shadow: the lamps do not shine on the ground, because neither its colour nor its place is the game's.
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, ${n(CONTACT.dark)} * contactHere());
-	lamps.a *= pool.r / (pool.r + ${n(FLOOR * (SEASON.sun[0] + SEASON.horizon[0] + EVEN))});
-	float both = lamps.a + gl_FragColor.a * (1.0 - lamps.a);
-	gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferEOTF(vec4(lamps.rgb, 1.0)).rgb, lamps.a / max(both, 0.001)), both);
-	}
 #else
 	vec3 colour = diffuseColor.rgb;
 	vec3 toEye = normalize(vViewPosition);
@@ -657,7 +636,6 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		beamSlack: { value: 0 },
 		contact: { value: null as WebGLRenderTarget['texture'] | null },
 		toContact: { value: new Matrix4() },
-		groundWide: { value: 1 },
 		contactFrom: { value: 0 },
 		contactHigh: { value: 1 },
 		beamDepth: { value: null as DepthTexture | null },
@@ -910,7 +888,6 @@ void main() {
 			Object.assign(eye, { left: -half, right: half, top: half, bottom: -half, near: radius * 0.5, far: radius * (1 + CONTACT.high) });
 			eye.updateProjectionMatrix();
 			eye.updateMatrixWorld();
-			uniforms.groundWide.value = (radius * 4) / half;
 			uniforms.contactFrom.value = radius;
 			uniforms.contactHigh.value = radius * CONTACT.high;
 			uniforms.toContact.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(camera.matrixWorld);

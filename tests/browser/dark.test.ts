@@ -10,7 +10,7 @@ import type { Shown } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { click, eye, look, openItem, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
-import { FLOOR, lit, SEASON } from '../../src/viewer/light.ts';
+import { lightOn, lit, reaches, SEASON } from '../../src/viewer/light.ts';
 
 const PATIENCE = 120_000;
 const PLACE = `document.querySelector('[data-model]')`;
@@ -131,24 +131,23 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.close();
 	});
 
-	it('gets darker away from the lamp as the numbers say', { timeout: PATIENCE }, async () => {
-		const lamp: Lamp = { switch: true, fade: null, glow: [], lights: [{ at: [0, 0.6, 0], colour: [1, 1, 1], strength: 0.9, radius: 1.5, exponent: 2 }], flames: [] };
-		const tab = await visit(lamp);
+	it('gets darker away from the lamp as the numbers say, and has no light of it on the ground', { timeout: PATIENCE }, async () => {
+		const light = { at: [0, 0.3, 0] as Point, colour: [1, 1, 1] as Colour, strength: 0.9, radius: 0.6, exponent: 2 };
+		const tab = await visit({ switch: true, fade: null, glow: [], lights: [light], flames: [] });
 		await press(tab, 'dark');
 		const picture = await look(tab);
 		const on = eye(picture, [0, 0.025, 0], Math.hypot(1, 0.05, 1) / 2);
-		// The ground beside the block, on the side of the camera and to the right, beyond its soft shadow.
-		for (const [x, z] of [[0.8, 0], [0.85, 0.1], [0, 0.8], [0.1, 0.85]] as const) {
-			const [px, py] = on(x, 0, z);
-			expect(px).toBeLessThan(picture.width);
-			const part = (x * x + z * z + 0.36) / 2.25;
-			const falls = 0.9 * (1 - part) ** 2;
-			const grey = 1.055 * FLOOR ** (1 / 2.4) - 0.055;
-			const seen = lit([grey, grey, grey], [falls, falls, falls], SEASON, true);
-			const wanted = seen.map((c, i) => c * 255 + ROOM[i]! * (1 - Math.max(...seen)));
-			const here = rgb(picture, Math.floor(px), Math.floor(py));
-			for (const [i, c] of here.entries()) expect(Math.abs(c - wanted[i]!), `at ${x}, ${z}: ${here} instead of ${wanted}`).toBeLessThan(5);
-		}
+		const at = (x: number, y: number, z: number) => rgb(picture, ...(on(x, y, z).map(Math.floor) as [number, number]));
+		// On the upper side of the plate. What spreads over the picture is a little more light, about the same in all these points.
+		const spots = ([[0, 0], [0.15, 0], [0.25, 0.1], [0.35, 0], [0.4, 0.2], [-0.4, 0.3]] as const).map(([x, z]) => ({ here: at(x, 0.05, z), falls: light.strength * reaches(Math.hypot(x, 0.25, z), light) }));
+		const night = lightOn({ night: true });
+		const grey = ((120 / 255 + 0.055) / 1.055) ** 2.4;
+		const off = (more: number) => Math.max(...spots.flatMap(({ here, falls }) => lit([120 / 255, 120 / 255, 120 / 255], night.map((n) => n + falls + more / grey) as Colour, SEASON, true).map((c, i) => Math.abs(c * 255 - here[i]!))));
+		const least = Math.min(...Array.from({ length: 41 }, (_, i) => off(i / 400)));
+		expect(least, JSON.stringify(spots)).toBeLessThan(5);
+		expect(spots[0]!.here[1]).toBeGreaterThan(spots.at(-1)!.here[1] + 20);
+		// Beside the plate there is at most what spreads, so nothing that is as bright as the plate near by.
+		expect(at(0.7, 0, 0)[1]).toBeLessThan(ROOM[1]! + 30);
 		await tab.close();
 	});
 
