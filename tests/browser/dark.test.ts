@@ -289,6 +289,28 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		expect([share(spot, 0) > 0.9, share(spot, 1) < 0.2, Math.abs(share(away, 0)) < 0.05], `${[none, point, spot, away].join(' / ')}`).toEqual([true, true, true]);
 	});
 
+	it('shows a small thing near, and all that goes on around it farther out', { timeout: PATIENCE }, async () => {
+		const made = model([{ least: [-0.2, 0, -0.2], most: [0.2, 0.4, 0.2], material: 0, colour: 0 }, { least: [-0.2, 2.6, -0.2], most: [0.2, 3, 0.2], material: 0, colour: 1 }], [strip([[220, 30, 30], [30, 30, 220]])]);
+		const shown = async (near?: [Point, Point]) => visit({ bytes: made.bytes, change: { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, ...(near && { near }), differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] } });
+		const red = (r: number, g: number, b: number) => r > 90 && r - b > 60 && r - g > 60;
+		const other = (r: number, g: number, b: number) => b > 90 && b - r > 60 && b - g > 60;
+		const [whole, near] = [await shown(), await shown([[-0.2, 0, -0.2], [0.2, 0.4, 0.2]])];
+		const [far, close] = [await look(whole), await look(near)];
+		expect(points(far, other)).toBeGreaterThan(50);
+		expect(points(close, other)).toBe(0);
+		expect(points(close, red)).toBeGreaterThan(points(far, red) * 8);
+		for (let i = 0; i < 10; i++) {
+			await near.run(`(delete ${CANVAS}.dataset.still, ${PLACE}.querySelector('[data-step=farther]').click())`);
+			await look(near);
+		}
+		const out = await look(near);
+		expect([points(out, red) > 50, points(out, other) > 50]).toEqual([true, true]);
+		for (const tab of [whole, near]) {
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		}
+	});
+
 	it('keeps bright what glows by itself, by day too, and a plain dye takes that away', { timeout: PATIENCE }, async () => {
 		// Two halves side by side: the columns 0 and 1 of the strip, and a third one with the pattern.
 		const third = (i: number) => ({ least: [-0.6 + i * 0.4, 0, -0.5] as Point, most: [-0.2 + i * 0.4, 0.05, 0.5] as Point, material: i === 2 ? 1 : 0, colour: i === 2 ? 0 : i });
@@ -411,7 +433,8 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 			return most;
 		};
 		expect(await changes({}, false)).toBe(0);
-		for (const extras of [sway, ripple, shines, water, fire]) expect(await changes(extras, false), JSON.stringify(extras).slice(0, 20)).toBeGreaterThan(300);
+		const aside = { part_moves: { ripple: { ...ripple.moves.ripple, from: [0.5, 0, 0], way: [1, 0, 0] } } };
+		for (const extras of [sway, ripple, aside, shines, water, fire]) expect(await changes(extras, false), JSON.stringify(extras).slice(0, 20)).toBeGreaterThan(300);
 		// The blocks have only one row of places for their pictures, so foam is only seen to be drawn.
 		await changes(foam, false);
 		expect(await changes({ ...sway, ...shines, ...water }, true)).toBe(0);

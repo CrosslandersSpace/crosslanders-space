@@ -27,6 +27,8 @@ type Told = {
 	ink?: { texture: number; uv: [number, number]; paint: [number, number][]; steps: [number, number, number]; edge: number; line: [number, number, number]; under?: true; plain?: true };
 	up?: true;
 	moves?: Moves;
+	/** As `moves`, of some parts that have this material. */
+	part_moves?: Moves;
 	flows?: Flows;
 	/** See own.ts. `plain`: pictures whose numbers are no colours. */
 	own?: { kind: Own['kind']; uv?: number[]; plain?: string[]; pictures: Record<string, number>; values: Own['values'] };
@@ -45,7 +47,7 @@ async function flowingIn({ flows }: Told, part: Mesh, texture: (number: number) 
 	return { flows, maps, grid: gridOf(part) };
 }
 /** How its points move, if the model says so. `part`: it has its places in numbers of its own, unless it is worn. */
-async function movingIn({ moves }: Told, part: Mesh, isWorn: boolean, texture: (number: number) => Promise<Texture>): Promise<Moving | null> {
+async function movingIn({ part_moves, moves = part_moves }: Told, part: Mesh, isWorn: boolean, texture: (number: number) => Promise<Texture>): Promise<Moving | null> {
 	if (!moves || !part.geometry.hasAttribute('_move')) return null;
 	const noise = 'glide' in moves ? await texture(moves.glide.noise) : null;
 	if (noise && noise.colorSpace !== SRGBColorSpace) Object.assign(noise, { colorSpace: SRGBColorSpace, needsUpdate: true });
@@ -101,7 +103,7 @@ export function openFiles() {
 				moving.push(movingIn(material.userData, part as Mesh, isWorn, texture).then((moved) => void (moved && (material.userData.moving = moved))));
 				moving.push(flowingIn(material.userData, part as Mesh, texture).then((flowing) => void (flowing && (material.userData.flowing = flowing))));
 				// Its box is that of the points at rest.
-				if ((material.userData as Told).moves) part.frustumCulled = false;
+				if (material.userData.moves || material.userData.part_moves) part.frustumCulled = false;
 				if (!skeleton || !isWorn) return;
 				const moved = new SkinnedMesh(part.geometry, material);
 				moved.bind(skeleton, part.matrixWorld);

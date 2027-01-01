@@ -639,6 +639,14 @@ export function openStage(canvas: HTMLCanvasElement) {
 		shift = { x: 0, y: 0 };
 		}
 		const inPose = look.person?.pose ?? '';
+		const near = who || guest || all.length !== 1 ? undefined : all[0]!.file.near;
+		if (near && made !== from) {
+			piece.set(new Vector3(...near[0]), new Vector3(...near[1])).translate(new Vector3(0, up, 0));
+			// As large as if there were nothing else. Zooming out shows all.
+			look = turned({ ...look, near: (whole(camera.aspect).radius * 2) / Math.max(piece.getSize(new Vector3()).length(), 0.1) }, {});
+			nearest = look.near;
+			fitted = { ...fitted, near: look.near };
+		}
 		if (from.closer && !guest && (made !== from || fitted.of !== inPose)) {
 			const points = pointsOf(all[0]!);
 			piece.setFromPoints(points.map((p) => new Vector3(...p)));

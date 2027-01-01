@@ -12,6 +12,8 @@ export type ModelFile = { path: string; bytes: number; places: { place: DyePlace
 	/** What glows by itself while it has its own colours. */
 	glow?: Shine;
 	effects?: PlacedEffect[];
+	/** What the first view shows of it, where the whole is much larger. */
+	near?: [Point, Point];
 };
 /** An effect by its name, and where it is, in metres in the axes of the model. */
 export type PlacedEffect = { effect: string; when: Effect['when']; at: Point[] };

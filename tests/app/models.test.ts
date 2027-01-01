@@ -48,6 +48,7 @@ describe('the line of a file', () => {
 		['about', { about: { type: 'item', id: 2 } }],
 		['triangles', { triangles: 0 }],
 		['box', { box: [[2, 0, 0], [1, 1, 1]] }],
+		['own_box', { own_box: [[0, 0, 0], [0, 0]] }],
 		['dye', { dye: [{ place: 'hat', material: 0 }] }],
 		['skeleton', { skeleton: 4 }],
 		['state', { state: 'unfinished' }],
@@ -156,6 +157,8 @@ describe('points that move by themselves', () => {
 		const ripple = { about: [0, 0, 1] as [number, number, number], often: 0.5, speed: 1 };
 		expect([0, 0.5, 1, 1.5].map((t) => rippled([0, 0, 0], 0.3, ripple, t))).toEqual([0, 0.3, 0, -0.3].map((n) => expect.closeTo(n)));
 		expect(rippled([5, 5, 1], 0.3, ripple, 0)).toBeCloseTo(0.3);
+		// From a place of its own, and another way.
+		expect(rippled([3, 5, 9], 0.3, { ...ripple, from: [2, 0, 0], way: [1, 0, 0] }, 0)).toBeCloseTo(0.3);
 	});
 	it('shine evenly up to the most and back', () => {
 		const seen = [0, 1, 2, 3].map((t) => shiningAt(t, { more: 0.4, often: 0.25 }));
@@ -218,6 +221,15 @@ describe('what an effect is made of', () => {
 	it('takes the room of its flames, not of its sparks', () => {
 		expect(reachOf({ parts: [{ ...part, look: 'flare' }] })).toBeNull();
 		expect(reachOf({ parts: [{ ...part, look: 'flame', life: null, spawn: [{ at: 0, count: 1 }], wide: [0.4, 0.4], high: [1, 1] }] })).toEqual([[-0.2, 0.5, -0.2], [0.2, 1.5, 0.2]]);
+	});
+	it('is seen near to the thing itself only where it would be lost in all of it', async () => {
+		const before = await sampleAssets.index();
+		const [model] = before.models['item|2']!;
+		const near = async (most: number) => {
+			const models = { ...before.models, 'item|2': [{ ...model!, box: [[0, 0, 0], [1, most, 1]], own_box: [[0, 0, 0], [1, 1, 1]] }] };
+			return (await sampleReader.read((source) => readShown(source, { ...sampleAssets, index: async () => ({ ...before, models }) as never }, '2', 'en')))!.models[0]!.near;
+		};
+		expect([await near(3), await near(2)]).toEqual([[[0, 0, 0], [1, 1, 1]], undefined]);
 	});
 	it('comes with the thing it is at, and takes the place of the single flame', async () => {
 		const file = { file: FILE, media: 'image/webp', bytes: 9 };

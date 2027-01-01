@@ -11,7 +11,7 @@ export type Sway = {
 	along: Point; much: number; often: number; speed: number;
 };
 /** A sheet that turns to and fro about an axis through the origin, in waves that run along the thing (+z). A corner says how far, in radians. */
-export type Ripple = { about: Point; often: number; speed: number };
+export type Ripple = { about: Point; often: number; speed: number; /** Its axis goes through that place, and its waves run that way. */ from?: Point; way?: Point };
 /**
  * A glider. Of a corner: how high its sail is lifted, how far its bands turn (as in a ripple) and how much of a band it
  * is, and its place on the picture of a noise (`_MOVE_AT`), which drifts. `beat`: so often a second the sail goes up and down.
@@ -34,7 +34,7 @@ export function swayed(at: Point, weight: number, { along, much, often, speed }:
 	return [at[0] + along[0] * far, at[1] + along[1] * far, at[2] + along[2] * far];
 }
 /** So far a corner is turned in a ripple, in radians. */
-export const rippled = (at: Point, weight: number, { often, speed }: Ripple, seconds: number): number => weight * Math.sin(Math.PI * (seconds * speed + at[2] * often));
+export const rippled = (at: Point, weight: number, { often, speed, from = [0, 0, 0], way = [0, 0, 1] }: Ripple, seconds: number): number => weight * Math.sin(Math.PI * (seconds * speed + at.reduce((sum, n, i) => sum + (n - from[i]!) * way[i]!, 0) * often));
 
 export const movingOf = (material: Material) => material.userData.moving as Moving | undefined;
 const f = (value: number) => value.toFixed(6);
@@ -52,11 +52,12 @@ export function movementOf(moving: Moving | undefined) {
 			moveGrid: { value: grid },
 			moveWay: { value: new Vector3(...way) },
 			moveWave: { value: new Vector4(often, speed, 'sway' in moves ? moves.sway.much : 0, 0) },
+			...('ripple' in moves && { moveFrom: { value: new Vector3(...(moves.ripple.from ?? [0, 0, 0])) }, moveRun: { value: new Vector3(...(moves.ripple.way ?? [0, 0, 1])) } }),
 			...('glide' in moves && { moveNoise: { value: noise }, moveUp: { value: new Vector3(...moves.glide.up) }, moveBeat: { value: new Vector4(moves.glide.beat, moves.glide.drift, 0, 0) } })
 		},
 		head: `
 attribute vec4 _move;
-${kind === 'glide' ? 'attribute vec2 _move_at;\nuniform sampler2D moveNoise;\nuniform vec3 moveUp;\nuniform vec4 moveBeat;' : ''}
+${kind === 'glide' ? 'attribute vec2 _move_at;\nuniform sampler2D moveNoise;\nuniform vec3 moveUp;\nuniform vec4 moveBeat;' : kind === 'ripple' ? 'uniform vec3 moveFrom;\nuniform vec3 moveRun;' : ''}
 uniform float seconds;
 uniform bool stirs;
 uniform vec4 moveGrid;
@@ -70,10 +71,10 @@ vec3 movedOf(vec3 at) {
 	float across = at.x * moveWay.z - at.z * moveWay.x;
 	float wave = dot(at, moveWay) * moveWave.x - wind + sin(${f(ROUND * WIND.across)} * moveWave.x * across) - ${f(WIND.gust)} * sin(${f(ROUND * WIND.slow)} * wind);
 	return at + moveWay * (_move.x * moveWave.z * sin(${f(ROUND)} * wave));`
-			: `float wave = sin(${f(Math.PI)} * (seconds * moveWave.y + at.z * moveWave.x));
+			: `float wave = sin(${f(Math.PI)} * (seconds * moveWave.y + ${kind === 'ripple' ? 'dot(at - moveFrom, moveRun)' : 'at.z'} * moveWave.x));
 	${
 		kind === 'ripple'
-			? 'return turnedBy(at, _move.x * wave);'
+			? 'return turnedBy(at - moveFrom, _move.x * wave) + moveFrom;'
 			: `float lifted = _move.x * sin(${f(ROUND)} * moveBeat.x * seconds) * textureLod(moveNoise, _move_at - moveBeat.y * seconds, 0.0).b;
 	return at + moveUp * lifted + (turnedBy(at, _move.y * wave) - at) * _move.z;`
 	}`

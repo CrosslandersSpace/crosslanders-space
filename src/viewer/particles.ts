@@ -219,7 +219,7 @@ export function openParticles(picture: (path: string) => Promise<Texture>) {
 	return {
 		/** Nothing is loaded for a thing without effects. `up`: how high the thing hangs. */
 		async set(placed: PlacedEffect[], how: Record<string, ShownEffect>, up: number, still: () => boolean): Promise<void> {
-			const names = [...new Set(placed.flatMap(({ effect }) => Object.entries(how[effect]!.pictures).map(([name, path]) => `${name} ${path}`)))];
+			const names = [...new Set(placed.flatMap(({ effect }) => how[effect]!.parts.flatMap(({ look }) => PICTURES_OF[look].map((name) => `${name} ${how[effect]!.pictures[name]}`))))];
 			const maps = new Map(
 				await Promise.all(
 					names.map(async (one) => {

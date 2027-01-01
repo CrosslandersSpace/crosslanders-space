@@ -28,6 +28,8 @@ export type ModelLine = File & {
 	triangles: number;
 	/** Metres, Y up, the front to +Z. */
 	box: [least: Point, most: Point];
+	/** That of the thing itself, without what goes on far beyond it. */
+	own_box?: [Point, Point];
 	/** `material`: its number in the model. Its strip of colours is replaced. */
 	dye: { place: DyePlace; material: number }[];
 	/** The name of the skeleton that it is made for, for what a person wears. */
@@ -405,6 +407,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use !== 'model') return isCount(l.width, 4096) && isCount(l.height, 4096) ? null : 'size';
 	if (!isCount(l.triangles, 200_000)) return 'triangles';
 	if (!isBox(l.box)) return 'box';
+	if (l.own_box !== undefined && !isBox(l.own_box)) return 'own_box';
 	if (!isDye(l.dye)) return 'dye';
 	if (l.skeleton !== null && typeof l.skeleton !== 'string') return 'skeleton';
 	if (l.on !== undefined && typeof l.on !== 'string') return 'on';
