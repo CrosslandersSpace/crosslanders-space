@@ -3,7 +3,7 @@ import {
 	OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
-import { type Grade, GRADES, SEASON } from '../lib/season.ts';
+import { type Grade, GRADES, seasonOfPage } from '../lib/season.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
@@ -69,14 +69,14 @@ type Three = readonly [number, number, number];
 /** From the game's settings of the day: the light of the sky above, of the horizon and of the ground below, and that of the sun. */
 type Around = { sky: Three; horizon: Three; ground: Three; sun: Three };
 const times = (by: number, c: Three): Three => [c[0] * by, c[1] * by, c[2] * by];
-/** At noon. It stays so in every season, and the night too: the season of the site only grades the colours (see season.ts). */
+/** At noon. It stays so in every season, and the night too: the season only grades the colours (see season.ts). */
 const NOON: Around = { sky: [0.460653, 0.689799, 1], horizon: [0.134289, 0.111898, 0.171875], ground: [0.252772, 0.364583, 0.053609], sun: times(1.7, [0.901042, 0.833525, 0.680474]) };
 /** From dusk to dawn, in the world: the moon is in the place of the sun and as strong as it. */
 export const NIGHT: Around = { sky: [0.129117, 0.374633, 0.627604], horizon: [0.053738, 0.214011, 0.491319], ground: [0.152808, 0.403358, 0.512153], sun: times(1.7, [0.266152, 0.590553, 0.675347]) };
 /** How bright the colour of the moon is without the strength of its light: what some leaves shine by. */
 const MOONLIT = (0.2126 * NIGHT.sun[0] + 0.7152 * NIGHT.sun[1] + 0.0722 * NIGHT.sun[2]) / 1.7;
-/** The one of the site. The leaves of the models have the colours of the same season. */
-const GRADE: Grade = GRADES[SEASON];
+/** The one of the page. The leaves of the models have the colours of the same season. */
+const GRADE: Grade = GRADES[seasonOfPage()];
 /** The even light that only the preview of a thing has. */
 export const EVEN = 0.4;
 /** The dark colours of the preview, in every season. */

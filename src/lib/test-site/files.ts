@@ -54,7 +54,7 @@ export type FileName = 'book' | `book-${Locale}` | NonNullable<ReturnType<typeof
  * that is in none of these is asked for with the first.
  */
 const ASSETS = {
-	'assets-place': ['waystation'],
+	'assets-place': ['waystation', 'only'],
 	'assets-pictures': ['pictures'],
 	'assets-signs': ['signs'],
 	'assets-models': ['models', 'lamps', 'poses', 'skins', 'fills'],

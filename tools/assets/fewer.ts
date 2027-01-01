@@ -24,7 +24,7 @@ export function withoutCovered(release: Release): Release & { saved: number } {
 		Object.entries(release.index.pictures).map(([key, lines]) => {
 			const form = (l: { variant?: number }) => l.variant ?? 1;
 			const covered = new Set((models[key] ?? []).map(form));
-			const beside = (l: ShownPicture, fits: (width: number) => boolean) => lines.some((o) => form(o) === form(l) && fits(o.width));
+			const beside = (l: ShownPicture, fits: (width: number) => boolean) => lines.some((o) => form(o) === form(l) && o.season === l.season && fits(o.width));
 			const isGone = (l: ShownPicture) =>
 				(l.width < SHARP && beside(l, (w) => w === SHARP)) || (l.width >= LARGE && covered.has(form(l)) && beside(l, (w) => w >= ENOUGH && w < LARGE));
 			gone.push(...lines.filter(isGone));

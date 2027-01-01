@@ -7,8 +7,8 @@ export type PicturesFile = { kinds: Kind[]; /** The thing, and of each of its pi
 
 export function packed(pictures: AssetIndex['pictures']): PicturesFile {
 	const kinds = new Map<string, number>();
-	const kindOf = ({ media, width, height, variant, stage, rarity }: ShownPicture) => {
-		const kind = JSON.stringify({ media, width, height, variant, stage, rarity } satisfies Record<keyof Kind, unknown>);
+	const kindOf = ({ media, width, height, variant, stage, rarity, season }: ShownPicture) => {
+		const kind = JSON.stringify({ media, width, height, variant, stage, rarity, season } satisfies Record<keyof Kind, unknown>);
 		if (!kinds.has(kind)) kinds.set(kind, kinds.size);
 		return kinds.get(kind)!;
 	};

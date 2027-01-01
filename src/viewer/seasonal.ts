@@ -1,13 +1,14 @@
 import { type MeshStandardMaterial } from 'three';
-import { SEASON, type Seasonal, type SeasonTable } from '../lib/season.ts';
+import { type Seasonal, seasonOfPage, type SeasonTable } from '../lib/season.ts';
 import type { Own } from './own.ts';
 
-/** The colours that leaves, grass and the like have in the season of the site, by their names. */
+/** The colours that leaves, grass and the like have in the season of the page, by their names. */
 export async function seasonColours(path: string): Promise<Map<string, [number, number, number]>> {
 	const answer = await fetch(path);
 	if (!answer.ok) throw new Error(String(answer.status));
 	const { colours } = (await answer.json()) as SeasonTable;
-	return new Map(Object.entries(colours).map(([name, year]) => [name, [...year[SEASON]]]));
+	const season = seasonOfPage();
+	return new Map(Object.entries(colours).map(([name, year]) => [name, [...year[season]]]));
 }
 /** Puts them on a material, and into what its own program is made from. A name that is not there leaves it as the file has it. */
 export function inItsSeason(material: MeshStandardMaterial, { colour, weights, ...lists }: Seasonal, all: Awaited<ReturnType<typeof seasonColours>>, own: Own | undefined): Own | undefined {

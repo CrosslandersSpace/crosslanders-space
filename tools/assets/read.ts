@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { indexOf, isOfFigure, isOfWaystation, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media, type PictureLine } from '../../src/lib/contracts/assets.ts';
-import { coloursIn, inSeason, isSeasonTable, type Seasonal, type SeasonTable } from '../../src/lib/season.ts';
+import { indexOf, isOfFigure, isOfWaystation, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media, type PictureLine, formOfPicture } from '../../src/lib/contracts/assets.ts';
+import { CALENDAR, coloursIn, inSeason, isSeasonTable, type Seasonal, type SeasonName, type SeasonTable } from '../../src/lib/season.ts';
 import { isInstrument, isScore } from '../../src/lib/contracts/songs.ts';
 import type { EntityRef, WebProjection } from '../../src/lib/contracts/web.ts';
 import { unpack } from '../../src/lib/waystation/pack.ts';
@@ -49,8 +49,11 @@ export type Release = {
 	problems: string[];
 };
 
-/** `directories`: one for each maker. Together they are one release. */
-export async function readAssets(directories: string[], projection: WebProjection): Promise<Release> {
+/**
+ * `directories`: one for each maker. Together they are one release. `only`: for a site that is made for one season, which
+ * gets only the pictures of it. null: all of them, and each page takes its own.
+ */
+export async function readAssets(directories: string[], projection: WebProjection, only: SeasonName | null = null): Promise<Release> {
 	const problems: string[] = [];
 	const lines: { text: string; from: string; at: string }[] = [];
 	for (const [n, from] of directories.entries())
@@ -69,11 +72,14 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		else made.push({ line: line as AnyLine, directory: from });
 	}
 
-	// Of pictures made for single seasons only those of the one of the site go on. The others are not even files of it.
+	// Of pictures made for other seasons than the only one not even the files go on.
 	const isPicture = ({ line }: (typeof made)[number]) => line.use === 'picture';
-	const pictures = inSeason(made.filter(isPicture), ({ line }) => { const { about, variant, stage, rarity } = line as PictureLine; return `${about.type} ${about.id}, ${[variant ?? 1, stage, rarity].filter(Boolean).join(' ')}`; }, ({ line }) => (line as PictureLine).season);
-	if (pictures.lost.length > 0) problems.push(`no picture for this season: ${pictures.lost.length}, the first ${pictures.lost[0]}`);
-	const fine = [...made.filter((f) => !isPicture(f)), ...pictures.kept];
+	const taken = new Map([...new Set(only ? [only] : CALENDAR.map((c) => c.season))].map((season) => {
+		const { kept, lost } = inSeason(made.filter(isPicture), ({ line }) => `${line.about.type} ${line.about.id}, ${formOfPicture(line as PictureLine)}`, ({ line }) => (line as PictureLine).season, season);
+		if (lost.length > 0) problems.push(`no picture for ${season}: ${lost.length}, the first ${lost[0]}`);
+		return [season, new Set(kept)] as const;
+	}));
+	const fine = only ? made.filter((f) => !isPicture(f) || taken.get(only)!.has(f)) : made;
 
 	const entities = new Map(projection.entities.map((e) => [`${e.type}|${e.id}`, e]));
 	const there = (ref: EntityRef) => {
@@ -84,6 +90,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		fine.map((f) => f.line),
 		there
 	);
+	index.only = only;
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
 	/** The colours of the seasons that models ask for, and one that does. */

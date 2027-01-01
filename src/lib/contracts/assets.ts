@@ -83,7 +83,9 @@ export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4'
 /** With the form that it shows, as at a model. */
 export type PictureLine = File & Pick<ModelLine, 'variant' | 'stage' | 'rarity'> & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number; /** Made for this one alone. Without it: for all that have none of their own. */ season?: SeasonName };
 /** What a page needs of it. */
-export type ShownPicture = Omit<PictureLine, 'bytes' | 'season'>;
+/** Pictures of one thing that only differ in their size, or in the season. */
+export const formOfPicture = ({ variant, stage, rarity }: Pick<PictureLine, 'variant' | 'stage' | 'rarity'>): string => [variant ?? 1, stage, rarity].filter(Boolean).join(' ');
+export type ShownPicture = Omit<PictureLine, 'bytes'>;
 /** The notes of a song. The player makes the sound of them in the browser. */
 export type ScoreLine = File & { use: 'score'; media: 'application/json'; seconds: number };
 /** The sounds of an instrument in one file. How it is read is in the file of its `instrument` line. */
@@ -501,15 +503,17 @@ export type AssetIndex = {
 	signs: Record<string, string>;
 	/** The file with the colours of the seasons. null: nothing changes but the grade. */
 	season: string | null;
+	/** The only season that there are pictures for. null: they can be of several, and each page takes those of its own. */
+	only: SeasonName | null;
 };
 export type Motion = Pick<MotionLine, 'file' | 'bytes' | 'skeleton' | 'roles' | 'box' | 'lacks'> & { view: number | null };
 export type FaceOfHead = Pick<FaceLine, 'eyes' | 'mouth' | 'brows'>;
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null };
+export const NO_ASSETS: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null, only: null };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null };
+	const index: AssetIndex = { signs: {}, motions: {}, faces: {}, lamps: {}, turns: {}, flames: {}, effects: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} }, season: null, only: null };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
@@ -575,10 +579,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		else if (line.use === 'audio') (index.sounds[key] ??= []).push(line);
 		else if (line.use === 'score') index.scores[key] = line;
 		else if (line.use === 'instrument') index.instruments.push(line);
-		else if (line.use === 'picture') {
-			delete line.season;
-			(index.pictures[key] ??= []).push(line);
-		}
+		else if (line.use === 'picture') (index.pictures[key] ??= []).push(line);
 	}
 	// The usual form comes first: a page that wants one picture takes that.
 	for (const forms of [...Object.values(index.models), ...Object.values(index.pictures)] as Pick<ModelLine, 'variant'>[][]) forms.sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0));

@@ -5,6 +5,7 @@ import { env, waitUntil } from 'cloudflare:workers';
 import { haveWords } from './lib/languages/apart.ts';
 import { isLocale } from './lib/contracts/locales.ts';
 import { sampleAssets } from './lib/server/assets/sample.ts';
+import { forPage } from './lib/server/assets/season.ts';
 import { noAssets } from './lib/server/assets/source.ts';
 import { answer, type Pages } from './lib/server/answer.ts';
 import { countIn, refusedReader } from './lib/server/callers.ts';
@@ -50,12 +51,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const articles = watched(files ? files.articles : SPACE_DATABASE ? noArticles : sampleArticleSource);
 	// A file is not a page: it is kept for ever, and needs no data.
 	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
+	const { season, assets } = await forPage(locals.assets, Date.now());
+	locals.assets = assets;
 	if (files) haveWords(lang, await files.words(lang));
 	locals.data = reader;
 	const book = files?.book;
 	locals.book = book ? () => book(lang) : null;
 	locals.articles = articles;
-	const make = async () => resolve(event, { transformPageChunk: ({ html }) => inTheirLanguage(html.replace('"%lang%"', `"${lang}"${locals.fills ? ' data-fills' : ''}${TEST_SITE ? ' data-marked' : ''}`)) });
+	const make = async () => resolve(event, { transformPageChunk: ({ html }) => inTheirLanguage(html.replace('"%lang%"', `"${lang}" data-season="${season}"${locals.fills ? ' data-fills' : ''}${TEST_SITE ? ' data-marked' : ''}`)) });
 	try {
 		const { response, tag } = await answer(
 			{ request, url, params, route: event.route.id, data: event.isDataRequest },
@@ -66,7 +69,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 				allowed: countIn(env as Record<string, unknown>, request.headers.get('cf-connecting-ip')),
 				refuse: () => (locals.data = refusedReader),
 				pages: openPages(),
-				build: version,
+				// A kept page of another season has other pictures.
+				build: `${version} ${season}`,
 				articles,
 				later: waitUntil,
 				record: writeRecord,

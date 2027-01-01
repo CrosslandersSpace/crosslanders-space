@@ -17,6 +17,7 @@ import { wordsOf } from '../../src/lib/languages/apart.ts';
 import { isLater, wordsFile } from '../../src/lib/test-site/names.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { importPackage } from '../importer/import.ts';
+import { seasonAt } from '../../src/lib/season.ts';
 import { withoutCovered } from '../assets/fewer.ts';
 import { readAssets, type Release } from '../assets/read.ts';
 import { NO_SERVER } from './no-server.ts';
@@ -203,7 +204,7 @@ export async function buildSite({ directory, articles: file, assets: made, book:
 	const old = (await blocksToReview(articles, createMemorySource(projection), texts)).filter((f) => f.because !== 'new_information');
 	if (mistakes.length + old.length > 0) throw new Refused(`articles to read again: ${[...mistakes, ...old.map((f) => `${f.article}/${f.block} ${f.because}`)].join(', ')}`);
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
-	const assets = made === undefined ? null : withShortNames(withoutCovered(await readAssets(made, projection)));
+	const assets = made === undefined ? null : withShortNames(withoutCovered(await readAssets(made, projection, seasonAt(Date.now()))));
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
 	const { files, parts } = await filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index, undefined, book?.source);
 	for (const locale of LOCALES) {

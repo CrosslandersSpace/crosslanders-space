@@ -1,8 +1,37 @@
 /** The seasons of the game in their order: the year has six, and some of them are graded alike. */
 export const SEASON_NAMES = ['spring', 'summer', 'autumn', 'early_winter', 'winter', 'late_winter'] as const;
 export type SeasonName = (typeof SEASON_NAMES)[number];
-/** The one setting: the season that the game has now. The lists take its pictures, and the 3D view its colours. */
-export const SEASON: SeasonName = 'winter';
+const isSeason = (v: unknown): v is SeasonName => (SEASON_NAMES as readonly unknown[]).includes(v);
+
+/** From midnight UTC of this day on, until the next one begins. So there is no day without a season. */
+export type Calendar = readonly { from: string; season: SeasonName }[];
+/**
+ * The one setting: which season the game has when. The lists take its pictures, and the 3D view its colours. Only what was
+ * seen in the game is in here. When the next one begins is not known, and until somebody writes it here the last one goes on.
+ */
+export const CALENDAR: Calendar = [{ from: '2026-12-29', season: 'winter' }];
+/** null: nothing is wrong with it. */
+export function problemOfCalendar(calendar: Calendar): string | null {
+	if (calendar.length === 0) return 'the calendar is empty';
+	for (const [i, { from, season }] of calendar.entries()) {
+		const time = /^\d{4}-\d\d-\d\d$/.test(from) ? Date.parse(from) : NaN;
+		if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== from) return `${from} is no day`;
+		if (!isSeason(season)) return `${String(season)} is no season`;
+		if (i > 0 && from <= calendar[i - 1]!.from) return `${from} does not come after ${calendar[i - 1]!.from}`;
+	}
+	return null;
+}
+/** Before the first day it is the first season. */
+export function seasonAt(time: number | Date, calendar: Calendar = CALENDAR): SeasonName {
+	const problem = problemOfCalendar(calendar);
+	if (problem) throw new Error(problem);
+	return (calendar.findLast(({ from }) => Date.parse(from) <= Number(time)) ?? calendar[0]!).season;
+}
+/** What the page says that it was made for (`data-season`), so that its lists and its 3D view never differ. Without a page: today's. */
+export function seasonOfPage(): SeasonName {
+	const told = globalThis.document?.documentElement.dataset['season'];
+	return isSeason(told) ? told : seasonAt(Date.now());
+}
 
 type Three = readonly [number, number, number];
 /** How the colours of middle brightness are graded: READ from the settings of the day of each season. */
@@ -44,13 +73,13 @@ export const isSeasonTable = (v: unknown): v is SeasonTable =>
  * Of pictures of the same form (`formOf`), those made for this season if there are some, and else those of every season. `lost`:
  * forms that have pictures only for other seasons.
  */
-export function inSeason<T>(all: T[], formOf: (one: T) => string, seasonOf: (one: T) => SeasonName | undefined, now: SeasonName = SEASON): { kept: T[]; lost: string[] } {
+export function inSeason<T>(all: T[], formOf: (one: T) => string, seasonOf: (one: T) => SeasonName | undefined, now: SeasonName): { kept: T[]; lost: string[] } {
 	const lost: string[] = [];
-	const kept = [...Map.groupBy(all, formOf)].flatMap(([form, some]) => {
+	const taken = new Set([...Map.groupBy(all, formOf)].flatMap(([form, some]) => {
 		const own = some.filter((one) => seasonOf(one) === now);
 		const any = own.length > 0 ? own : some.filter((one) => seasonOf(one) === undefined);
 		if (any.length === 0) lost.push(form);
 		return any;
-	});
-	return { kept, lost };
+	}));
+	return { kept: all.filter((one) => taken.has(one)), lost };
 }
