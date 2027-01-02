@@ -10,6 +10,11 @@ export type Sheet =
 	/** A card of light: its linear colour, all of it from so many metres away, and less of it the nearer one is. By day as by night. */
 	| { card: { tint: [number, number, number]; far: number } }
 	/**
+	 * The light of a room that shows only from outside it: nothing of it for who looks from inside the box `half` metres to each
+	 * side of the origin of the thing, or from less than `from` metres before it, and all of it `far` metres further away.
+	 */
+	| { card: { tint: [number, number, number]; far: number; from: number; half: number } }
+	/**
 	 * Foam that runs up a shore again and again. `picture`: where it is, how far it came, and a noise. `often`: a wave so many
 	 * times a second. `rise`: how far it is pushed back over one wave, evenly spread from its end to its beginning. `strong`:
 	 * so many times it has the light that comes from everywhere; that of the sun and of lamps it has once.
@@ -41,6 +46,11 @@ void main() {
 	${body}
 }`;
 const CARD = fragmentOf('uniform vec3 tint;\nuniform float far;\nuniform float beyond;', 'gl_FragColor = vec4(tint * clamp((vViewPosition.z - beyond) / far, 0.0, 1.0), 0.0);');
+const ROOM = fragmentOf(
+	'uniform vec3 tint;\nuniform float far;\nuniform float beyond;\nuniform float from;\nuniform float halfWide;\nuniform vec3 middle;',
+	`float away = length(max(abs(cameraPosition - middle) - halfWide, 0.0)) - beyond;
+	gl_FragColor = vec4(tint * clamp((away - from) / far, 0.0, 1.0), 0.0);`
+);
 const FOAM = fragmentOf(
 	`uniform sampler2D foam;
 uniform float often;
@@ -80,13 +90,14 @@ export async function openSheets(parts: Mesh[], texture: (number: number) => Pro
 		const sheet = (part.material as Material).userData.sheet as Sheet;
 		const foam = 'foam' in sheet ? sheet.foam : null;
 		const picture = foam && (await texture(foam.picture));
+		const room = 'card' in sheet && 'half' in sheet.card ? { from: { value: sheet.card.from }, halfWide: { value: sheet.card.half }, middle: { value: own.position } } : null;
 		const uniforms = {
 			...common,
-			...('card' in sheet ? { tint: { value: sheet.card.tint }, far: { value: sheet.card.far } } : { foam: { value: picture }, often: { value: foam!.often }, strong: { value: foam!.strong }, risen: { value: 0 } })
+			...('card' in sheet ? { tint: { value: sheet.card.tint }, far: { value: sheet.card.far }, ...room } : { foam: { value: picture }, often: { value: foam!.often }, strong: { value: foam!.strong }, risen: { value: 0 } })
 		};
 		const material = new ShaderMaterial({
 			vertexShader: VERTEX,
-			fragmentShader: foam ? FOAM : CARD,
+			fragmentShader: foam ? FOAM : room ? ROOM : CARD,
 			uniforms,
 			side: (part.material as MeshStandardMaterial).side === DoubleSide ? DoubleSide : FrontSide,
 			transparent: true,

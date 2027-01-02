@@ -537,6 +537,9 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 				if (looks) write(attributes.NORMAL, [looks, looks, looks, looks]);
 				if (told) document.materials[i].extras = told;
 			}
+			// Each strip once more, after them all, for what is no colour: the same one cannot be both.
+			document.samplers.push({ ...document.samplers[0], magFilter: 9728 });
+			for (let i = 0; i < each.length; i++) document.textures.push({ source: document.images.push({ ...document.images[i] }) - 1, sampler: document.samplers.length - 1 });
 			const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] };
 			return { change, bytes: glb(document, data) };
 		};
@@ -582,6 +585,24 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 		});
+		it('has the light of a room only for who looks from outside, and less of it the nearer one is', { timeout: PATIENCE }, async () => {
+			const red = async (room: { from: number; far: number; half: number }) => {
+				const tab = await visit(faces([{ strip: grey }, { strip: grey, told: { sheet: { card: { tint: [0.3, 0, 0], ...room } } } }, { strip: grey }]));
+				const warm = async () => (([r, , b]: Colour) => r - b)(middle(await look(tab)));
+				const far = await warm();
+				await tab.run(`(delete ${CANVAS}.dataset.still, ${PLACE}.querySelector('[data-step=nearer]').click())`);
+				const near = await warm();
+				expect(tab.complaints).toEqual([]);
+				await tab.close();
+				return [far, near] as const;
+			};
+			const [far, near] = await red({ from: 0, far: 12, half: 0.1 });
+			const none = await red({ from: 0, far: 12, half: 100 });
+			expect(far).toBeGreaterThan(none[0] + 5);
+			expect(near).toBeLessThan(far);
+			// From as near as this it is not there either.
+			expect(await red({ from: 100, far: 12, half: 0.1 })).toEqual(none);
+		});
 		// Its picture is there on one half; each wave comes as far as the numbers say.
 		const foam = { sheet: { foam: { picture: 0, often: 0.2, rise: [0.5, 0.4, 0.2, 0], strong: 15 } } };
 		const shore = faces([{ strip: strip([...white.slice(8), ...white.slice(8).map((): Colour => [0, 0, 0])]), told: foam }, { strip: grey }]);
@@ -605,10 +626,10 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		/** All sheets of a file are at hand for each of its faces: first a white one, then one of level bumps. */
 		const sheet = strip(white);
 		const pair = (own: object, plain: Colour) => faces([{ strip: sheet, told: { own } }, { strip: level }, { strip: strip([plain]) }]);
-		/** What the first and the third of three such faces show in their middle. */
-		const sides = (picture: Picture) => {
+		/** What the first and the third of three such faces show in their middle. `other`: where another one than the third is. */
+		const sides = (picture: Picture, other = 0.7) => {
 			const on = eye(picture, [0.2, 0.2, 0.2], Math.hypot(1.4, 0.4) / 2);
-			return [-0.3, 0.7].map((x) => rgb(picture, ...(on(x, 0.2, 0.2).map(Math.floor) as [number, number]))) as [Colour, Colour];
+			return [-0.3, other].map((x) => rgb(picture, ...(on(x, 0.2, 0.2).map(Math.floor) as [number, number]))) as [Colour, Colour];
 		};
 		it.each([
 			['stone', ruins, stone],
@@ -641,6 +662,36 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const moving = (own: object) => faces([{ strip: half, told: { own } }, { strip: level }, { strip: grey }]);
 		it.each(Object.entries({ floor, belt, blinks }))('goes on by itself: %s', { timeout: PATIENCE }, async (_, own) => expect(await changes(moving(own), false, 30)).toBeGreaterThan(300));
 		it.each(Object.entries({ floor, belt, blinks }))('stands still for who wants it calm: %s', { timeout: PATIENCE }, async (_, own) => expect(await changes(moving(own), true, 3)).toBe(0));
+		it('lays a sheet on an oblique face from two sides, as the numbers say', { timeout: PATIENCE }, async () => {
+			const screen = (n: number) => Math.round(255 * (n <= 0.0031308 ? n * 12.92 : 1.055 * n ** (1 / 2.4) - 0.055));
+			const [pattern, other] = [[200, 100, 50], [40, 90, 170]] as [Colour, Colour];
+			// Half as level as it can be, so half of each side: from above lies the one colour there, from before the other.
+			const looks: Point = [0, 0.5, Math.sqrt(0.75)];
+			const columns = strip(white.map((none, i) => (i > 4 && i < 8 ? pattern : i > 1 && i < 5 ? other : none)));
+			const own = { kind: 'laid', pictures: { sheet: 0 }, values: { place: [0.3 - 3.5 / 16, 0, 6.5 / 16 - 0.2, 1], wide: 1 } };
+			const same = strip([pattern.map((n, i) => screen((linear(n) + linear(other[i]!)) / 2)) as Colour]);
+			const tab = await visit(faces([{ strip: columns, told: { own }, looks }, { strip: same, looks }, { strip: grey, looks }]));
+			const [laid, plain] = sides(await look(tab), 0.2);
+			expect(Math.max(...plain) - Math.min(...plain)).toBeGreaterThan(20);
+			for (const [i, n] of plain.entries()) expect(Math.abs(laid[i]! - n), `${laid} instead of ${plain}`).toBeLessThanOrEqual(2);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		it.each([
+			['before', [255, 128, 128], [0, 0, 1]],
+			['behind', [0, 128, 128], [0, 0, -1]],
+			['left', [128, 255, 128], [-1, 0, 0]],
+			['right', [128, 0, 128], [1, 0, 0]]
+		] as [string, Colour, Point][])('turns a level face by the bumps of such a sheet: to %s', { timeout: PATIENCE }, async (_, bumps, looks) => {
+			// The whole face then has the light of one that looks there.
+			const own = { kind: 'laid', plain: ['bumps'], pictures: { sheet: 0, bumps: 4 }, values: { place, wide: 1 } };
+			const plain = strip([stone]);
+			const tab = await visit(faces([{ strip: plain, told: { own }, looks: [0, 1, 0] }, { strip: strip([bumps]) }, { strip: plain, looks }]));
+			const [turned, same] = sides(await look(tab));
+			for (const [i, n] of same.entries()) expect(Math.abs(turned[i]! - n), `${turned} instead of ${same}`).toBeLessThanOrEqual(3);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
 		it('mixes a pattern and a plain colour on an oblique face, as the numbers say', { timeout: PATIENCE }, async () => {
 			const linear = (n: number) => (n <= 0.04045 * 255 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4);
 			const screen = (n: number) => Math.round(255 * (n <= 0.0031308 ? n * 12.92 : 1.055 * n ** (1 / 2.4) - 0.055));

@@ -70,6 +70,11 @@ const TURN = `normal = normalize(normalMatrix * vec3(-bent.y, bent.z, bent.x));
 		normal *= faceDirection;
 	#endif`;
 
+/** The place of a sheet that is laid on a thing by place: on a side that looks along x, and on one that looks along z. */
+const LAID = `
+vec3 ownAt() { return (ownPoint * place.w + place.xyz) / wide; }
+vec2 ownAlongX() { vec3 at = ownAt(); return vec2(at.z, 1.0 - at.y); }
+vec2 ownAlongZ() { vec3 at = ownAt(); return vec2(-at.x, 1.0 - at.y); }`;
 const KINDS = {
 	/** Instruments and treats: colours where a channel of a sheet lies between two steps on some columns, then lines. */
 	bands: {
@@ -255,10 +260,7 @@ vec2 ownAlong() { return ownUv0 + 1.0 - fract(moves * 10.0 * fract(0.1 * seconds
 	 * the column `slot` of the strip. Its bumps go over into the plain face in the same way.
 	 */
 	mixed: {
-		head: `
-vec3 ownAt() { return (ownPoint * place.w + place.xyz) / wide; }
-vec2 ownAlongX() { vec3 at = ownAt(); return vec2(at.z, 1.0 - at.y); }
-vec2 ownAlongZ() { vec3 at = ownAt(); return vec2(-at.x, 1.0 - at.y); }`,
+		head: LAID,
 		colour: `{
 	vec3 at = ownAt(), up = abs(ownLooks);
 	vec4 here = mix(texture2D(sheet, ownAlongX()), texture2D(sheet, ownAlongZ()), clamp(3.0 * up.z - 1.0, 0.0, 1.0));
@@ -274,6 +276,25 @@ vec2 ownAlongZ() { vec3 at = ownAt(); return vec2(-at.x, 1.0 - at.y); }`,
 	vec3 a = texture2D(bumps, ownAlongX()).rgb * 2.0 - 1.0, b = texture2D(bumps, ownAlongZ()).rgb * 2.0 - 1.0;
 	vec3 bent = mix(vec3(a.z * ownLooks.x, a.y, a.x), vec3(-b.x, b.y, b.z * ownLooks.z), min(abs(ownLooks.z), 1.0));
 	normal = normalize(normalMatrix * mix(bent, ownLooks, min(abs(ownLooks.y), 1.0)));
+	#endif
+}`
+	},
+	/** The same of a floor: on a level face lies the sheet too, and no plain colour. */
+	laid: {
+		head: LAID,
+		colour: `{
+	vec3 at = ownAt(), up = clamp(3.0 * abs(ownLooks) - 1.0, 0.0, 1.0);
+	vec4 here = mix(texture2D(sheet, ownAlongX()), texture2D(sheet, ownAlongZ()), up.z);
+	here = mix(here, texture2D(sheet, vec2(at.z, -at.x)), up.y);
+	diffuseColor.rgb = here.rgb;
+	if (shineInPattern) diffuseColor.a = here.a;
+}`,
+		facing: `{
+	#ifdef HAS_BUMPS
+	vec3 at = ownAt(), up = min(abs(ownLooks), 1.0);
+	vec3 a = texture2D(bumps, ownAlongX()).rgb * 2.0 - 1.0, b = texture2D(bumps, ownAlongZ()).rgb * 2.0 - 1.0, c = texture2D(bumps, vec2(at.z, -at.x)).rgb * 2.0 - 1.0;
+	vec3 bent = mix(vec3(a.z * ownLooks.x, a.y, a.x), vec3(-b.x, b.y, b.z * ownLooks.z), up.z);
+	normal = normalize(normalMatrix * mix(bent, vec3(-c.y, c.z * ownLooks.y, c.x), up.y));
 	#endif
 }`
 	},
