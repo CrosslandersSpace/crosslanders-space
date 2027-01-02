@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # GitHub-hosted only: this repository is public, so its jobs run untrusted code.
+    # tests/app/workflows.test.ts refuses anything else.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # The reader's own records in the Chrome that the image of the runner has, on the build with the sample data.
+  # It ends with the first test that fails: many of them on a page that hangs would take longer than the job may.
+  # Without a graphics card the processors draw the 3D views. So that these do not take them from each other, each has a machine
+  # of its own, and only one file is tested at a time.
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: models
+            tests: tests/browser/models
+          - part: dark
+            tests: tests/browser/dark
+          - part: sizes
+            tests: tests/browser/sizes
+          - part: figures
+            tests: tests/browser/outfit tests/browser/fashion
+          # All others, also those that are new.
+          - part: pages
+            tests: tests/browser --exclude 'tests/browser/{models,dark,sizes,outfit,fashion}.test.ts'
+            workers: 2
+          # The public test site, with invented data. It builds the site in its own way.
+          - part: test-site
+            tests: tests/test-site
+    name: browser (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- ${{ matrix.tests }} --maxWorkers=${{ matrix.workers || 1 }} --bail=1
+        env:
+          TEST_BROWSER: 1
+
+  # The same tests of the store as above, but on a server, and those that need parallel connections.
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        # The official image, of the major version that Supabase documents as its newer one.
+        image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+        env:
+          # Not a secret: the server exists only during this job and holds invented data.
+          POSTGRES_PASSWORD: throwaway
+        ports:
+          - 5432:5432
+        # Asked over TCP, because the image first starts a server for its setup that has none.
+        options: >-
+          --shm-size 256m
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- tests/integration --testTimeout=30000 --hookTimeout=60000
+        env:
+          TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
+      # The built site in the local Workers runtime, against the same server. Its last test stops the server.
+      # First with the build that keeps pages, on a store of its own beside it, then with the usual one.
+      - run: npm run build -- --mode store-kept
+      - run: npm test -- tests/site --testTimeout=60000
+        env:
+          TEST_SITE: kept
+          TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
+      - run: npm run build -- --mode store
+      - run: npm test -- tests/site --testTimeout=60000
+        env:
+          TEST_SITE: 1
+          TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
+          TEST_POSTGRES_SERVICE: ${{ job.services.postgres.id }}

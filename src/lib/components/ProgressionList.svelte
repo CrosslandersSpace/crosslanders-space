@@ -1,0 +1,38 @@
+<script lang="ts">
+	import { legendOf } from '../claims.ts';
+	import { progressionAnchor } from '../contracts/links.ts';
+	import type { Target, WebProgression } from '../contracts/web.ts';
+	import type { PageContext } from '../page-context.ts';
+	import type { FestivalQuest } from '../server/read-model/source.ts';
+	import GameText from './GameText.svelte';
+	import Progression from './Progression.svelte';
+	import ProgressionNotes from './ProgressionNotes.svelte';
+
+	/** `listed`: on a page for one kind. What holds for all of them is said once, above them. */
+	let {
+		progressions,
+		listed = false,
+		page
+	}: { progressions: (WebProgression & { aims?: Target[]; festivalQuests?: FestivalQuest[] })[]; listed?: boolean; page: PageContext } = $props();
+	const m = $derived(page.m);
+	const said = $derived(listed ? legendOf(progressions.map((p) => p.festival?.period)) : []);
+</script>
+
+{#if listed && progressions.length > 1}
+	<nav aria-label={m.systems.onThisPage}>
+		<ul>
+			{#each progressions as p (p.id)}
+				<li>
+					<a href="#{progressionAnchor(p.id)}">
+						<GameText word={page.nameOf(p) === null ? null : page.wordOf(p)} otherwise={m.progressionKinds[p.progressionKind]} {page} />
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</nav>
+{/if}
+<!-- The ways to them come first: what holds for all of them is long. -->
+<ProgressionNotes {progressions} {listed} {said} {page} />
+{#each progressions as progression (progression.id)}
+	<Progression {progression} {listed} closed={listed && progressions.length > 1} {said} {page} />
+{/each}
