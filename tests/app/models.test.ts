@@ -325,15 +325,6 @@ describe('what an effect is made of', () => {
 		expect(reachOf({ parts: [{ ...part, look: 'flare' }] })).toBeNull();
 		expect(reachOf({ parts: [{ ...part, look: 'flame', life: null, spawn: [{ at: 0, count: 1 }], wide: [0.4, 0.4], high: [1, 1] }] })).toEqual([[-0.2, 0.5, -0.2], [0.2, 1.5, 0.2]]);
 	});
-	it('is seen near to the thing itself only where it would be lost in all of it', async () => {
-		const before = await sampleAssets.index();
-		const [model] = before.models['item|2']!;
-		const near = async (most: number) => {
-			const models = { ...before.models, 'item|2': [{ ...model!, box: [[0, 0, 0], [1, most, 1]], own_box: [[0, 0, 0], [1, 1, 1]] }] };
-			return (await sampleReader.read((source) => readShown(source, { ...sampleAssets, index: async () => ({ ...before, models }) as never }, '2', 'en')))!.models[0]!.near;
-		};
-		expect([await near(3), await near(2)]).toEqual([[[0, 0, 0], [1, 1, 1]], undefined]);
-	});
 	it('comes with the thing it is at, and takes the place of the single flame', async () => {
 		const file = { file: FILE, media: 'image/webp', bytes: 9 };
 		const before = await sampleAssets.index();

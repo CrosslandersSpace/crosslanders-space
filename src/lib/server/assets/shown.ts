@@ -18,10 +18,7 @@ const modelOf = (line: ModelLine | BodyLine, dyesOf: (place: DyePlace) => string
 		pattern: m.pattern ?? [],
 		...(m.glow && { glow: m.glow })
 	});
-	const sizeOf = (box: ModelLine['box']) => Math.max(...box[1].map((most, i) => most - box[0][i]!));
-	// Only where the thing would be lost in what goes on around it.
-	const near = line.own_box && sizeOf(line.box) > 2 * sizeOf(line.own_box) ? line.own_box : null;
-	return { ...fileOf(line), box: line.box, ...(near && { near }), differs: line.differs, covers: line.covers ?? [], withHat: line.with_hat ? fileOf(line.with_hat) : null, form: { stage: line.stage ?? null, rarity: line.rarity ?? null } };
+	return { ...fileOf(line), box: line.box, differs: line.differs, covers: line.covers ?? [], withHat: line.with_hat ? fileOf(line.with_hat) : null, form: { stage: line.stage ?? null, rarity: line.rarity ?? null } };
 };
 /** What the figure is made of. */
 const FIGURE = ['poses', 'skins', 'fills'] as const;

@@ -282,7 +282,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		// Each face has its whole area in its one tone, but for the lines, which take at most 1.6 points along each edge.
 		const camera = new PerspectiveCamera(10, cube.size[0] / cube.size[1]);
 		const [turn, lift, half] = [START.turn, START.lift, 5].map((a) => (a * Math.PI) / 180) as [number, number, number];
-		const away = Math.sqrt(0.75) / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
+		const away = Math.sqrt(0.75) / Math.sin(Math.atan(0.97 * Math.tan(half) * Math.min(1, camera.aspect)));
 		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away);
 		camera.lookAt(0, 0, 0);
 		camera.updateMatrixWorld();
@@ -571,6 +571,43 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.run(`((s) => { s.value = '1'; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place=form]'))`);
 		for (let tries = 0; tries < 50 && (await seen(tab)) === first; tries++);
 		expect(await seen(tab)).not.toBe(first);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('stands as in its picture in every form, by day and in the dark', { timeout: PATIENCE }, async () => {
+		const view = { turn: 312, lift: -21 };
+		const forms = [{ stage: 'grown', rarity: null }, { stage: 'sprout', rarity: null }] as const;
+		const made = forms.map((_, i) => model([{ least: [-0.2, 0, -0.3], most: [0.2, 1 - i * 0.5, 0.3], material: 0, colour: 0 }], [strip([[200, 40, 40]])]));
+		const shown: Shown = { id: '2', name: 'Plant', dyes: {}, person: null, view, models: forms.map((form, i) => ({ path: `/invented/plant-${i}`, bytes: 1, places: [], skin: null, pattern: [], box: made[i]!.box, differs: [], withHat: null, covers: [], form })) };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(made.map(({ bytes }, i) => [`/invented/plant-${i}`, Buffer.from(bytes).toString('base64')])) };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		const now = () => tab.run<string>(`document.querySelector('[data-model]').dataset.look`);
+		const wanted = `~${view.turn},${view.lift},1`;
+		const press = async (run: string) => {
+			const before = await seen(tab);
+			await tab.run(run);
+			for (let tries = 0; tries < 50 && (await seen(tab)) === before; tries++);
+			expect(await seen(tab)).not.toBe(before);
+			expect(await now()).toContain(wanted);
+		};
+		expect(await now()).toContain(wanted);
+		const choose = (value: number) => `((s) => { s.value = '${value}'; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place=form]'))`;
+		const dark = `document.querySelector('[data-model] [data-part=dark]').click()`;
+		await press(choose(1));
+		await press(dark);
+		await press(choose(0));
+		await press(dark);
+		// What the reader turned is not taken back by another form, nor by the dark.
+		await tab.run(`document.querySelector('[data-step=left]').click()`);
+		await tab.until(`!document.querySelector('[data-model]').dataset.look.includes('${wanted}')`);
+		const turned = (await now()).split('~')[1];
+		await tab.run(dark);
+		await tab.run(choose(1));
+		expect((await now()).split('~')[1]).toBe(turned);
+		await tab.run(`document.querySelector('[data-step=reset]').click()`);
+		await tab.until(`document.querySelector('[data-model]').dataset.look.includes('${wanted}')`);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});

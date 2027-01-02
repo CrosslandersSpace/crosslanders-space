@@ -369,26 +369,25 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		expect([share(spot, 0) > 0.9, share(spot, 1) < 0.2, Math.abs(share(away, 0)) < 0.05], `${[none, point, spot, away].join(' / ')}`).toEqual([true, true, true]);
 	});
 
-	it('shows a small thing near, and all that goes on around it farther out', { timeout: PATIENCE }, async () => {
+	it('shows all of a thing at first, however far apart its parts are, and comes closer step by step', { timeout: PATIENCE }, async () => {
 		const made = model([{ least: [-0.2, 0, -0.2], most: [0.2, 0.4, 0.2], material: 0, colour: 0 }, { least: [-0.2, 2.6, -0.2], most: [0.2, 3, 0.2], material: 1, colour: 0 }], [strip([[220, 30, 30]]), strip([[30, 30, 220]])]);
-		const shown = async (near?: [Point, Point]) => visit({ bytes: made.bytes, change: { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, ...(near && { near }), differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] } });
+		const tab = await visit({ bytes: made.bytes, change: { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }] } });
 		const red = (r: number, g: number, b: number) => r > 90 && r - b > 60 && r - g > 60;
 		const other = (r: number, g: number, b: number) => b > 90 && b - r > 60 && b - g > 60;
-		const [whole, near] = [await shown(), await shown([[-0.2, 0, -0.2], [0.2, 0.4, 0.2]])];
-		const [far, close] = [await look(whole), await look(near)];
-		expect(points(far, other)).toBeGreaterThan(50);
-		expect(points(close, other)).toBe(0);
-		expect(points(close, red)).toBeGreaterThan(points(far, red) * 8);
-		for (let i = 0; i < 10; i++) {
-			await near.run(`(delete ${CANVAS}.dataset.still, ${PLACE}.querySelector('[data-step=farther]').click())`);
-			await look(near);
-		}
-		const out = await look(near);
-		expect([points(out, red) > 50, points(out, other) > 50]).toEqual([true, true]);
-		for (const tab of [whole, near]) {
-			expect(tab.complaints).toEqual([]);
-			await tab.close();
-		}
+		const first = await look(tab);
+		expect([points(first, red) > 50, points(first, other) > 50]).toEqual([true, true]);
+		// Nothing of it is cut off: the points at the edge are all those of the page.
+		const { width, height } = first;
+		const edge = [...Array.from({ length: width - 80 }, (_, i) => [[i + 40, 0], [i + 40, height - 1]] as const).flat(), ...Array.from({ length: height - 80 }, (_, i) => [[0, i + 40], [width - 1, i + 40]] as const).flat()];
+		const paper = rgb(first, 2, height >> 1);
+		expect(edge.filter(([x, y]) => rgb(first, x, y).some((c, i) => Math.abs(c - paper[i]!) > 12))).toEqual([]);
+		await tab.run(`(delete ${CANVAS}.dataset.still, ${PLACE}.querySelector('[data-step=nearer]').click())`);
+		const near = await look(tab);
+		// How wide the lower block is: what is at the ends leaves the picture, and the rest gets larger.
+		const wide = (picture: Picture) => Array.from({ length: picture.width }, (_, x) => x).filter((x) => Array.from({ length: picture.height }, (_, y) => red(...rgb(picture, x, y))).some(Boolean)).length;
+		expect(wide(near)).toBeGreaterThan(wide(first) * 1.1);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
 	});
 
 	it('keeps bright what glows by itself, by day too, and a plain dye takes that away', { timeout: PATIENCE }, async () => {

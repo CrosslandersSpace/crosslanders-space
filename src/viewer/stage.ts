@@ -102,6 +102,8 @@ type Particles = ReturnType<typeof OpenParticles>;
 type Body = { root: Group; skeleton: Skeleton };
 /** How much is seen, up and down, in degrees. A thing is seen as in its picture: from far away, and only that much. Figures that move or try something on are seen as somebody who stands nearer. */
 const FIELD = { thing: 10, figure: 30 };
+/** Of the picture a thing fills at the most so much: the line around it is drawn outside of it, and is not cut off either. What is worn has its own room. */
+const FULL = 0.97;
 const tallOf = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
 
@@ -116,7 +118,9 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const camera = new PerspectiveCamera(FIELD.thing, 1, 0.01, 200);
 	/** Half of what is seen up and down, at a distance of 1. */
 	let tall = 0;
-	const lens = (degrees: number) => {
+	let full = 1;
+	const lens = (degrees: number, filled = 1) => {
+		full = filled;
 		camera.fov = degrees;
 		tall = tallOf(degrees);
 	};
@@ -279,7 +283,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const size = inView.getSize(new Vector3());
 		const radius = same ? same.radius : Math.max(size.length() / 2, 0.05);
 		if (fills) return { middle, radius, away: awayAround(size.toArray(), tall, aspect) };
-		return { middle, radius, away: radius / Math.sin(Math.atan(tall * Math.min(1, aspect))) };
+		return { middle, radius, away: radius / Math.sin(Math.atan(full * tall * Math.min(1, aspect))) };
 	}
 	/** The camera where a look has it, about a point: of all things, if nothing else is said. Says how far away it is. */
 	function aim(look: Look, aspect: number, about?: Vector3, moved: Shift = { x: 0, y: 0 }): number {
@@ -601,7 +605,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
 		bounds.makeEmpty();
 		fills = who !== null && from.filled === true;
-		lens(fills ? FIELD.figure : FIELD.thing);
+		lens(fills ? FIELD.figure : FIELD.thing, who ? 1 : FULL);
 		if (who) bounds.copy(stand(who, stands, all.map((a) => a.thing), [0, 0]));
 		const tone = person?.skins.find((s) => s.id === look.person!.skin)?.rgb;
 		colour(all);
@@ -684,14 +688,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		shift = { x: 0, y: 0 };
 		}
 		const inPose = look.person?.pose ?? '';
-		const near = who || guest || all.length !== 1 ? undefined : all[0]!.file.near;
-		if (near && made !== from) {
-			piece.set(new Vector3(...near[0]), new Vector3(...near[1])).translate(new Vector3(0, up, 0));
-			// As large as if there were nothing else. Zooming out shows all.
-			look = turned({ ...look, near: (whole(camera.aspect).radius * 2) / Math.max(piece.getSize(new Vector3()).length(), 0.1) }, {});
-			nearest = look.near;
-			fitted = { ...fitted, near: look.near };
-		} else if (made !== from && whole(camera.aspect).radius > first.radius) {
+		if (made !== from && whole(camera.aspect).radius > first.radius) {
 			piece.set(first.middle, first.middle);
 			look = turned({ ...look, near: whole(camera.aspect).radius / first.radius }, {});
 			nearest = look.near;
