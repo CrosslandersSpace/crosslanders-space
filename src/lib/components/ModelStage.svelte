@@ -72,6 +72,22 @@
 	.window {
 		position: relative;
 	}
+	/* The frame is the window's own. The canvas is put in anew when the browser has taken its graphics away, and the round corners of a new one are not always painted alike. */
+	div:not(.quiet) > .window {
+		overflow: hidden;
+		height: min(26rem, 70vh);
+		border: 1px solid var(--line);
+		border-radius: 0.5rem;
+	}
+	div:not(.quiet) > .window > canvas {
+		height: 100%;
+		border: 0;
+		border-radius: 0;
+	}
+	/* Inside it, where nothing cuts it off. */
+	div:not(.quiet) > .window > canvas:focus-visible {
+		outline-offset: -3px;
+	}
 	/* At the two sides of the picture, so that the thing in the middle stays free. The spaces between them belong to the picture. */
 	.window .steps {
 		position: absolute;
