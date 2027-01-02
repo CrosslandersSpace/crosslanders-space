@@ -195,6 +195,46 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
+	it('shows what is worn in another pose as if it had been opened in it, also where the piece is then all that there is', { timeout: PATIENCE }, async () => {
+		// A coat with an arm straight up, and a tall hat of the figure that sinks into it in one pose: then the coat needs all the room.
+		const block = (least: Block['least'], most: Block['most'], joint: number): Block => ({ least, most, material: 0, colour: 0, joint });
+		const files: Record<string, Uint8Array> = {
+			'/invented/coat': model([block([-0.2, 0.8, -0.1], [0.2, 1.5, 0.1], 0), block([0.2, 1.3, -0.05], [0.4, 2.9, 0.05], 0)], [strip([[70, 130, 220]])], 1).bytes,
+			'/invented/legs': model([block([-0.2, 0, -0.1], [0.2, 0.8, 0.1], 0), block([-0.08, 1.5, -0.08], [0.08, 4.2, 0.08], 1)], [strip([[240, 230, 220]])], 1).bytes,
+			'/invented/rest': pose([{ up: 0 }, { up: 1.3 }]),
+			'/invented/tall': pose([{ up: 0 }, { up: 1.3 }]),
+			'/invented/sunk': pose([{ up: 0 }, { up: -0.1 }])
+		};
+		const file = (path: string) => ({ path, bytes: 1, places: [], skin: null, pattern: [], box: [[0, 0, 0], [1, 1, 1]] as Shown['models'][number]['box'], differs: [], withHat: null, form: { stage: null, rarity: null } });
+		const shown: Shown = { id: '2', name: 'Coat', models: [{ ...file('/invented/coat'), covers: ['torso'] }], dyes: {}, person: { rest: '/invented/rest', poses: ['tall', 'sunk'].map((id) => ({ id, path: `/invented/${id}` })), skins: [], fills: [{ ...file('/invented/legs'), covers: ['legs'] }] } };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')])) };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		const near = () => tab.run<string>(`document.querySelector('[data-model]').dataset.look`).then((text) => Number(text.split('~')[1]!.split(',')[2]));
+		const choose = async (value: string, from: string) => {
+			await tab.run(`((s) => { s.value = '${value}'; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place="pose"]'))`);
+			for (let tries = 0; tries < 50; tries++) {
+				const now = await seen(tab);
+				// The first that is another one may be the quick drawing before the finer one.
+				if (now !== from) return seen(tab);
+			}
+			throw new Error(`${value} did not change the picture`);
+		};
+		const standing = await seen(tab);
+		const first = await near();
+		const sunk = await choose('sunk', standing);
+		expect(first).toBeGreaterThan(1);
+		await tab.run('location.reload()');
+		await tab.until(`!('shown' in (${CANVAS}?.dataset ?? {}))`);
+		await show(tab);
+		expect(await near()).toBeLessThan(1);
+		expect(await seen(tab)).toBe(sunk);
+		expect(await choose('tall', sunk)).toBe(standing);
+		expect(await near()).toBeCloseTo(first, 2);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it.each([['what a dye is shown on', 1366, 768], ['what a dye is shown on', 390, 760], ['what is worn', 1366, 768], ['what is worn', 390, 760]])('begins near to %s, and shows all of it from farther away, at %i x %i', { timeout: PATIENCE }, async (what, width, height) => {
 		const shirt = model([{ least: [-0.3, 1, -0.15], most: [0.3, 1.5, 0.15], material: 0, colour: 0, joint: 0 }], [strip([[200, 40, 40]])], 1);
 		const body = model([{ least: [-0.2, 0, -0.1], most: [0.2, 1.8, 0.1], material: 0, colour: 0, joint: 0 }], [strip([[240, 230, 220]])], 1);

@@ -337,16 +337,25 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		const words = JSON.parse(place.dataset.places!) as Record<string, string>;
 		// Several materials can take the same dye: one choice for all of them.
 		const rows = shown.models[0]?.places.filter((p, i, all) => p.dyes.length > 0 && all.findIndex((q) => q.place === p.place) === i) ?? [];
+		/** In another pose the first view of what is worn is from another distance. Who has moved meanwhile stays there. */
+		const refit = (to: Look, { near }: Look) => {
+			if (!from.closer || near === to.near) return;
+			start = { ...start, near };
+			if (look.near === to.near) look = { ...look, near };
+			note();
+		};
 		const change = (to: Look) => {
 			look = to;
 			note();
-			stage.show(look, from).catch(() => say(place.dataset.failed));
+			stage.show(look, from).then((done) => refit(to, done), () => say(place.dataset.failed));
 		};
 		const rearrange = (then = () => {}) => {
 			arrange();
 			say(place.dataset.loading);
+			const to = look;
 			stage.show(look, from).then(
-				() => {
+				(done) => {
+					refit(to, done);
 					say(place.dataset.ready);
 					then();
 				},

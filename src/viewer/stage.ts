@@ -338,11 +338,11 @@ export function openStage(canvas: HTMLCanvasElement) {
 		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
 		const near = nearIn(now.near, nearest, fitted.near);
-		const centre = middleAt(now.near, nearest, part ? frameOf(part).middle : piece.getCenter(new Vector3()).toArray(), whole(width / height).middle.toArray());
+		const centre = middleAt(near, fitted.near, part ? frameOf(part).middle : piece.getCenter(new Vector3()).toArray(), whole(width / height).middle.toArray());
 		const farther = sides ? Math.max(1, awayBetween(sides, now.turn) / awayBetween(sides, fitted.turn)) : 1;
 		const away = aim({ ...now, near: near / farther }, width / height, new Vector3(...centre), shifted(shift, near));
 		// The body goes on where the picture ends: that end is soft.
-		const cut = part !== null && nearest > 1 && now.near > (1 + nearest) / 2;
+		const cut = part !== null && fitted.near > 1 && near > (1 + fitted.near) / 2;
 		canvas.toggleAttribute('data-above', cut && part!.high < 1.5);
 		canvas.toggleAttribute('data-below', cut && part!.low > 0.3);
 		// What hangs has no ground under it, but the figure beside it stands on one.
@@ -704,7 +704,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 			const distance = frame ? Math.max(...awayAt([...frame.points, ...points], frame.middle, fitted.lift, tall * 1.06, tall * 1.06 * camera.aspect)) : awayFrom(points, piece.getCenter(new Vector3()).toArray(), fitted, tall, tall * camera.aspect);
 			const { near } = turned({ ...look, near: whole(camera.aspect).away / distance }, {});
 			fitted = { ...fitted, near, of: inPose };
-			if (made !== from) {
+			// While the reader has gone neither nearer nor away, it is seen as if it had been opened in this pose.
+			if (made !== from || look.near === nearest) {
 				look = { ...look, near };
 				nearest = near;
 			}
