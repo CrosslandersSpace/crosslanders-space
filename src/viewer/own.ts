@@ -1,6 +1,6 @@
 import type { Texture } from 'three';
 import { SRGBColorSpace, Vector2, Vector3, Vector4 } from 'three';
-import type { Program } from './light.ts';
+import { EVEN, type Program } from './light.ts';
 
 /**
  * What the shaders of some materials do beyond a strip of colours, layers and lines (glTF `extras.own`, made by
@@ -42,6 +42,27 @@ vec3 ownSides(sampler2D from, vec2 at, vec3 up) {
 	vec3 a = ownBump(from, at), c = ownBump(from, at.xx);
 	vec3 side = mix(vec3(a.x, a.z * up.y, a.y), vec3(a.z * up.x, a.x, a.y), min(abs(up.x), 1.0));
 	return normalize(mix(side, vec3(c.xy, c.z * up.z), min(abs(up.z), 1.0)));
+}`;
+/** The ruins: a normal map from three sides, turned into the frame that the shader makes of each (axes of the game). */
+const RUINS = `${PLACE}
+float ownTop(vec3 up) { return clamp(up.z * 0.5 * sharp + start, 0.0, 1.0); }
+vec3 ownLevel(sampler2D from, vec2 at) { vec2 xy = texture2D(from, at).rg * 2.0 - 1.0; return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0))); }
+vec3 ownAlong(vec3 t, vec3 up, vec3 n) { float wide = dot(t, t); if (wide < 0.000001) return up * n.z; t /= sqrt(wide); return t * n.x + cross(t, up) * n.y + up * n.z; }
+vec3 ownLaid(vec3 by, vec3 a, vec3 b, vec3 c) {
+	vec3 up = normalize(by);
+	vec3 side = mix(a * vec3(by.y < 0.0 ? 1.0 : -1.0, -1.0, 1.0), b * vec3(by.x < 0.0 ? -1.0 : 1.0, -1.0, 1.0), min(abs(by.x), 1.0));
+	return mix(ownAlong(vec3(up.y, -up.x, 0.0), up, side), ownAlong(vec3(-up.z, 0.0, up.x), up, c * vec3(by.z < 0.0 ? -1.0 : 1.0, -1.0, 1.0)), min(abs(by.z), 1.0));
+}
+vec3 ownBent() {
+	vec3 at = ownAt(), by = ownToGame(ownLooks);
+	vec3 ground = at / -800.0;
+	vec3 bent = ownLaid(by, ownLevel(level, ground.xz), ownLevel(level, ground.yz), ownLevel(level, ground.xy));
+	#ifdef HAS_STONE
+		vec2 on = vec2(at.x + at.y, at.z) / size;
+		vec3 wall = ownLevel(bumps, on);
+		bent = mix(ownLaid(by, wall, wall, ownLevel(bumps, on.xx)), bent, ownTop(by));
+	#endif
+	return normalize(mix(bent, normalize(by), plainer));
 }`;
 /** From the axes of the game back to those of the picture. */
 const TURN = `normal = normalize(normalMatrix * vec3(-bent.y, bent.z, bent.x));
@@ -144,6 +165,73 @@ const KINDS = {
 	vec3 much = texture2D(weights, ownUv0).rgb;
 	float all = much.r + much.g + much.b;
 	if (all > 0.0) diffuseColor.rgb = (colours[0] * much.r + colours[1] * much.g + colours[2] * much.b) / all;
+}`
+	},
+	/** Stone of the ruins, or the grass on it. By night lines shine in it, where a wave of light passes. */
+	ruins: {
+		stirs: true,
+		head: RUINS,
+		colour: `{
+	vec3 at = ownAt(), by = ownToGame(ownLooks);
+	#ifdef HAS_STONE
+		vec2 on = vec2(at.x + at.y, at.z) / size;
+		vec3 here = mix(stones[0], stones[1], texture2D(stone, on).rgb);
+		#ifdef HAS_LINES
+			vec3 much = texture2D(lines, on).rgb * texture2D(waves, at.xy / 5000.0 + 0.05 * seconds).rgb;
+			here += much * ((night > 0.0 ? MOON_TINT * shine * strong : vec3(0.0)) - here);
+		#endif
+		here = mix(here, mix(stones[0], stones[1], texture2D(stone, at.xy / size).rgb), ownTop(by));
+		vec3 below = mix(stones[0], stones[1], texture2D(stone, at.xy / deep).rgb);
+		here = mix(below, here, clamp((ownBent().z * 0.5 + 0.5) * 2200.0 - 300.0, 0.0, 1.0));
+		diffuseColor.rgb = min(here, 1.0);
+		ownGlow = (here - diffuseColor.rgb) * aroundOn(0.0);
+	#else
+		vec3 here = mix(grass[1], grass[0], texture2D(grass0, at.xy / grassSizes.x).rgb);
+		here = mix(grass[2], here, texture2D(grass1, at.xy / grassSizes.y).r);
+		diffuseColor.rgb = mix(here, grass[0], ownUv0.x);
+	#endif
+}`,
+		facing: `{
+	vec3 bent = ownBent();
+	${TURN}
+}`
+	},
+	/** The floor of a dance: a pattern that wanders under glass, which mirrors a picture of a window. It shines `strong` times as much as the light around it. */
+	floor: {
+		stirs: true,
+		seen: `{
+	vec3 to = normalize(vViewPosition);
+	vec3 back = reflect(-to, normal);
+	vec3 drawn = texture2D(pattern, ownUv0 * often + seconds * moves).rgb;
+	diffuseColor.rgb = mix(first, (drawn.r + drawn.g + drawn.b) * tint + second, texture2D(mirror, vec2(back.x, -back.y) * 0.5 + 0.5).rgb);
+	float high = dot(normal, upwards);
+	ownGlow = diffuseColor.rgb * (aroundOn(0.0) + (night > 0.0 ? 0.0 : ${EVEN.toFixed(1)})) * (strong - 1.0);
+	ownGlow += 0.05 * strong * smoothstep(0.25, 0.75, 1.0 - max(dot(normal, to), 0.0)) * aroundOn(high);
+}`
+	},
+	/** A belt whose sheet runs along: two colours by its picture, and its bumps, which lie along the sheet. */
+	belt: {
+		stirs: true,
+		head: `
+vec2 ownAlong() { return ownUv0 + 1.0 - fract(moves * 10.0 * fract(0.1 * seconds)); }`,
+		colour: `diffuseColor.rgb = mix(second, first, texture2D(sheet, ownAlong()).rgb);`,
+		facing: `{
+	vec3 atX = dFdx(-vViewPosition), atY = dFdy(-vViewPosition);
+	vec2 uvX = dFdx(ownUv0), uvY = dFdy(ownUv0);
+	vec3 crossX = cross(normal, atX), crossY = cross(atY, normal);
+	vec3 along = crossY * uvX.x + crossX * uvY.x, down = crossY * uvX.y + crossX * uvY.y;
+	float size = max(dot(along, along), dot(down, down));
+	vec2 xy = texture2D(bumps, ownAlong()).rg * 2.0 - 1.0;
+	if (size > 0.0) normal = normalize((xy.x * along + xy.y * down) * inversesqrt(size) + sqrt(max(1.0 - dot(xy, xy), 0.0)) * normal);
+}`
+	},
+	/** One colour that is its own light and goes out once a second, `pulse` of the way: for the lower half of a sine it stays at 0.03. */
+	blinks: {
+		stirs: true,
+		seen: `{
+	vec3 here = first * strong * mix(1.0, max(sin(2.0 * PI * seconds), 0.03), pulse);
+	diffuseColor.rgb = min(here, 1.0);
+	ownGlow = here - diffuseColor.rgb * (aroundOn(0.0) + (night > 0.0 ? 0.0 : ${EVEN.toFixed(1)}));
 }`
 	},
 	/** Two sheets of fine strokes over the colours of the strip. */

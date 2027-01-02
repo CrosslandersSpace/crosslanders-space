@@ -593,6 +593,54 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		it('has foam that stands still for who wants it calm', { timeout: PATIENCE }, async () => expect(await changes(shore, true, 3)).toBe(0));
 		const eddies = faces([{ strip: strip(white.map((_, i): Colour => (i % 4 < 2 ? [255, 255, 255] : [0, 0, 0]))), told: { own: { kind: 'eddies', uv: [0], pictures: { eddies: 0 }, values: { first: [0.02, 0.02, 0.3], second: [0.8, 0.5, 0.02] } } } }, { strip: grey }]);
 		it('has eddies that turn', { timeout: PATIENCE }, async () => expect(await changes(eddies, false, 30)).toBeGreaterThan(300));
+		// Stone that is mixed from two colours by a sheet, grass that is mixed from three, a belt and a light: each beside a plain face of the colour that its numbers give.
+		const level = strip([[128, 128, 255]]);
+		const linear = (n: number) => (n <= 0.04045 * 255 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4);
+		const asLinear = (colour: Colour) => colour.map(linear) as Colour;
+		const [stone, green] = [[150, 110, 70], [70, 150, 60]] as [Colour, Colour];
+		const place = [0, 0, 0, 1];
+		const wall = { bumps: 1, level: 1, stone: 0 };
+		const ruin = { size: -100, sharp: 1000, start: -500, plainer: 0, deep: -200, place };
+		const ruins = { kind: 'ruins', plain: ['bumps', 'level'], pictures: wall, values: { ...ruin, stones: [[0.5, 0, 0], asLinear(stone)] } };
+		/** All sheets of a file are at hand for each of its faces: first a white one, then one of level bumps. */
+		const sheet = strip(white);
+		const pair = (own: object, plain: Colour) => faces([{ strip: sheet, told: { own } }, { strip: level }, { strip: strip([plain]) }]);
+		/** What the first and the third of three such faces show in their middle. */
+		const sides = (picture: Picture) => {
+			const on = eye(picture, [0.2, 0.2, 0.2], Math.hypot(1.4, 0.4) / 2);
+			return [-0.3, 0.7].map((x) => rgb(picture, ...(on(x, 0.2, 0.2).map(Math.floor) as [number, number]))) as [Colour, Colour];
+		};
+		it.each([
+			['stone', ruins, stone],
+			['grass', { kind: 'ruins', uv: [0], plain: ['level'], pictures: { level: 1, grass0: 0, grass1: 0 }, values: { ...ruin, grass: [asLinear(green), [0.5, 0, 0], [0, 0, 0.5]], grassSizes: [-100, -50] } }, green],
+			['a belt', { kind: 'belt', uv: [0], plain: ['bumps'], pictures: { sheet: 0, bumps: 1 }, values: { first: asLinear(stone), second: [0, 0, 0.5], moves: [0.2, 0] } }, stone]
+		] as [string, object, Colour][])('mixes the colours of %s as the numbers say', { timeout: PATIENCE }, async (_, own, plain) => {
+			const tab = await visit(pair(own, plain));
+			const [mixed, same] = sides(await look(tab));
+			// Not the page beside them.
+			expect(Math.max(...same) - Math.min(...same)).toBeGreaterThan(40);
+			for (const [i, n] of same.entries()) expect(Math.abs(mixed[i]! - n), `${mixed} instead of ${same}`).toBeLessThanOrEqual(3);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		it('has lines in stone that are dark by day and shine by night', { timeout: PATIENCE }, async () => {
+			const tab = await visit(pair({ ...ruins, pictures: { ...wall, lines: 0, waves: 0 }, values: { ...ruins.values, shine: [0, 0.05, 0.1], strong: 500 } }, stone));
+			const blue = ([r, , b]: Colour) => b - r;
+			const [dark, light] = sides(await look(tab));
+			expect(dark[0]).toBeLessThan(light[0] - 60);
+			await press(tab, 'dark');
+			const [lined, plain] = sides(await look(tab));
+			expect(blue(lined)).toBeGreaterThan(blue(plain) + 60);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		const half = strip(white.map((_, i): Colour => (i % 4 < 2 ? [255, 255, 255] : [0, 0, 0])));
+		const floor = { kind: 'floor', uv: [0], pictures: { pattern: 0, mirror: 1 }, values: { first: [0, 0, 0], tint: [0.3, 0.1, 0.2], second: [0.02, 0.02, 0.1], often: 1, moves: [0.3, 0], strong: 2 } };
+		const belt = { kind: 'belt', uv: [0], plain: ['bumps'], pictures: { sheet: 0, bumps: 1 }, values: { first: [0.8, 0.8, 0.8], second: [0, 0, 0], moves: [0.3, 0] } };
+		const blinks = { kind: 'blinks', values: { first: [0.9, 0.03, 0.09], strong: 2, pulse: 1 } };
+		const moving = (own: object) => faces([{ strip: half, told: { own } }, { strip: level }, { strip: grey }]);
+		it.each(Object.entries({ floor, belt, blinks }))('goes on by itself: %s', { timeout: PATIENCE }, async (_, own) => expect(await changes(moving(own), false, 30)).toBeGreaterThan(300));
+		it.each(Object.entries({ floor, belt, blinks }))('stands still for who wants it calm: %s', { timeout: PATIENCE }, async (_, own) => expect(await changes(moving(own), true, 3)).toBe(0));
 		it('mixes a pattern and a plain colour on an oblique face, as the numbers say', { timeout: PATIENCE }, async () => {
 			const linear = (n: number) => (n <= 0.04045 * 255 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4);
 			const screen = (n: number) => Math.round(255 * (n <= 0.0031308 ? n * 12.92 : 1.055 * n ** (1 / 2.4) - 0.055));
