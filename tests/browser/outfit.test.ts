@@ -135,6 +135,22 @@ describe.runIf(process.env.TEST_BROWSER)('I04V-T: trying on in 3D', () => {
 		await tab.until(`${PLACE}.dataset.look.startsWith('~')`);
 	});
 
+	it('comes back with what is worn when the browser takes the graphics away', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await fillBoard(tab, 'outfit', '1', '2');
+		await show(tab);
+		await wearing(tab, '1');
+		await tab.run(`${PLACE}.querySelector('[data-step=right]').click()`);
+		await tab.run('new Promise((done) => setTimeout(done, 800))');
+		const now = () => tab.run<string>(`${PLACE}.dataset.look`);
+		const [before, picture] = [await now(), await seen(tab)];
+		await tab.run(`((c) => { c.wasLost = true; c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); })(${PLACE}.querySelector('canvas'))`);
+		await tab.until(`((c) => !c.wasLost && 'shown' in c.dataset)(${PLACE}.querySelector('canvas'))`);
+		expect(await now()).toBe(before);
+		expect(await becomes(tab, (again) => again === picture)).toBe(true);
+		expect(tab.complaints).toEqual([]);
+	});
+
 	it('goes into an address that shows the same, and can be kept as a board from there', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		await fillBoard(tab, 'outfit', '1');

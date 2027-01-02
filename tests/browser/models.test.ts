@@ -12,7 +12,7 @@ import { modelsEn as m } from '../../src/lib/messages-models.ts';
 import { bellsOf, BLOOM, type Gloss, lightOn, lit, spreads, SUN } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { card, click, eye, look, openModel, rgb } from '../fixtures/drawn.ts';
+import { card, click, eye, look, openModel, openMoves, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -594,6 +594,35 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		// Left and right of it, and over it, is the same paper as without.
 		const left = Math.min(...corners.map(([x]) => x));
 		for (const [x, y] of [[left - 5, height / 2], [left / 2, height / 2], [width / 2, 3]] as const) expect(rgb(spread, Math.floor(x), Math.floor(y))).toEqual(rgb(without, Math.floor(x), Math.floor(y)));
+	});
+
+	it('comes back by itself as it was when the browser takes the graphics away, and once more when the reader asks', { timeout: PATIENCE }, async () => {
+		const forms = [{ stage: 'grown', rarity: null }, { stage: 'sprout', rarity: null }] as const;
+		const made = forms.map((_, i) => model([{ least: [-0.2, 0, -0.3], most: [0.2, 1 - i * 0.5, 0.3], material: 0, colour: 0 }], [strip([[200, 40, 40]])]));
+		const shown: Shown = { id: '2', name: 'Plant', dyes: {}, person: null, models: forms.map((form, i) => ({ path: `/invented/plant-${i}`, bytes: 1, places: [], skin: null, pattern: [], box: made[i]!.box, differs: [], withHat: null, covers: [], form })) };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(made.map(({ bytes }, i) => [`/invented/plant-${i}`, Buffer.from(bytes).toString('base64')])) };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		await tab.run(`((s) => { s.value = '1'; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place="form"]'))`);
+		await openMoves(tab);
+		for (const step of ['left', 'nearer']) await click(tab, `document.querySelector('[data-model] [data-step=${step}]')`);
+		// The way to the new view has ended.
+		await tab.run('new Promise((done) => setTimeout(done, 800))');
+		const now = () => tab.run<string>(`document.querySelector('[data-model]').dataset.look`);
+		const [before, picture] = [await now(), await seen(tab)];
+		const lose = () => tab.run(`(${CANVAS}.wasLost = true, ${CANVAS}.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())`);
+		await lose();
+		await tab.until(`!${CANVAS}.wasLost && 'shown' in ${CANVAS}.dataset && 'still' in ${CANVAS}.dataset`);
+		expect(await now()).toBe(before);
+		expect(await tab.run(`document.querySelector('[data-place="form"]').value`)).toBe('1');
+		expect(await seen(tab)).toBe(picture);
+		// Taken away again at once: a device that is too weak is left in peace.
+		await lose();
+		await tab.until(`${part('open')}.checkVisibility() && !${part('open')}.disabled`);
+		expect(await tab.run(`${part('status')}.textContent`)).toBe(m.failed);
+		await show(tab);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
 	});
 
 	it('offers the forms of a plant by name', { timeout: PATIENCE }, async () => {

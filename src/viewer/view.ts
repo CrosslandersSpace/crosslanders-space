@@ -63,8 +63,24 @@ function putAway(): void {
 	}, UNUSED);
 }
 
-/** Connects the parts of the page with the stage. All words are in the page. Nothing moves by itself. */
-async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
+/** Milliseconds: the graphics need a moment before they can be had again. What is lost twice in so short a time stays away until the reader asks. */
+const RETURNS = 400;
+const AGAIN = 20_000;
+let lostAt = -AGAIN;
+/** When the page is seen: a browser takes the graphics mostly from pages that are not. */
+const whenSeen = () =>
+	new Promise<void>((done) => {
+		const ask = () => {
+			if (document.hidden) return;
+			document.removeEventListener('visibilitychange', ask);
+			setTimeout(done, RETURNS);
+		};
+		document.addEventListener('visibilitychange', ask);
+		ask();
+	});
+
+/** Connects the parts of the page with the stage. All words are in the page. Nothing moves by itself. `again`: the browser took the graphics away while this was seen. */
+async function open(place: HTMLElement, given: Outfit | null, again: Look | null = null, isReturn = false): Promise<void> {
 	const part = <E extends HTMLElement>(name: string) => place.querySelector<E>(`[data-part="${name}"]`)!;
 	leave?.(place);
 	const button = part<HTMLButtonElement>('open');
@@ -96,6 +112,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	leave = (next) => (next === place ? release() : end(''));
 	let canvas: HTMLCanvasElement;
 	let stage: ReturnType<typeof openStage>;
+	let seen: Look | null = again;
 	let from: Source;
 	let shown: Pick<Shown, 'models' | 'dyes' | 'person'> & Partial<Shown>;
 	const cellsButton = place.querySelector<HTMLElement>('[data-part="cells"]');
@@ -111,10 +128,34 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	try {
 		({ canvas, stage } = stageIn(place));
 	} catch {
-		end(place.dataset.noWebgl);
-		button.hidden = true;
+		end(isReturn ? place.dataset.failed : place.dataset.noWebgl);
+		button.hidden = !isReturn;
 		return;
 	}
+	canvas.addEventListener(
+		'webglcontextlost',
+		async () => {
+			const now = performance.now();
+			const isOften = now - lostAt < AGAIN;
+			lostAt = now;
+			if (isOften) return end(place.dataset.failed);
+			release();
+			let isLeft = false;
+			leave = (next) => {
+				isLeft = true;
+				if (next === place) leave = null;
+				else end('');
+			};
+			say(place.dataset.loading);
+			await whenSeen();
+			if (isLeft) return;
+			// The reader has gone on to another thing.
+			if (!place.checkVisibility()) return end('');
+			leave = null;
+			await open(place, given && { wardrobe: given.wardrobe, look: seen ?? given.look }, seen, true);
+		},
+		{ signal }
+	);
 	const close = () => {
 		if (signal.aborted) return;
 		end('');
@@ -146,9 +187,10 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		// What is on the back is seen from behind.
 		const isBehind = !given && shown.models[0]?.covers.length === 1 && shown.models[0].covers[0] === 'back';
 		let start: Pick<Look, 'turn' | 'lift' | 'near'> = shown.view ? { ...(person ? START_PERSON : START), ...shown.view } : person ? { ...START_PERSON, turn: acting?.view ?? START_PERSON.turn + (isBehind ? 180 : 0) } : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
-		let look: Look = { things: acting ? [] : [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: figureIn({ ...keptFigure(), ...avatarOf('reader') }, person) }), ...given?.look };
+		let look: Look = { things: acting ? [] : [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: figureIn({ ...keptFigure(), ...avatarOf('reader') }, person) }), ...given?.look, ...(again && { things: again.things }) };
 		/** For the address of an outfit. */
 		const note = () => {
+			seen = look;
 			place.dataset.look = writeLook(look);
 			place.dispatchEvent(new CustomEvent('model-look'));
 		};
@@ -332,7 +374,6 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			);
 		canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
 		canvas.addEventListener('dblclick', (event) => (place.hasAttribute('data-moved') ? reset() : closer(2, at(event), glideTo)), { signal });
-		canvas.addEventListener('webglcontextlost', () => end(place.dataset.failed), { signal });
 
 		const words = JSON.parse(place.dataset.places!) as Record<string, string>;
 		// Several materials can take the same dye: one choice for all of them.
@@ -435,14 +476,14 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				[stage, rarity].flatMap((key) => (key ? [words[`form-${key}`]!] : [])).join(' · ') || words['form-number']!.replace('0', String(i + 1));
 			part('forms').hidden = shown.models.length < 2;
 			part('forms').replaceChildren(
-				choice('form', words.form!, shown.models.map((m, i) => new Option(nameOf(m, i), String(i))), '0', (model) => ({ ...look, things: [{ ...look.things[0]!, model: Number(model) }] }))
+				choice('form', words.form!, shown.models.map((m, i) => new Option(nameOf(m, i), String(i))), String(look.things[0]?.model ?? 0), (model) => ({ ...look, things: [{ ...look.things[0]!, model: Number(model) }] }))
 			);
 			part('dyes').hidden = rows.length === 0;
 			part('dye-note').hidden = rows.length === 0 && !shown.dyed;
 			part('accent').hidden = ![...rows.flatMap((r) => r.dyes), ...(shown.dyed ? Object.keys(shown.dyes) : [])].some((id) => shown.dyes[id]!.accent);
 			part('places').replaceChildren(
 				...rows.map(({ place: at, dyes }) =>
-					choice(at, words[at] ?? words['part-0']!.replace('0', at.slice(5)), [original(), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id))], '', (dye) => {
+					choice(at, words[at] ?? words['part-0']!.replace('0', at.slice(5)), [original(), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id))], again?.things[0]?.dyes[at] ?? '', (dye) => {
 						const dyed: Partial<Record<DyePlace, string>> = { ...look.things[0]!.dyes };
 						if (dye) dyed[at] = dye;
 						else delete dyed[at];
@@ -516,6 +557,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			},
 			{ signal }
 		);
+		if (again) turnTo({ ...look, turn: again.turn, lift: again.lift, near: again.near });
 		if (given?.turning && !calm) {
 			const from = look.turn;
 			const began = performance.now();
