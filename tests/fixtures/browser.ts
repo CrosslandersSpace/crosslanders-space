@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { onTestFailed } from 'vitest';
 
 const PLACES = [
 	process.env.TEST_BROWSER_PATH,
@@ -237,6 +238,14 @@ export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE
 				},
 				close: async () => void (await send('Target.closeTarget', { targetId }))
 			};
+			// Whatever a test fails with, what the browser said is told too, all of it.
+			try {
+				onTestFailed(() => {
+					if (complaints.length > 0) console.error(`The browser complained:\n${complaints.join('\n')}`);
+				});
+			} catch {
+				// Opened before or between the tests.
+			}
 			return tab;
 		},
 		async close() {
